@@ -85,6 +85,7 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #coach .top span{flex:1}
 #coach .top button{border:0;background:#ffe3a1;border-radius:8px;padding:2px 6px;font-size:11.5px;color:#5a3d00;white-space:nowrap;flex:0 0 auto}
 #coach .top #cWait{white-space:nowrap}
+#coach .top #cSpeakEn.on,#coach .top #cSpeakZh.on{background:#f5a623;color:#fff;font-weight:700}
 #coach .top #cClose{background:#e8c878;font-size:15px;line-height:1;padding:3px 9px;font-weight:800;color:#4a3000}
 #coach .tx{font-weight:600}
 #coach .dyn{margin-top:3px;font-size:12.5px;color:#b04a00;font-weight:700}
@@ -1191,6 +1192,18 @@ function confirmStep(){
   placeCoach();
 }
 function stepText(st){return typeof st.text==='function'?st.text():st.text}
+/* 提示框文字语言:跟着朗读语言走。每进入新一步默认英文(和自动朗读一致) */
+let txtLang='en';
+function coachHtml(st){
+  const zh=stepText(st);
+  if(txtLang==='en'){const e=toEn(zh); if(e) return e;}
+  return zh;
+}
+function setTxtLang(l){
+  txtLang=l;
+  const st=coachStep(); if(st) $('#cText').innerHTML=coachHtml(st);
+  $('#cSpeakEn').classList.toggle('on',l==='en');$('#cSpeakZh').classList.toggle('on',l==='zh');
+}
 function enterStep(){
   G.okSince=0;G.hint=false;$('#cFail').textContent='';
   const st=activeStep(); if(!st) return;
@@ -1212,9 +1225,11 @@ function renderCoach(force){
   const txt=stepText(st);
   const sig=idxTxt+txt+(st.t)+(recovery()?'R':'')+(needOk(st)?'C':'');
   if(force||sig!==lastCoachSig){
+    if(G.lastSpeak!==sig) txtLang='en';
     lastCoachSig=sig;
     $('#cStep').textContent=idxTxt;
-    $('#cText').innerHTML=txt;
+    $('#cText').innerHTML=coachHtml(st);
+    $('#cSpeakEn').classList.toggle('on',txtLang==='en');$('#cSpeakZh').classList.toggle('on',txtLang==='zh');
     $('#cTerm').textContent='';$('#cChips').innerHTML=(st.terms||[]).map(k=>V[k]?`<button class="chip" data-term="${k}">${V[k][0]} 🔊</button>`:'').join('');
     $('#cWhy').style.display=st.why?'block':'none';$('#cWhy').open=false;$('#cWhyTx').innerHTML=st.why||'';
     $('#cNext').style.display=(st.t==='info'&&G.mode==='guide')?'inline-block':'none';
@@ -2997,8 +3012,8 @@ document.addEventListener('click',e=>{
 });
 $('#cNext').onclick=()=>{ sndClick(); G.idx++; enterStep(); };
 const curCoachStep=()=>G.mode==='guide'?activeStep():freeStep();
-$('#cSpeakEn').onclick=()=>{const st=curCoachStep();if(st)sayStep(st,'en')};
-$('#cSpeakZh').onclick=()=>{const st=curCoachStep();if(st)sayStep(st,'zh')};
+$('#cSpeakEn').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('en');sayStep(st,'en')}};
+$('#cSpeakZh').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('zh');sayStep(st,'zh')}};
 $('#cFree').onclick=()=>setMode('free');
 $('#hintBtn').onclick=()=>{ if(G.mode==='guide'){ if(G.hideSt){G.hideSt=null;lastCoachSig='';renderCoach(true)} else toast('「跟我学」模式一直有提示。想自己试,切到「自己练」'); return } if(G.hint&&!G.hideSt){G.hint=false;lastCoachSig='';renderCoach(true);return} G.hideSt=null;G.hint=true; lastCoachSig=''; renderCoach(true); };
 $('#cClose').onclick=()=>{ if(G.mode==='guide'){G.hideSt=activeStep()} else {G.hint=false} lastCoachSig='';renderCoach(true);updateHighlights(); if(G.mode==='guide') toast('提示已收起,点右上「💡 提示」可再打开',1800) };
