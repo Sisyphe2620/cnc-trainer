@@ -86,6 +86,7 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #coach .top button{border:0;background:#ffe3a1;border-radius:8px;padding:2px 6px;font-size:11.5px;color:#5a3d00;white-space:nowrap;flex:0 0 auto}
 #coach .top #cWait{white-space:nowrap}
 #coach .top #cSpeakEn.on,#coach .top #cSpeakZh.on{background:#f5a623;color:#fff;font-weight:700}
+#coach .top #cPause{font-size:13px;padding:2px 8px}
 #coach .top #cClose{background:#e8c878;font-size:15px;line-height:1;padding:3px 9px;font-weight:800;color:#4a3000}
 #coach .tx{font-weight:600}
 #coach .dyn{margin-top:3px;font-size:12.5px;color:#b04a00;font-weight:700}
@@ -223,7 +224,7 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 </div>
 
 <div id="coach"><div class="arrow" id="arrow"></div>
-  <div class="top"><span id="cStep"></span><span id="cWait" style="flex:0 0 auto">⏳ 等你操作</span><button id="cSpeakEn" title="Play in English">🔊 EN</button><button id="cSpeakZh" title="用中文再说一遍">🔊 中文</button><button id="cClose" aria-label="关闭提示">✕</button></div>
+  <div class="top"><span id="cStep"></span><span id="cWait" style="flex:0 0 auto">⏳ 等你操作</span><button id="cPause" title="暂停 / 继续朗读 Pause / Resume" aria-label="暂停/继续朗读">⏸</button><button id="cSpeakEn" title="Play in English">🔊 EN</button><button id="cSpeakZh" title="用中文再说一遍">🔊 中文</button><button id="cClose" aria-label="关闭提示">✕</button></div>
   <div class="tx" id="cText"></div>
   <div class="dyn" id="cDyn"></div>
   <div class="fail" id="cFail"></div>
@@ -463,18 +464,21 @@ function showVoicePicker(){
   $('#vpClose').onclick=()=>{closeModal();showMenu()};
 }
 let _spkWarn=0;
+function pauseUi(p){const b=document.getElementById('cPause');if(b)b.textContent=p?'▶':'⏸'}
 function speakQueue(items){
   if(!voiceOn||!('speechSynthesis' in window)) return;
   try{
     const ss=speechSynthesis;
     if(ss.speaking||ss.pending){ss.cancel()}
     if(ss.paused) ss.resume();
+    pauseUi(false);
     loadVoices();
     let started=false;
     items.forEach(([txt,lang,rate],i)=>{
       const u=new SpeechSynthesisUtterance(txt);u.lang=lang;u.rate=rate||1;u.volume=1;
       const v=pickVoice(lang); if(v) u.voice=v;
       if(i===0) u.onstart=()=>{started=true};
+      if(i===items.length-1){u.onend=u.onerror=()=>pauseUi(false)}
       ss.speak(u);
     });
     setTimeout(()=>{ if(!started&&Date.now()-_spkWarn>20000){ _spkWarn=Date.now(); toast('没有听到声音?请检查:手机侧面静音开关、音量,或在 Safari 浏览器里打开本页再试',5000) } },1800);
@@ -1208,7 +1212,7 @@ function enterStep(){
   G.okSince=0;G.hint=false;$('#cFail').textContent='';
   const st=activeStep(); if(!st) return;
   (st.terms||[]).forEach(k=>{seen[k]=true});saveProg();
-  G.lastSpeak='';
+  G.lastSpeak='';try{pauseUi(false)}catch(e){}
   renderCoach(true);
   if(st.explain&&G.mode==='guide'&&!recovery()){
     const html=st.explain();
@@ -3012,6 +3016,15 @@ document.addEventListener('click',e=>{
 });
 $('#cNext').onclick=()=>{ sndClick(); G.idx++; enterStep(); };
 const curCoachStep=()=>G.mode==='guide'?activeStep():freeStep();
+$('#cPause').onclick=()=>{
+  if(!('speechSynthesis' in window)) return;
+  const ss=speechSynthesis;
+  try{
+    if(ss.paused){ss.resume();pauseUi(false)}
+    else if(ss.speaking||ss.pending){ss.pause();pauseUi(true)}
+    else toast('现在没有在朗读。点「🔊 EN」或「🔊 中文」开始',1800);
+  }catch(e){}
+};
 $('#cSpeakEn').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('en');sayStep(st,'en')}};
 $('#cSpeakZh').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('zh');sayStep(st,'zh')}};
 $('#cFree').onclick=()=>setMode('free');
