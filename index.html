@@ -86,6 +86,10 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #coach .top button{border:0;background:#ffe3a1;border-radius:8px;padding:2px 6px;font-size:11.5px;color:#5a3d00;white-space:nowrap;flex:0 0 auto}
 #coach .top #cWait{white-space:nowrap}
 #coach .top #cSpeakEn.on,#coach .top #cSpeakZh.on{background:#f5a623;color:#fff;font-weight:700}
+#ovCard .enh{color:#9fb4cc;font-size:13px;margin:-4px 0 8px}
+#ovCard .zl{margin-top:4px}
+#ovCard .enl{color:#9fb4cc;font-size:13.5px;font-weight:400;line-height:1.4;margin:2px 0 8px;padding-left:8px;border-left:2px solid #3a4c63}
+#ovCard .enl b{font-weight:700;color:#c3d3e6}
 #coach .top #cPause{font-size:13px;padding:2px 8px}
 #coach .top #cClose{background:#e8c878;font-size:15px;line-height:1;padding:3px 9px;font-weight:800;color:#4a3000}
 #coach .tx{font-weight:600}
@@ -2254,6 +2258,289 @@ function progLesson(o){
      init(){baseProgInit();if(o.init)o.init();}}));
 }
 
+const THEN={
+"为什么先讲安全": {
+"h": "Why safety comes first",
+"l": [
+"CNC machines spin fast and are powerful. One mistake can hurt someone or wreck a machine worth tens of thousands of dollars. When job ads say “safety awareness,” they mean it.",
+"<b>Remember: the machine will not stop and wait for you to react.</b>"
+]
+},
+"个人防护 PPE": {
+"h": "Personal protective equipment (PPE)",
+"l": [
+"• Wear <b>safety glasses</b> (chips fly).",
+"• No gloves around rotating parts (they can get caught).",
+"• Tie back long hair; no jewelry, no loose sleeves.",
+"• Wear steel-toe, non-slip safety shoes."
+]
+},
+"一个零件的流程": {
+"h": "The workflow for one part",
+"l": [
+"①Read the drawing → ②Clamp the workpiece (tighten the chuck) → ③Load the tool → ④<b>Touch off</b> to set the zero → ⑤Write or load the program → ⑥<b>Dry run / single block</b> test → ⑦Run in auto → ⑧Inspect with calipers or other gauges.",
+"You have already practiced ③④ in earlier lessons; next you will practice ⑤⑥⑦."
+]
+},
+"三条铁律": {
+"h": "Three golden rules",
+"l": [
+"1. Home (reference-return) the machine right after power-on.",
+"2. The first time you run a new program, use <b>single block + low feed override</b>, with your hand near E-stop / feed hold.",
+"3. Whenever something feels wrong: press <b>FEED HOLD</b> or <b>E-STOP</b> first, then think."
+]
+},
+"车床只有两个轴": {
+"h": "A lathe has only two axes",
+"l": [
+"<b>Z</b> runs along the length of the part (toward the chuck is negative); <b>X</b> controls the diameter. <b>On a lathe, X is a diameter</b>, not a radius: to turn down to Ø30, write X30.",
+"The face of the part is usually set to Z0; cutting toward the chuck gives negative Z values, such as Z-25."
+]
+},
+"G 代码长什么样": {
+"h": "What G-code looks like",
+"l": [
+"A program is just lines of “letter + number.”",
+null,
+"• <b>G</b> is the action: straight line / arc.",
+"• <b>X Z</b> is the target position.",
+"• <b>F</b> is the feed rate.",
+"• <b>S</b> is the spindle speed.",
+"• <b>M</b> is for on/off functions: M03 spindle on, M05 stop, M30 program end."
+]
+},
+"G00 和 G01:最重要的一对": {
+"h": "G00 and G01: the most important pair",
+"l": [
+"<b>G00</b>: rapid positioning. It rushes to the target at top speed, <b>does not cut</b>, and the path is not necessarily a straight line. Use it only in air, outside the material.",
+"<b>G01</b>: moves in a straight line at the F feed rate. Use it for <b>cutting</b>.",
+"The classic beginner accident: writing G00 where G01 was needed → crash."
+]
+},
+"进给和转速": {
+"h": "Feed and spindle speed",
+"l": [
+"<b>S800</b>: the spindle turns 800 revolutions per minute.",
+"<b>G99 F0.15</b>: lathes usually use “feed per revolution”: the tool advances 0.15 mm for every spindle turn. (G98 means millimeters per minute instead.)",
+"Give S first, then M03, to start the spindle."
+]
+},
+"绝对 vs 增量(了解)": {
+"h": "Absolute vs. incremental (good to know)",
+"l": [
+"On a lathe, <b>X and Z</b> give an “absolute position” (how far from the workpiece zero); <b>U and W</b> give an “incremental move” (how much further from here). A mill switches with G90 / G91 instead."
+]
+},
+"三个关键数": {
+"h": "Three key numbers",
+"l": [
+"<b>Spindle speed S</b>: how many revolutions per minute.",
+"<b>Feed F</b>: how fast the tool moves.",
+"<b>Depth of cut ap</b>: how thick a layer one pass removes.",
+"Together these decide how fast you cut, how smooth the surface is, and how long the tool lasts."
+]
+},
+"粗车 vs 精车": {
+"h": "Roughing vs. finishing",
+"l": [
+"<b>Roughing</b>: the goal is to remove extra material quickly. Large depth of cut (e.g. 2–3 mm), high feed; a rough surface is fine.",
+"<b>Finishing</b>: the last pass. Small depth of cut (0.2–0.5 mm), low feed, smooth surface, accurate size.",
+"Typically: leave 0.3–0.5 mm after roughing for the finishing pass."
+]
+},
+"怎么选转速": {
+"h": "How to choose spindle speed",
+"l": [
+"Soft material, large diameter → speed can be higher; hard material → slower.",
+"Aluminum usually runs at 1500–3000 rpm; steel at 500–1200 rpm.",
+"Exact numbers follow the tool maker’s recommendation and the shop’s process sheet. As a newcomer, use the numbers on the process sheet."
+]
+},
+"冷却液 Coolant": {
+"h": "Coolant",
+"l": [
+"Cutting makes heat. Coolant carries heat away, flushes out chips, and extends tool life. If the feed, speed, or depth of cut is too high, the tool will smoke or chip.",
+"Listen: an even “hissing” sound is normal; a screech or a dull thud means reduce speed or back the tool off."
+]
+},
+"车刀 = 刀杆 + 刀片": {
+"h": "Turning tool = holder + insert",
+"l": [
+"Most lathe tools today use an <b>indexable insert</b>: the holder is clamped in the turret, and the cutting tip is a small carbide insert. When it goes dull, you replace only the insert.",
+"An insert usually has 2–4 cutting edges; when one is worn, rotate it to the next edge and keep going."
+]
+},
+"刀架 Turret": {
+"h": "The turret",
+"l": [
+"A lathe turret can hold 8–12 tools. In the program, <code>T0101</code> means: the first two digits are the turret position, the last two are which tool offset to use. The turret indexes automatically at a tool change."
+]
+},
+"刀补 Offset(再看一眼)": {
+"h": "Tool offset (a second look)",
+"l": [
+"Every tool sticks out a slightly different amount. <b>Touching off</b> measures that difference and stores it as a tool offset. When you later fit a new insert and the size is off, you only change the number in the offset, not the program."
+]
+},
+"公差 Tolerance": {
+"h": "Tolerance",
+"l": [
+"A drawing that says <code>Ø30 ±0.05</code> means anything from 29.95 to 30.05 passes. In the end, how good your work is shows up as the number on the gauge.",
+"Always inspect the first part (first article) yourself."
+]
+},
+"刀转、工件不转": {
+"h": "The tool turns, the part doesn’t",
+"l": [
+"Lathe: <b>the workpiece turns, the tool does not</b> (for round parts).",
+"Mill: <b>the tool turns, the workpiece does not</b> (for square parts with flats and slots).",
+"The workpiece is held in a <b>vise</b> fixed to the table, and the spinning <b>end mill</b> removes the extra material layer by layer."
+]
+},
+"三个轴": {
+"h": "Three axes",
+"l": [
+"<b>X</b> left–right, <b>Y</b> front–back, <b>Z</b> up–down. All three can move at once, hence “3-axis.”",
+"Rule: Z <b>up</b> is positive, down is negative. The top surface of the part is usually Z0, and cutting into it gives negative numbers, such as Z-3."
+]
+},
+"车床 vs 铣床:对比": {
+"h": "Lathe vs. mill",
+"l": [
+"• Part shape: round vs. square / slots / holes",
+"• Number of axes: 2 vs. 3",
+"• Programs: both use G-code; <b>G00/G01, F, S, M03 are exactly the same</b>",
+"• New on the mill: the Y axis, G90/G91 switching, G54 work zero, drilling cycle G81",
+"So the G-code you learned on the lathe carries straight over to the mill."
+]
+},
+"铣床的主要危险": {
+"h": "Main dangers on a mill",
+"l": [
+"• The tool spins at high speed and chips fly: wear safety glasses.",
+"• <b>Crashing into the vise or the table</b> is the most common accident.",
+"• After power-on, home <b>Z first (raise it to the top)</b>, then X and Y.",
+"• Before moving X or Y, raise Z to a safe height first."
+]
+},
+"为什么要工件零点": {
+"h": "Why we need a work zero",
+"l": [
+"The machine’s own zero (reference point) is at the end of its travel, far from the part. But the drawing’s dimensions are measured “from the corner of the part.”",
+"So you must tell the machine: <b>where the part’s zero is in machine coordinates</b>. That stored number is <b>G54</b>."
+]
+},
+"装夹 Workholding": {
+"h": "Workholding",
+"l": [
+"• Put the stock in the vise with <b>enough height showing</b> for the tool to reach.",
+"• Place parallels under the part; after clamping, tap lightly with a mallet to confirm it sits flat.",
+"• In this simulator, the jaws are 8 mm below the top of the part; be careful below Z-8, you can hit the jaws."
+]
+},
+"常用零点位置": {
+"h": "Common zero locations",
+"l": [
+"X0 Y0 is usually the <b>front-left corner of the part</b>, and Z0 is the <b>top surface</b>. That way all X and Y values are positive and depths are negative Z, which is the hardest to get wrong."
+]
+},
+"怎么找到零点(下一课)": {
+"h": "How to find the zero (next lesson)",
+"l": [
+"By “touching”: gently touch the spinning tool to the left side, front side, and top surface of the part; stop when you see chips, and store that position as 0. Note that the tool has a radius (a Ø10 tool has radius 5): when touching the left side the tool center is at X-5, so enter X-5."
+]
+},
+"一样的部分": {
+"h": "What is the same",
+"l": [
+"<code>G00</code> rapid, <code>G01</code> straight cutting, <code>F</code> feed, <code>S</code> speed, <code>M03</code> spindle on, <code>M05</code> stop, <code>M30</code> end: exactly the same as the lathe.",
+"Difference: on a mill, X, Y, and Z are all <b>lengths</b> (not diameters), and the feed F is by default millimeters per minute (mm/min)."
+]
+},
+"典型程序头": {
+"h": "A typical program header",
+"l": [
+null,
+"G21 millimeters · G90 absolute coordinates · G54 use the work zero · G17 machine in the XY plane",
+"<code>T1 M06</code> change to tool 1",
+"<code>M03 S2000</code> spindle on at 2000 rpm"
+]
+},
+"G90 与 G91": {
+"h": "G90 and G91",
+"l": [
+"<b>G90 absolute</b>: coordinates mean “how far from the work zero.”",
+"<b>G91 incremental</b>: coordinates mean “how much further from where I am now.”",
+"To cut a 30 mm square: in absolute you write the positions of all 4 corners; in incremental you only need X30, Y30, X-30, Y-30."
+]
+},
+"安全高度": {
+"h": "Safe height",
+"l": [
+"Before every XY move, raise Z to a safe height (for example Z50). Before entering the material, stop at Z2 (2 mm above it) with G00, then switch to G01 and plunge at the F feed rate.",
+"Memory aid: <b>raise Z → move XY → lower to Z2 → G01 plunge</b>."
+]
+},
+"圆弧 G02 / G03": {
+"h": "Arcs: G02 / G03",
+"l": [
+"<b>G02</b> is clockwise, <b>G03</b> is counter-clockwise (viewed from above).",
+"Two ways to write it: <code>G03 X30 Y10 R10</code> (give the radius), or <code>G03 X.. Y.. I-15 J0</code> (I and J are “the arc center’s offset from the start point”). A full circle must use I and J."
+]
+},
+"三个数回顾": {
+"h": "The three numbers again",
+"l": [
+"<b>S</b> spindle speed, <b>F</b> millimeters per minute, and <b>depth of cut</b> (how deep one pass goes in Z). Milling adds one more: <b>width of cut</b> (how wide the tool engages the material on each pass, i.e. the stepover)."
+]
+},
+"一次别吃太深": {
+"h": "Don’t cut too deep at once",
+"l": [
+"With a Ø10 end mill in steel, one pass is often only 1–2 mm deep; aluminum can go deeper. <b>Cut deep slots in layers</b>: Z-3, Z-6, Z-9… one pass per layer, called <b>step-down</b>.",
+"Limit on this machine: plunging more than 6 mm in one pass breaks the tool."
+]
+},
+"下刀要慢": {
+"h": "Plunge slowly",
+"l": [
+"Plunging an end mill straight down is different from cutting sideways: the bottom edge takes a lot of force. So the <b>plunge F is lower than the cutting F</b> (e.g. F80 to plunge, F200 to cut)."
+]
+},
+"刀具别撞虎钳": {
+"h": "Keep the tool away from the vise",
+"l": [
+"When milling near the edge of the part, the tool shank and the vise jaws are only a few millimeters apart. If the depth goes below the jaw height (Z-8 on this machine) and you are close to the jaws, you will hit them. Work it out ahead: tool-center position ± radius."
+]
+},
+"为什么需要刀补": {
+"h": "Why we need tool offsets",
+"l": [
+"Every tool has a different <b>length</b>, and its <b>diameter</b> changes with wear. Editing the coordinates in the program every time would be tedious and error-prone.",
+"So the machine provides “offsets”: the program stays the same, and each tool’s differences are stored in the offset table."
+]
+},
+"刀长补偿 G43": {
+"h": "Tool length offset: G43",
+"l": [
+"Two tools mounted in the spindle have their tips at different positions below it. After a tool change, the machine uses <b>tool length compensation</b> (G43 H01…) to bring each tool’s tip to the same Z0.",
+"This simulator simplifies it: the zero stays the same after a tool change. On a real machine, every tool needs its own length set."
+]
+},
+"刀具半径补偿 G41/G42": {
+"h": "Cutter radius compensation: G41 / G42",
+"l": [
+"Earlier we worked out by hand “tool-center path = profile shifted outward by 5 mm.” A real machine uses <b>G41 (tool on the left of the profile)</b> or <b>G42 (on the right)</b>: the program uses the profile dimensions directly, and the machine offsets by the radius automatically.",
+"Benefit: if the tool wears smaller, you only change the compensation value and the profile size is still held. This simulator does not execute G41/G42 and will raise an alarm to remind you."
+]
+},
+"精加工与公差": {
+"h": "Finishing and tolerance",
+"l": [
+"Leave 0.2–0.5 mm for the last pass, measure, and if the size is off, fine-tune the tool offset and take one more pass. This way, even with tool wear, you can pull the size back into tolerance."
+]
+}
+};
 function theory(o){ return reg(Object.assign({kind:'theory',learn:[]},o)); }
 
 /* ================= 教学小图 (SVG) ================= */
@@ -2891,12 +3178,18 @@ function showTheory(key){
   TH={key,L,ci:0,phase:'cards',qi:0,score:0,answered:false};
   renderTheory();
 }
+function thEnH(c){const e=THEN[c.h];return e?`<div class="enh">${e.h}</div>`:''}
+function thBody(c){
+  const e=THEN[c.h]; if(!e) return c.t;
+  const zh=c.t.split('<br>');
+  return zh.map((z,i)=>`<div class="zl">${z}</div>`+(e.l[i]?`<div class="enl">${e.l[i]}</div>`:'')).join('');
+}
 function renderTheory(){
   const {L}=TH;
   if(TH.phase==='cards'){
     const c=L.cards[TH.ci], n=L.cards.length;
     saveProg();
-    modal(`<div class="sub">${KIND_ICON.theory} · ${TH.ci+1}/${n}</div><h2>${c.h}</h2>${c.svg?SVG[c.svg]():''}<div class="tx">${c.t}</div>
+    modal(`<div class="sub">${KIND_ICON.theory} · ${TH.ci+1}/${n}</div><h2>${c.h}</h2>${thEnH(c)}${c.svg?SVG[c.svg]():''}<div class="tx">${thBody(c)}</div>
       ${c.terms&&c.terms.length?'<div class="sub" style="margin-top:8px">英文词汇:</div>'+termRows(c.terms):''}
       <div class="btnrow"><button class="btn sec" id="thSay">🔊 听讲解</button></div>
       <div class="btnrow"><button class="btn sec" id="thPrev" ${TH.ci?'':'disabled style="opacity:.4"'}>‹ 上一张</button><button class="btn" id="thNext">${TH.ci<n-1?'下一张 ›':'开始小测验 ✎'}</button></div>
