@@ -91,10 +91,10 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #ovCard .enl{color:#9fb4cc;font-size:13.5px;font-weight:400;line-height:1.4;margin:2px 0 8px;padding-left:8px;border-left:2px solid #3a4c63}
 #ovCard .enl b{font-weight:700;color:#c3d3e6}
 #coach .top #cPause{padding:4px 11px;display:inline-flex;align-items:center;justify-content:center;min-width:34px}
-#coach .top .pi{display:inline-block;width:11px;height:12px;position:relative}
-#coach .top .pi.pa::before,#coach .top .pi.pa::after{content:"";position:absolute;top:0;width:3.5px;height:12px;border-radius:1px;background:#5a3d00}
-#coach .top .pi.pa::before{left:1px}#coach .top .pi.pa::after{right:1px}
-#coach .top .pi.pl{width:0;height:0;border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #5a3d00;margin-left:2px}
+#coach .top .pi,.btnrow .pi{display:inline-block;width:11px;height:12px;position:relative}
+#coach .top .pi.pa::before,#coach .top .pi.pa::after,.btnrow .pi.pa::before,.btnrow .pi.pa::after{content:"";position:absolute;top:0;width:3.5px;height:12px;border-radius:1px;background:currentColor}
+#coach .top .pi.pa::before,.btnrow .pi.pa::before{left:1px}#coach .top .pi.pa::after,.btnrow .pi.pa::after{right:1px}
+#coach .top .pi.pl,.btnrow .pi.pl{width:0;height:0;border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent currentColor;margin-left:2px}
 #coach .top #cClose{background:#e8c878;font-size:15px;line-height:1;padding:3px 9px;font-weight:800;color:#4a3000}
 #coach .tx{font-weight:600}
 #coach .dyn{margin-top:3px;font-size:12.5px;color:#b04a00;font-weight:700}
@@ -232,7 +232,7 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 </div>
 
 <div id="coach"><div class="arrow" id="arrow"></div>
-  <div class="top"><span id="cStep"></span><span id="cWait" style="flex:0 0 auto">⏳ 等你操作</span><button id="cPause" title="暂停 / 继续朗读 Pause / Resume" aria-label="暂停/继续朗读"><i class="pi pa"></i></button><button id="cSpeakEn" title="Play in English">🔊 EN</button><button id="cSpeakZh" title="用中文再说一遍">🔊 中文</button><button id="cClose" aria-label="关闭提示">✕</button></div>
+  <div class="top"><span id="cStep"></span><span id="cWait" style="flex:0 0 auto">⏳ 等你操作</span><button id="cPause" class="pbtn" title="暂停 / 继续朗读 Pause / Resume" aria-label="暂停/继续朗读"><i class="pi pa"></i></button><button id="cSpeakEn" title="Play in English">🔊 EN</button><button id="cSpeakZh" title="用中文再说一遍">🔊 中文</button><button id="cClose" aria-label="关闭提示">✕</button></div>
   <div class="tx" id="cText"></div>
   <div class="dyn" id="cDyn"></div>
   <div class="fail" id="cFail"></div>
@@ -472,7 +472,7 @@ function showVoicePicker(){
   $('#vpClose').onclick=()=>{closeModal();showMenu()};
 }
 let _spkWarn=0;
-function pauseUi(p){const b=document.getElementById('cPause');if(b)b.innerHTML=p?'<i class="pi pl"></i>':'<i class="pi pa"></i>'}
+function pauseUi(p){document.querySelectorAll('.pbtn').forEach(b=>{b.innerHTML=p?'<i class="pi pl"></i>':'<i class="pi pa"></i>'})}
 function speakQueue(items){
   if(!voiceOn||!('speechSynthesis' in window)) return;
   try{
@@ -3195,10 +3195,13 @@ function renderTheory(){
     saveProg();
     modal(`<div class="sub">${KIND_ICON.theory} · ${TH.ci+1}/${n}</div><h2>${c.h}</h2>${thEnH(c)}${c.svg?SVG[c.svg]():''}<div class="tx">${thBody(c)}</div>
       ${c.terms&&c.terms.length?'<div class="sub" style="margin-top:8px">英文词汇:</div>'+termRows(c.terms):''}
-      <div class="btnrow"><button class="btn sec" id="thSay">🔊 听讲解</button></div>
+      <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="thPause" aria-label="暂停/继续朗读" style="flex:0 0 56px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="thSayEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="thSayZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>
       <div class="btnrow"><button class="btn sec" id="thPrev" ${TH.ci?'':'disabled style="opacity:.4"'}>‹ 上一张</button><button class="btn" id="thNext">${TH.ci<n-1?'下一张 ›':'开始小测验 ✎'}</button></div>
       <div class="btnrow"><button class="btn sec" id="thMenu" style="flex:0 0 auto;font-size:12px;padding:6px 10px">课程表</button></div>`);
-    $('#thSay').onclick=()=>{const w=voiceOn;voiceOn=true;speakQueue([[c.h+'。'+c.t.replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w};
+    $('#thSayZh').onclick=()=>{const w=voiceOn;voiceOn=true;speakQueue([[c.h+'。'+c.t.replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w};
+    $('#thSayEn').onclick=()=>{const e=THEN[c.h]; if(!e){toast('这张卡片没有英文讲解',1600);return} const txt=e.h+'. '+e.l.filter(Boolean).join(' ').replace(/<[^>]+>/g,' ').replace(/[①-⑧]/g,m=>' step '+(m.charCodeAt(0)-0x2460+1)+' ').replace(/→/g,', then').replace(/•/g,' ');const w=voiceOn;voiceOn=true;speakQueue([[txt,'en-US',.9]]);voiceOn=w};
+    $('#thPause').onclick=togglePause;
+    try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){} pauseUi(false);
     $('#thPrev').onclick=()=>{if(TH.ci>0){TH.ci--;renderTheory()}};
     $('#thNext').onclick=()=>{ if(TH.ci<n-1) TH.ci++; else {TH.phase='quiz';TH.qi=0;TH.score=0;TH.answered=false} renderTheory(); };
     $('#thMenu').onclick=()=>{closeModal();showMenu()};
@@ -3313,7 +3316,7 @@ document.addEventListener('click',e=>{
 });
 $('#cNext').onclick=()=>{ sndClick(); G.idx++; enterStep(); };
 const curCoachStep=()=>G.mode==='guide'?activeStep():freeStep();
-$('#cPause').onclick=()=>{
+function togglePause(){
   if(!('speechSynthesis' in window)) return;
   const ss=speechSynthesis;
   try{
@@ -3321,7 +3324,8 @@ $('#cPause').onclick=()=>{
     else if(ss.speaking||ss.pending){ss.pause();pauseUi(true)}
     else toast('现在没有在朗读。点「🔊 EN」或「🔊 中文」开始',1800);
   }catch(e){}
-};
+}
+$('#cPause').onclick=togglePause;
 $('#cSpeakEn').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('en');sayStep(st,'en')}};
 $('#cSpeakZh').onclick=()=>{const st=curCoachStep();if(st){setTxtLang('zh');sayStep(st,'zh')}};
 $('#cFree').onclick=()=>setMode('free');
