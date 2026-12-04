@@ -516,8 +516,8 @@ let toastT=0;
 function toast(t,ms){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',ms||2200)}
 function modal(html){
   const cid=html.includes('id="mClose"')?'mClose':(html.includes('id="vpClose"')?'vpClose':null);
-  $('#ovCard').innerHTML=(cid?'<button class="mx" id="mX" aria-label="关闭">✕</button>':'')+html;
-  if(cid) $('#mX').onclick=()=>{const b=document.getElementById(cid); if(b) b.click()};
+  $('#ovCard').innerHTML='<button class="mx" id="mX" aria-label="关闭">✕</button>'+html;
+  $('#mX').onclick=cid?()=>{const b=document.getElementById(cid); if(b) b.click()}:()=>{try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}try{pauseUi(false)}catch(e){}closeModal()};
   $('#ov').classList.add('show'); $('#ovCard').scrollTop=0;
 }
 function closeModal(){ $('#ov').classList.remove('show'); }
@@ -1224,7 +1224,8 @@ function enterStep(){
   renderCoach(true);
   if(st.explain&&G.mode==='guide'&&!recovery()){
     const html=st.explain();
-    modal(html+`<div class="btnrow"><button class="btn sec" id="exSayEn">🔊 EN</button><button class="btn sec" id="exSayZh">🔊 中文</button><button class="btn" id="exOk">我看懂了 ›</button></div>`);
+    modal(html+`<div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="exPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="exSayEn" style="flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px">🔊 EN</button><button class="btn sec" id="exSayZh" style="flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px">🔊 中文</button><button class="btn" id="exOk" style="flex:1.3 1 0;min-width:0;padding-left:4px;padding-right:4px">我看懂了 ›</button></div>`);
+    $('#exPause').onclick=togglePause;pauseUi(false);
     $('#exSayEn').onclick=()=>sayStep(st,'en',true);$('#exSayZh').onclick=()=>sayStep(st,'zh',true);
     $('#exOk').onclick=()=>{closeModal();if(G.idx===curSteps().indexOf(st)){G.idx++;enterStep()}};
   }
