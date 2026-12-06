@@ -28,3 +28,7 @@ A phone-friendly web trainer that simulates the control panel of a CNC lathe and
 
 整个软件就是一个 `index.html` 文件，直接用浏览器打开即可，无需安装。
 The whole app is a single `index.html` — just open it in a browser. No install needed.
+
+## 开发与交接 / Development & handoff
+
+见 [HANDOFF.md](HANDOFF.md)(架构、部署、测试、给其他 AI 的交接提示词)。`artifact-version/` 是 Claude 内发布版的分模块源码(另一条分支,不部署);`tests/` 是无头浏览器测试脚本。
