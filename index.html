@@ -175,6 +175,16 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 .plist .pl{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:#b8ffd6;line-height:1.35}
 .plist .pl i{color:#4a8d6c;font-style:normal;margin-right:6px}
 .plist .pl.cur{background:#14503a;color:#fff}
+
+.ck{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:3px 8px;border-radius:6px;margin-top:3px;background:#0f1822;color:#cfe4d8}
+.ck i{font-style:normal;color:#5f8f77;margin-right:8px}
+.ck.chg{background:#33260a;border-left:3px solid #ffb020}
+.ck.ex{background:#3a1616;border-left:3px solid #ff6b6b}
+.cb{position:relative;margin:8px 0 8px 18px;padding:7px 10px;border:1px solid #c58b19;background:#2b2210;color:#ffe2a0;border-radius:10px;font-size:13.5px;line-height:1.5}
+.cb::before{content:"";position:absolute;left:14px;top:-6px;width:10px;height:10px;background:#2b2210;border-left:1px solid #c58b19;border-top:1px solid #c58b19;transform:rotate(45deg)}
+.cb.miss{border-style:dashed}
+.cb code{background:#1a1408;padding:1px 6px;border-radius:5px;color:#fff}
+.cb.ex{border-color:#d9534f;background:#2b1414;color:#ffc9c6}.cb.ex::before{background:#2b1414;border-color:#d9534f}
 .sbtn{border:1px solid #2e9a5c;border-radius:6px;padding:2px 8px;background:#0b2a1b;color:#b8ffd6;font-size:12px}
 .opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:14px}
 .opt.ok{border-color:var(--green);background:#12301f}.opt.no{border-color:var(--red);background:#35171a}
@@ -583,7 +593,7 @@ function crashInfo(kind){
 function showCrash(kind){
   const c=crashInfo(kind);
   modal(`<h2>💥 ${c[0]}</h2><p>${c[1]}</p><p><b>怎么办:</b>${c[2]} 先按 <span class="tag">RESET</span> 清除报警。</p>
-   <p>${chipHtml('crash')}${chipHtml('alarm')}${chipHtml('reset')}</p>
+   ${(S.chkReady=chkCanRun()||S.chkReady,chkSec(false))}<p>${chipHtml('crash')}${chipHtml('alarm')}${chipHtml('reset')}</p>
    <div class="btnrow"><button class="btn" id="mOk">我知道了</button></div>`);
   $('#mOk').onclick=closeModal;
 }
@@ -814,7 +824,7 @@ function execBlock(b){
 }
 function progAlarm(msg,b){
   raise('PS','PS ALARM 第'+(b.line+1)+'行 '+msg,'prog');
-  modal(`<h2>⚠ 程序报警 Program Alarm</h2><p>第 <b>${b.line+1}</b> 行:<code style="background:#26323f;padding:1px 6px;border-radius:5px">${(b.raw||'').replace(/</g,'&lt;')}</code></p><p>${msg}</p><p><b>怎么办:</b>按 RESET 清除报警,回到 EDIT 模式改程序,再重新运行。</p><div class="btnrow"><button class="btn" id="mOk">我知道了</button></div>`);
+  modal(`<h2>⚠ 程序报警 Program Alarm</h2><p>第 <b>${b.line+1}</b> 行:<code style="background:#26323f;padding:1px 6px;border-radius:5px">${(b.raw||'').replace(/</g,'&lt;')}</code></p><p>${msg}</p><p><b>怎么办:</b>按 RESET 清除报警,回到 EDIT 模式改程序,再重新运行。</p>${(S.chkReady=chkCanRun()||S.chkReady,chkSec(false))}<div class="btnrow"><button class="btn" id="mOk">我知道了</button></div>`);
   $('#mOk').onclick=closeModal;
 }
 function nextSeg(){
@@ -829,9 +839,59 @@ function nextSeg(){
   }
   return 'end';
 }
+
+/* ===== 运行后对照范例(只在 AUTO 运行结束/报警/撞刀之后才检查,编辑时不提示) ===== */
+function chkTok(l){return l.replace(/\([^)]*\)/g,' ').toUpperCase().trim().split(/\s+/).filter(Boolean).map(t=>{const m=/^([A-Z])(-?\d*\.?\d+)$/.exec(t);return {k:m?m[1]+(+m[2]):t,d:t}})}
+function chkCanRun(){return !!(LV&&LV.kind==='prog'&&LV.code&&!LV.sampleFn&&S&&S.prog)}
+function chkMsg(a,b){
+  const bb=b.slice(), extra=[];
+  a.forEach(t=>{const k=bb.findIndex(x=>x.k===t.k); if(k>=0)bb.splice(k,1); else extra.push(t)});
+  if(!extra.length&&!bb.length) return '这一行的内容都对,但<b>顺序</b>和范例不同。范例是:<code>'+esc(b.map(x=>x.d).join(' '))+'</code>';
+  const parts=[], miss=bb.slice();
+  extra.forEach(e=>{const k=miss.findIndex(x=>x.k[0]===e.k[0]); if(k>=0){parts.push('<code>'+esc(e.d)+'</code> 应为 <code>'+esc(miss[k].d)+'</code>');miss.splice(k,1)} else parts.push('多了 <code>'+esc(e.d)+'</code>')});
+  miss.forEach(x=>parts.push('少了 <code>'+esc(x.d)+'</code>'));
+  return '这一行和范例不同:'+parts.join(';');
+}
+function chkDiff(){
+  const U=S.prog.split(/\r?\n/).map((raw,i)=>({raw,ln:i+1,tk:chkTok(raw)})).filter(x=>x.tk.length);
+  const R=LV.code.map(r=>({raw:r[0],desc:r[1]||'',tk:chkTok(r[0])})).filter(x=>x.tk.length);
+  const n=U.length,m=R.length;
+  const eq=(a,b)=>a.length===b.length&&a.every((t,k)=>t.k===b[k].k);
+  const sim=(i,j)=>{const a=U[i].tk,b=R[j].tk; if(eq(a,b)) return 1; const sb=b.map(x=>x.k); let c=0; a.forEach(t=>{if(sb.includes(t.k))c++}); let v=c/Math.max(a.length,b.length); if(a.length===1&&b.length===1&&a[0].k[0]===b[0].k[0]) v=Math.max(v,.5); return v<.34?0:v*.9};
+  const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){let v=Math.max(dp[i-1][j],dp[i][j-1]);const sv=sim(i-1,j-1);if(sv>0)v=Math.max(v,dp[i-1][j-1]+sv);dp[i][j]=v}
+  const ops=[]; let i=n,j=m;
+  while(i>0||j>0){
+    const sv=(i>0&&j>0)?sim(i-1,j-1):0;
+    if(sv>0&&Math.abs(dp[i][j]-(dp[i-1][j-1]+sv))<1e-9){ops.push({k:eq(U[i-1].tk,R[j-1].tk)?'ok':'chg',u:U[i-1],r:R[j-1]});i--;j--}
+    else if(i>0&&(j===0||Math.abs(dp[i][j]-dp[i-1][j])<1e-9)){ops.push({k:'extra',u:U[i-1]});i--}
+    else{ops.push({k:'miss',r:R[j-1]});j--}
+  }
+  return ops.reverse();
+}
+function chkSec(force){
+  if(!chkCanRun()) return '';
+  const ops=chkDiff(); const bad=ops.filter(o=>o.k!=='ok').length;
+  if(!bad) return force?'<div id="chkBox"><p>✔ 你的程序和本课范例<b>完全一致</b>。</p></div>':'';
+  const pad2=n=>String(n).padStart(2,'0');
+  const rows=ops.map(o=>{
+    if(o.k==='miss') return `<div class="cb miss">这里<b>少了一行</b>:<code>${esc(o.r.raw)}</code>${o.r.desc?'(范例里的作用:'+esc(o.r.desc)+')':''}</div>`;
+    const line=`<div class="ck ${o.k==='ok'?'':o.k==='chg'?'chg':'ex'}"><i>${pad2(o.u.ln)}</i>${esc(o.u.raw)||'&nbsp;'}</div>`;
+    if(o.k==='ok') return line;
+    if(o.k==='chg') return line+`<div class="cb">${chkMsg(o.u.tk,o.r.tk)}${o.r.desc?'<br><small>范例这一行的作用:'+esc(o.r.desc)+'</small>':''}</div>`;
+    return line+`<div class="cb ex">这一行<b>范例里没有</b>。不一定错,但多余的行可能让结果和预期不同。</div>`;
+  }).join('');
+  return `<div id="chkBox"><h3 style="margin:14px 0 4px;font-size:16px">🔍 对照本课范例</h3><p class="sub">${bad} 处和范例不同。范例只是其中一种写法,不一样不一定错;但机床不会为这些报警,所以值得再看看,尤其是数字。</p>${rows}</div>`;
+}
+function showRunCheck(force){
+  const sec=chkSec(force); if(!sec){ if(force) toast('这一课没有可对照的范例',1600); return }
+  modal(`<h2>${force?'对照范例':'程序运行完了,但有和范例不同的地方'}</h2>${sec}<div class="btnrow"><button class="btn" id="mOk">我知道了</button></div>`);
+  $('#mOk').onclick=closeModal;
+}
 function endRun(){
   const R=S.run; R.on=false; R.bi=0; R.seg=null; R.queue=[]; S.runDone=true; S.runCount++;
   if(R.mode==='MDI') S.mdiRuns++;
+  if(R.mode!=='MDI'&&chkCanRun()){S.chkReady=true;showRunCheck(false)}
   S.rapid=false;
 }
 function applyPos(sg,s){
@@ -945,6 +1005,7 @@ function press(id){
   if(id==='cycle'){cycleStart();return}
   if(id==='hold'){ if(S.run&&S.run.on){S.run.hold=true;toast('进给保持:暂停。按 CYCLE START 继续',2200)} else toast('Feed Hold 进给保持:自动运行时暂停用的'); return }
   if(id==='prog-edit'){openEditor();return}
+  if(id==='prog-chk'){showRunCheck(true);return}
   if(id==='caliper'){caliper();return}
   if(id==='wheel-'||id==='wheel+'){pulse(id==='wheel+'?1:-1);return}
   if(id.startsWith('k-')){key(id.slice(2));return}
@@ -1177,7 +1238,7 @@ function freeStep(){ // 自己练模式下,为提示找第一个尚未完成的�
 }
 function gate(id){
   if(G.mode!=='guide'||!LV) return true;
-  if(id==='estop') return true;
+  if(id==='estop'||id==='prog-chk') return true;
   const st=activeStep(); if(!st) return true;
   if(st.t==='info'){ nudgeCoach('先读完这一步,点「下一步」'); return false; }
   const ids=st.ids||st.allow||stepTargets(st);
@@ -1335,7 +1396,7 @@ function checkSteps(){
       else G.okSince=0;
     }
   }
-  if(LV.done()){ if(!S.doneAt) S.doneAt=T; else if(T-S.doneAt>0.9&&!S.finished){ S.finished=true; levelDone(); } } else S.doneAt=0;
+  if(LV.done()){ if(!S.doneAt) S.doneAt=T; else if(T-S.doneAt>0.9&&!S.finished&&!($('#ov').classList.contains('show')&&$('#chkBox'))){ S.finished=true; levelDone(); } } else S.doneAt=0;
 }
 function levelDone(){
   doneLv[LV.key]=true;LV.learn.forEach(k=>{seen[k]=true});saveProg();sndOk();setTimeout(sndOk,350);
@@ -1435,7 +1496,7 @@ function renderScreen(){
       const st=S.run&&S.run.on?(S.run.hold?'HOLD':'RUN'):(S.runDone?'END':'STOP');
       h=`<div class="hdr"><span>${isMdi?'MDI 手动输入':'PROGRAM 程序'} · ${md}</span><span>${st}</span></div>
       <div class="plist">${progLines(text,cur)}</div>
-      <div class="row"><span>${S.mode==='EDIT'||isMdi?`<span class="sbtn" data-id="prog-edit">✎ ${isMdi?'输入指令':'编辑程序'}</span>`:'EDIT 模式下才能改程序'}</span><span>${S.run&&S.run.on?'N'+((S.run.cur||0)+1):''}</span></div>
+      <div class="row"><span>${S.mode==='EDIT'||isMdi?`<span class="sbtn" data-id="prog-edit">✎ ${isMdi?'输入指令':'编辑程序'}</span>`:'EDIT 模式下才能改程序'}${S.chkReady&&!isMdi?' <span class="sbtn" data-id="prog-chk">🔍 对照范例</span>':''}</span><span>${S.run&&S.run.on?'N'+((S.run.cur||0)+1):''}</span></div>
       <div class="msg">${alm}</div>`;
     }
   }
@@ -1494,7 +1555,7 @@ function openEditor(){
   $('#edCancel').onclick=closeModal;
   $('#edOk').onclick=()=>{
     const v=ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
-    if(mdi) S.mdi=v; else {S.prog=v;S.progSaved=true;S.runDone=false}
+    if(mdi) S.mdi=v; else {S.prog=v;S.progSaved=true;S.runDone=false;S.chkReady=false}
     S.page='prog';closeModal();sndOk();toast(mdi?'已输入':'程序已保存 ✔',1400);
   };
 }
