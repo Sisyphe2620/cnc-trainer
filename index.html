@@ -196,6 +196,8 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 .labq{display:flex;gap:6px}.labq .btn{flex:1;padding:9px 4px}
 .labread{margin-top:6px;font-size:14px;color:var(--mut)}.labread b{color:#ffd54a;font-family:ui-monospace,Menlo,monospace;font-size:17px}
 .labin{display:flex;gap:8px}.labin input{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1822;color:#fff;font-size:16px}
+.labq .btn.on{background:var(--amber);color:#2a1a00;border-color:var(--amber);font-weight:700}.lab-gok{background:#124a30!important;border:1px solid #2f9a6a!important;color:#fff!important}.lab-gbad{background:#4a1a18!important;border:1px solid #c0453a!important;color:#fff!important}
+.tbar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:3px 0}.tbar span{flex:0 0 96px}.tbar i{flex:1;height:8px;background:#26323f;border-radius:4px;overflow:hidden}.tbar u{display:block;height:100%;background:var(--amber);border-radius:4px}
 .lab-why .r{color:#ff7b72}.lab-why .g{color:#4fe0a0}
 .sbtn{border:1px solid #2e9a5c;border-radius:6px;padding:2px 8px;background:#0b2a1b;color:#b8ffd6;font-size:12px}
 .opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:14px}
@@ -3322,10 +3324,11 @@ function showMenu(){
    <p class="sub">${curMachine==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'} · 完成 ${nd}/${lst.length}</p>${rows}
    <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
    <div class="btnrow"><button class="btn sec" id="mLab">🔬 3D 实验室:游标卡尺 ${LABMOD.labProg().cal?"✔":""}</button></div>
+   <div class="btnrow"><button class="btn sec" id="mLab2">🔬 3D 实验室:刀具选择 ${LABMOD.labProg().tool?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -3536,7 +3539,7 @@ function makeV3(cv){
     st.cam=c;st.dscale=d;
   }
   function view(t,ms){
-    ms=ms||0;if(!ms){Object.assign(st,t);st.dirty=true;return}
+    ms=ms||0;if(!ms){st.anim=null;Object.assign(st,t);st.dirty=true;return}
     st.anim={from:{yaw:st.yaw,pitch:st.pitch,dist:st.dist,tx:st.tx,ty:st.ty,tz:st.tz},to:Object.assign({},t),t0:performance.now(),ms};
   }
   function loop(){
@@ -3799,7 +3802,296 @@ function showCaliper(){
   window.__lab={L,V,setTab,setOpen,S2,checkAns,newQ,toggleLock};
 }
 
-return {showCaliper,labProg};
+/* ================= 3D 实验室 · 刀具选择(刀片形状 / 整把车刀 / 立铣刀 / 材料涂层 / 选刀题) ================= */
+const TL_COAT={TiN:[222,172,52],TiCN:[104,118,150],TiAlN:[92,60,120],Al2O3:[176,134,66]};
+const TL_MAT={hss:[124,134,150],carb:[96,102,114],cer:[232,230,220],cbn:[34,34,40],pcd:[196,200,212]};
+const tlLite=(c,k)=>c.map(v=>Math.min(255,v+k)), tlDark=(c,k)=>c.map(v=>Math.max(0,Math.round(v*k)));
+function tlPoly(code){
+  const ic=12.7,r=ic/2,d2r=Math.PI/180;
+  const rh=al=>{const s=ic/Math.sin(al*d2r),a=s*Math.cos(al*d2r/2),b=s*Math.sin(al*d2r/2);return [[a,0],[0,b],[-a,0],[0,-b]]};
+  if(code==='C')return rh(80);if(code==='D')return rh(55);if(code==='V')return rh(35);
+  if(code==='T')return [0,1,2].map(i=>[ic*Math.cos(i*2.0944),ic*Math.sin(i*2.0944)]);
+  if(code==='S'){const R=r*Math.SQRT2;return [[R,0],[0,R],[-R,0],[0,-R]]}
+  if(code==='R'){const a=[];for(let i=0;i<48;i++)a.push([r*Math.cos(i/48*6.2832),r*Math.sin(i/48*6.2832)]);return a}
+  if(code==='G')return [[8,1.7],[-8,1.7],[-8,-1.7],[8,-1.7]];
+  /* W:边长相等、内角 80°/160° 交替的六边形 */
+  let th=0,x=0,y=0;const pts=[[0,0]],turns=[100,20,100,20,100,20];
+  for(let i=0;i<6;i++){x+=Math.cos(th*d2r);y+=Math.sin(th*d2r);pts.push([x,y]);th+=turns[i]}
+  pts.pop();const cx=pts.reduce((a,p)=>a+p[0],0)/6,cy=pts.reduce((a,p)=>a+p[1],0)/6;
+  let q=pts.map(p=>[p[0]-cx,p[1]-cy]);let far=0;q.forEach((p,i)=>{if(Math.hypot(p[0],p[1])>Math.hypot(q[far][0],q[far][1])+1e-6)far=i});
+  const ang=-Math.atan2(q[far][1],q[far][0]),k=10.2/Math.hypot(q[far][0],q[far][1]);
+  return q.map(p=>[(p[0]*Math.cos(ang)-p[1]*Math.sin(ang))*k,(p[0]*Math.sin(ang)+p[1]*Math.cos(ang))*k]);
+}
+function tlRound(P,rc,seg){
+  const n=P.length,out=[];
+  for(let i=0;i<n;i++){
+    const p=P[i],a=P[(i+n-1)%n],b=P[(i+1)%n];
+    let v1=[a[0]-p[0],a[1]-p[1]],v2=[b[0]-p[0],b[1]-p[1]];
+    const l1=Math.hypot(v1[0],v1[1]),l2=Math.hypot(v2[0],v2[1]);v1=[v1[0]/l1,v1[1]/l1];v2=[v2[0]/l2,v2[1]/l2];
+    const ang=Math.acos(Math.max(-1,Math.min(1,v1[0]*v2[0]+v1[1]*v2[1])));
+    if(ang>3.0){out.push(p);continue}
+    let d=rc/Math.tan(ang/2);d=Math.min(d,Math.min(l1,l2)*.45);const rr=d*Math.tan(ang/2);
+    const bis=[v1[0]+v2[0],v1[1]+v2[1]],bl=Math.hypot(bis[0],bis[1]),cd=rr/Math.sin(ang/2);
+    const C=[p[0]+bis[0]/bl*cd,p[1]+bis[1]/bl*cd],T1=[p[0]+v1[0]*d,p[1]+v1[1]*d],T2=[p[0]+v2[0]*d,p[1]+v2[1]*d];
+    const a1=Math.atan2(T1[1]-C[1],T1[0]-C[0]),a2=Math.atan2(T2[1]-C[1],T2[0]-C[0]);
+    let dl=a2-a1;while(dl>Math.PI)dl-=2*Math.PI;while(dl<-Math.PI)dl+=2*Math.PI;
+    for(let k=0;k<=seg;k++){const t=a1+dl*k/seg;out.push([C[0]+rr*Math.cos(t),C[1]+rr*Math.sin(t)])}
+  }
+  return out;
+}
+function tlRay(P,th){
+  const dx=Math.cos(th),dy=Math.sin(th),n=P.length;let best=1e9;
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],ex=b[0]-a[0],ey=b[1]-a[1],den=dx*ey-dy*ex;if(Math.abs(den)<1e-9)continue;
+    const t=(a[0]*ey-ex*a[1])/den,u=(dy*a[0]-dx*a[1])/den;if(t>0&&u>=-1e-6&&u<=1+1e-6&&t<best)best=t}
+  return best;
+}
+const TL_T=4.76;
+/* 刀片(平放在 XZ 平面,厚度沿 y;ox,oy,oz 为刀片中心) */
+function tlInsert(M,P0,col,ox,oy,oz,rot,hole){
+  const P=tlRound(P0,.8,4),c=Math.cos(rot),s=Math.sin(rot),n=P.length,top=TL_T/2,fl=top-.55;
+  const W=(p,k,y)=>[ox+p[0]*k*c-p[1]*k*s,oy+y,oz+p[0]*k*s+p[1]*k*c];
+  const edge=tlLite(col,55),flank=tlDark(col,.8),floor=tlDark(col,.7),slope=tlDark(col,.92),bot=tlDark(col,.5);
+  for(let i=0;i<n;i++){const j=(i+1)%n;
+    M.quad(W(P[i],1,top),W(P[j],1,top),W(P[j],.93,top),W(P[i],.93,top),edge);
+    M.quad(W(P[i],.93,top),W(P[j],.93,top),W(P[j],.74,fl),W(P[i],.74,fl),slope);
+    M.tri(W([0,0],1,fl),W(P[i],.74,fl),W(P[j],.74,fl),floor);
+    M.quad(W(P[i],1,top),W(P[j],1,top),W(P[j],.9,-top),W(P[i],.9,-top),flank);
+    M.tri(W([0,0],1,-top),W(P[j],.9,-top),W(P[i],.9,-top),bot);}
+  if(hole)M.cyl('y',ox,oy+fl+.05,oz,2.5,.1,[14,16,20],20);
+  /* 热点位置(用未倒圆的原多边形) */
+  const at=(deg,k,y,sc)=>{const th=deg*Math.PI/180,r=tlRay(P0,th)*k;return W([r*Math.cos(th),r*Math.sin(th)],sc||1,y)};
+  return {nose:at(0,.86,top+.3),edge:at(50,.97,top+.3),rake:at(-155,.72,fl+.3),flank:at(130,.95,0,.95),hole:W([0,0],1,fl+.3),
+          at,top,maxR:Math.max.apply(null,P0.map(p=>Math.hypot(p[0],p[1])))};
+}
+function tlPrism(M,P0,k,y0,y1,col,ox,oz){
+  const P=tlRound(P0,.8,3),n=P.length,W=(p,y)=>[ox+p[0]*k,y,oz+p[1]*k];
+  for(let i=0;i<n;i++){const j=(i+1)%n;M.quad(W(P[i],y1),W(P[j],y1),W(P[j],y0),W(P[i],y0),col);M.tri([ox,y1,oz],W(P[i],y1),W(P[j],y1),tlLite(col,14))}
+}
+function tlTurn(col,shapeCode){
+  const M=MB(),P0=tlPoly(shapeCode||'C'),cx=-5;
+  M.box(-90,-20,-10,0,0,10,[150,158,170]);
+  M.box(-90,-20,-10,0,-19,10,[130,138,150]);
+  M.box(cx-13.5,0,-9,cx-10.3,4.2,9,[120,128,140]);   // 刀槽后壁
+  M.box(cx-13.5,0,-9.5,cx+4,4.2,-8.2,[120,128,140]);  // 刀槽侧壁(靠里)
+  tlPrism(M,P0,1.06,0,1.5,[64,70,82],cx,0);
+  const I=tlInsert(M,P0,col,cx,1.5+TL_T/2,0,0,false);
+  const ty=1.5+TL_T-.55;
+  M.cyl('y',cx,ty+.85,0,3.1,1.7,[40,44,52],20);M.box(cx-.4,ty+1.72,-2.6,cx+.4,ty+1.8,2.6,[150,156,166]);
+  const g=M.done();
+  const hs=[
+   {n:1,p:I.at(150,.8,TL_T/2+.3),zh:'刀片',en:'Insert',say:'真正切金属的小零件,叫可转位刀片。刃口磨钝了,松开螺钉转一个新刃,或者直接换新刀片,不用重新磨刀。',sen:'The small part that actually cuts the metal: an indexable insert. When an edge is worn, loosen the screw and turn the insert to a fresh edge, or swap it. No regrinding needed.'},
+   {n:2,p:I.at(-70,1.06,.75-(1.5+TL_T/2)),zh:'刀垫',en:'Shim',say:'刀片下面垫的一小块硬质合金。它把刀片托平,保护较软的刀杆不被压坏,让刀片受力更均匀。',sen:'A small carbide pad under the insert. It supports the insert flat and protects the softer shank from being crushed.'},
+   {n:3,p:[cx,ty+2.4,0],zh:'夹紧螺钉',en:'Clamp screw',say:'穿过刀片中心孔,把刀片压紧在刀槽里。拧的力度要合适,换刀片前要把刀槽吹干净,不然刀片会松动、产生振动。',sen:'It passes through the centre hole and holds the insert in its seat. Use proper torque and clean the seat first. Otherwise the insert loosens and vibrates.'},
+   {n:4,p:[-32,-10,10.3],zh:'刀杆',en:'Shank',say:'夹在刀架里的方杆,常见截面是 20 乘 20 或 25 乘 25 毫米,越粗越刚。装刀时,刀尖要和主轴中心线同高,叫对中心高。',sen:'The square bar clamped in the turret, commonly 20×20 or 25×25 mm. A thicker shank is stiffer. The tool tip must be set at spindle centre height.'},
+   {n:5,p:I.nose,zh:'刀尖',en:'Tool tip',say:'编程和对刀,都是以刀尖这个点为准。对刀就是告诉机床:刀尖现在在工件的什么位置。刀尖磨损或换了刀片,就要重新对刀。',sen:'Programming and tool setting both refer to this point. Tool setting tells the machine where the tip is relative to the part. After wear or an insert change, set the tool again.'}
+  ];
+  g.hsx=hs;return g;
+}
+function tlMill(col,nf){
+  const M=MB(),R=5,N=26,L=25,K=nf*10;
+  const tw=y=>y*.14,rr=(ph)=>R*(.62+.38*Math.max(0,Math.min(1,(Math.cos(nf*ph)+.15)*2.2)));
+  const land=tlLite(col,35),val=tlDark(col,.7);
+  const pt=(k,j)=>{const y=k*L/N,ph=j/K*Math.PI*2+tw(y),r=rr(j/K*Math.PI*2);return [r*Math.cos(ph),y,r*Math.sin(ph)]};
+  for(let k=0;k<N;k++)for(let j=0;j<K;j++){const j2=(j+1)%K;
+    const a=pt(k,j),b=pt(k,j2),c=pt(k+1,j2),d=pt(k+1,j);
+    const isLand=rr(j/K*6.2832)>R*.94&&rr(j2/K*6.2832)>R*.94;M.quad(a,b,c,d,isLand?land:val);}
+  for(let j=0;j<K;j++){const j2=(j+1)%K;M.tri([0,0,0],pt(0,j),pt(0,j2),tlDark(col,.85));M.tri([0,L,0],pt(N,j2),pt(N,j),val)}
+  M.cyl('y',0,L+1.5,0,R*.88,3,[150,158,170],24);
+  M.cyl('y',0,L+3+20,0,R,40,[184,190,200],28);
+  const g=M.done(),fp=(y,ph,rf)=>{const a=ph+tw(y),r=rr(ph);return [r*rf*Math.cos(a),y,r*rf*Math.sin(a)]};
+  g.hsx=[
+   {n:1,p:[0,38,R+.2],zh:'刀柄',en:'Shank',say:'光滑的圆柱,夹在弹簧夹头里。直径要和夹头配套,夹持的长度要够,伸出来太长就容易振动。',sen:'The smooth cylinder held in the collet. The diameter must match the collet, and enough length must be gripped. Too much stick-out means vibration.'},
+   {n:2,p:fp(17,Math.PI/nf,1.02),zh:'螺旋槽',en:'Flute',say:'凹下去的螺旋槽,用来容纳切屑并把它排出去。槽的数量就是刃的数量,常见 2 刃、3 刃、4 刃。槽越大,排屑越好;刃越多,刀越结实、表面越光。',sen:'The helical groove that holds chips and carries them out. The number of flutes equals the number of cutting edges: commonly 2, 3 or 4. Bigger flutes clear chips better; more flutes give a stronger tool and a better finish.'},
+   {n:3,p:fp(11,0,1.02),zh:'侧刃',en:'Cutting edge',say:'螺旋槽边上凸起的刃带。铣侧面、铣槽壁靠它。因为是螺旋的,刃是一点点切入的,比直刃更平稳。',sen:'The raised edge beside each flute. It mills side walls. Because it is helical, it enters the material gradually, which is smoother than a straight edge.'},
+   {n:4,p:[R*.55,.3,R*.5],zh:'端齿',en:'End teeth',say:'刀具底面的刃,负责铣平面和下刀。只有中心带刃的立铣刀才能像钻头一样直接向下钻;否则要斜着下刀或先打孔。',sen:'The cutting edges on the tip. They mill flat floors and plunge. Only centre-cutting end mills can drill straight down. Otherwise ramp in or pre-drill.'}
+  ];
+  return g;
+}
+const TL_INS={
+ C:{zh:'C 型 · 80° 菱形',en:'C · 80° rhombic',ang:80,str:4,flex:3,say:'C 型,八十度菱形。刀尖角大,强度好,是最常用的通用刀片,粗车、半精车外圆和端面都行。缺点是刀尖不够尖,窄的凹槽和小圆弧进不去。',sen:'C type, an 80° rhombus. A large nose angle makes it strong, so it is the most common general-purpose insert for roughing and semi-finishing outside diameters and faces. The tip is not sharp enough for narrow grooves or tight arcs.'},
+ D:{zh:'D 型 · 55° 菱形',en:'D · 55° rhombic',ang:55,str:3,flex:4,say:'D 型,五十五度菱形。刀尖角小,适合仿形和精车轮廓,比如圆弧和斜面,不容易刮到已加工表面。强度比 C 型低,吃刀要小一些。',sen:'D type, a 55° rhombus. The smaller nose angle suits profiling and finishing contours such as arcs and slopes without rubbing the finished surface. It is weaker than C, so take lighter cuts.'},
+ V:{zh:'V 型 · 35° 菱形',en:'V · 35° rhombic',ang:35,str:1,flex:5,say:'V 型,三十五度菱形。刀尖最尖,专做精细仿形,能进窄而陡的轮廓。强度最低,只能小切深精车,不能粗车。',sen:'V type, a 35° rhombus. The sharpest tip, made for fine profiling in narrow, steep contours. It is the weakest, so use it for light finishing cuts only, never for roughing.'},
+ T:{zh:'T 型 · 60° 三角形',en:'T · 60° triangle',ang:60,str:3,flex:3,say:'T 型,六十度三角形。有三条边,刃多、经济,车外圆、端面都常用,也常用来镗孔。刀尖强度中等。',sen:'T type, a 60° triangle. Three edges make it economical. Common for outside turning, facing and boring. Nose strength is medium.'},
+ W:{zh:'W 型 · 80° 凸三角形',en:'W · 80° trigon',ang:80,str:3,flex:3,say:'W 型,凸三角形。有三个八十度的刀尖,刃多又经济。配合合适的刀杆,可以车外圆,也能车到直角台阶的根部。',sen:'W type, a trigon. It has three 80° corners, so many edges at low cost. With the right holder it turns outside diameters and can reach the foot of a square shoulder.'},
+ S:{zh:'S 型 · 90° 正方形',en:'S · 90° square',ang:90,str:5,flex:1,say:'S 型,正方形。刀尖角九十度,强度很高,四条边都能用。适合重切削和四十五度倒角。但是车不到直角台阶的根部。',sen:'S type, a square. A 90° corner is very strong and all four edges are usable. Good for heavy cuts and 45° chamfers, but it cannot reach the foot of a square shoulder.'},
+ R:{zh:'R 型 · 圆形',en:'R · round',ang:0,str:5,flex:3,say:'R 型,圆形刀片。整条刃都是圆弧,没有尖角,受力分散,最结实。适合大切深的重载粗加工,也能车圆弧轮廓。缺点是径向力大,细长的工件容易被顶弯、振动。',sen:'R type, round. The whole edge is an arc with no sharp corner, so the load is spread and it is the strongest. It suits heavy roughing and can follow arcs. The drawback is high radial force, which can bend or vibrate slender parts.'},
+ G:{zh:'G · 切槽刀片',en:'G · grooving insert',ang:90,str:2,flex:2,say:'切槽刀片,又窄又长。刀片的宽度就是槽的宽度,常见 2 到 4 毫米,用来切槽和切断。刀片很薄,进给要小,切屑要能顺利排出来。',sen:'A grooving insert, narrow and long. Its width sets the groove width, commonly 2 to 4 mm, for grooving and parting off. It is thin, so use a low feed and make sure chips can escape.'}
+};
+const TL_INSHS=[
+ {zh:'刀尖',en:'Nose',say:'刀尖是最先吃进材料的地方,也最容易磨损。刀尖角越小越尖、越不结实。刀尖上的小圆弧叫刀尖圆弧半径 r,常见 0.4、0.8、1.2 毫米。半径越大,越结实、表面越光,但切削力也越大。',sen:'The nose bites into the material first and wears first. A smaller nose angle is sharper and weaker. The small arc on the nose is the nose radius r, commonly 0.4, 0.8 or 1.2 mm. A larger radius is stronger and gives a better finish, but cutting force goes up.'},
+ {zh:'切削刃',en:'Cutting edge',say:'真正把金属切下来的那条线。刃口通常有一圈很窄的倒棱,叫刃口强化,防止崩刃。',sen:'The line that actually shears the metal. The edge usually has a very narrow chamfer, called edge honing, to prevent chipping.'},
+ {zh:'前刀面和断屑槽',en:'Rake face and chip breaker',say:'切屑从前刀面流出去。面上压出的小槽叫断屑槽,把长长的卷屑折断成小段。不然长切屑会缠住工件,又危险又会划伤零件。',sen:'Chips flow off the rake face. The moulded grooves are chip breakers that snap long ribbons into short pieces. Otherwise long chips wrap around the part, which is dangerous and scratches the surface.'},
+ {zh:'后刀面',en:'Flank',say:'对着已加工表面的那一面,做成向内倾斜,叫后角,是为了不蹭工件。磨损最先出现在这里,后刀面磨损量 VB 是判断要不要换刃的标准。',sen:'The face that looks at the finished surface. It is tilted inward (clearance angle) so it does not rub. Wear shows up here first, and flank wear VB tells you when to change the edge.'},
+ {zh:'中心孔',en:'Centre hole',say:'用螺钉穿过这个孔,把刀片固定在刀杆上。换刀片前要把刀槽清理干净,螺钉拧到规定力矩。',sen:'A screw passes through this hole to fix the insert on the holder. Clean the seat before changing an insert and tighten the screw to the specified torque.'}
+];
+const TL_MATS=[
+ {k:'hss',zh:'高速钢 HSS',en:'High-speed steel',b:[2,5,2],run:'低速',say:'高速钢。韧性最好、价格便宜,容易磨成复杂的形状,钻头、丝锥、立铣刀常用。但是不耐热,一热就变软,所以转速只能低。适合手动机床、小批量、机床刚性差的场合。',sen:'High-speed steel. The toughest and cheapest, and easy to grind into complex shapes: drills, taps, end mills. But it softens with heat, so speeds stay low. Good for manual machines, small batches and less rigid machines.'},
+ {k:'carb',zh:'硬质合金 Carbide',en:'Cemented carbide',b:[4,3,4],run:'中高速',say:'硬质合金,数控机床最常用的刀具材料。又硬又耐热,切削速度能比高速钢高三到五倍。缺点是比较脆,怕冲击和振动。大多数车刀片、铣刀片都是它,通常还会再加一层涂层。',sen:'Cemented carbide, the CNC workhorse. Hard and heat-resistant, it allows roughly three to five times the cutting speed of HSS. It is more brittle, so it dislikes shock and vibration. Most turning and milling inserts are carbide, usually with a coating.'},
+ {k:'cer',zh:'陶瓷 Ceramic',en:'Ceramic',b:[5,1,5],run:'很高速',say:'陶瓷刀片。极耐热、极耐磨,可以高速精加工铸铁和高温合金。但是很脆,怕冲击,不适合断续切削,要求机床刚性好。',sen:'Ceramic inserts. Extremely heat and wear resistant, for high-speed finishing of cast iron and superalloys. Very brittle: avoid interrupted cuts and use a rigid machine.'},
+ {k:'cbn',zh:'立方氮化硼 CBN',en:'Cubic boron nitride',b:[5,2,5],run:'很高速',say:'立方氮化硼,硬度仅次于金刚石。专门精加工淬硬钢,大约四十五 HRC 以上,也能加工铸铁。价格很贵,软钢上反而不合适。',sen:'CBN, second only to diamond in hardness. Made for finishing hardened steel (about 45 HRC and above) and also cast iron. Expensive, and a poor choice for soft steel.'},
+ {k:'pcd',zh:'聚晶金刚石 PCD',en:'Polycrystalline diamond',b:[5,1,3],run:'高速',say:'聚晶金刚石,最硬。专门加工铝、铜、塑料、碳纤维这些有色和非金属材料。不能加工钢铁,因为高温下碳会扩散进铁里,刀很快就坏了。',sen:'PCD, the hardest. For aluminium, copper, plastics and carbon fibre. Never use it on steel or iron: at high temperature carbon diffuses into iron and the tool is destroyed quickly.'}
+];
+const TL_COATS=[
+ {k:'none',zh:'无涂层',en:'Uncoated',say:'无涂层的刀片刃口最锋利,不容易粘铝。适合铝、铜、塑料的精加工。耐磨性比涂层的差。',sen:'Uncoated inserts have the sharpest edges and do not stick to aluminium. Good for finishing aluminium, copper and plastics. Wear resistance is lower than coated grades.'},
+ {k:'TiN',zh:'氮化钛 TiN(金黄色)',en:'Titanium nitride (gold)',say:'氮化钛,金黄色,最早的通用涂层。表面光滑、摩擦小,比刀片本体更硬。适合钢和铸铁的中低速加工,也很好认。',sen:'Titanium nitride, gold coloured, the original general-purpose coating. Smooth, low friction and harder than the substrate. Good for steel and cast iron at moderate speed, and easy to recognise.'},
+ {k:'TiCN',zh:'碳氮化钛 TiCN(蓝灰色)',en:'Titanium carbonitride (blue-grey)',say:'碳氮化钛,比氮化钛更硬更耐磨。适合磨料磨损严重的材料,比如铸铁,也用于不锈钢的中速切削。',sen:'Titanium carbonitride is harder and more wear resistant than TiN. Suited to abrasive materials such as cast iron, and to stainless steel at medium speed.'},
+ {k:'TiAlN',zh:'氮铝化钛 TiAlN(紫黑色)',en:'Titanium aluminium nitride (violet)',say:'氮铝化钛,紫色或黑灰色。高温时表面会生成氧化铝保护层,耐热性很高,适合高速、干切,以及不锈钢、淬硬钢、钛合金。注意:含铝的涂层和铝合金亲和,加工铝合金容易粘刀。',sen:'Titanium aluminium nitride, violet or dark grey. At high temperature it forms a protective alumina layer, so it handles heat well: high speed, dry cutting, stainless, hardened steel, titanium. Warning: aluminium-containing coatings stick to aluminium alloys.'},
+ {k:'Al2O3',zh:'氧化铝 Al₂O₃(厚涂层)',en:'Aluminium oxide (thick CVD)',say:'氧化铝,是比较厚的涂层。极耐热耐磨,适合高速粗车钢和铸铁。涂层厚,刃口比较钝,不适合小切深的精加工。',sen:'Aluminium oxide, a thick coating. Very heat and wear resistant, suited to high-speed roughing of steel and cast iron. The thick layer leaves a duller edge, so it is not ideal for light finishing cuts.'}
+];
+const TL_ISO=[
+ {k:'P',zh:'P 蓝色 · 钢',en:'P blue · steel',c:'#3b82f6',say:'P 类,蓝色,是钢,比如 45 钢、合金钢。这是最常见的材料。用涂层硬质合金,常见涂层有 TiN、TiAlN、Al₂O₃。',sen:'Group P, blue: steel such as 45 steel and alloy steel. The most common workpiece material. Use coated carbide: TiN, TiAlN or Al₂O₃.'},
+ {k:'M',zh:'M 黄色 · 不锈钢',en:'M yellow · stainless',c:'#eab308',say:'M 类,黄色,是不锈钢。最怕加工硬化,所以刃口要锋利,进给不能太小,要一刀切进去,别在表面磨蹭。冷却要充足。',sen:'Group M, yellow: stainless steel. It work-hardens, so use a sharp edge, never too small a feed, cut in decisively and do not rub. Use plenty of coolant.'},
+ {k:'K',zh:'K 红色 · 铸铁',en:'K red · cast iron',c:'#ef4444',say:'K 类,红色,是铸铁。切屑是碎粒或粉末,里面有硬质点,像砂纸一样磨刀。用耐磨的厚氧化铝涂层硬质合金,或者陶瓷。',sen:'Group K, red: cast iron. Chips are broken grains or dust and hard particles wear the tool like sandpaper. Use thick Al₂O₃-coated carbide or ceramic.'},
+ {k:'N',zh:'N 绿色 · 有色金属',en:'N green · non-ferrous',c:'#22c55e',say:'N 类,绿色,是铝、铜这些有色金属。用无涂层或者 PCD 的锋利刀具,槽要大,转速可以很高。',sen:'Group N, green: aluminium, copper and other non-ferrous metals. Use sharp uncoated or PCD tools with large flutes, and high speeds.'},
+ {k:'S',zh:'S 橙色 · 耐热合金/钛',en:'S orange · superalloys/titanium',c:'#f97316',say:'S 类,橙色,是耐热合金和钛合金。切削热非常大,转速要低,刃口要锋利,冷却要足。',sen:'Group S, orange: heat-resistant alloys and titanium. Cutting heat is extreme, so use low speed, sharp edges and plenty of coolant.'},
+ {k:'H',zh:'H 灰色 · 淬硬钢',en:'H grey · hardened steel',c:'#9ca3af',say:'H 类,灰色,是淬硬钢,硬度大约四十五 HRC 以上。用 CBN 或者陶瓷刀片,切深要小。',sen:'Group H, grey: hardened steel above about 45 HRC. Use CBN or ceramic inserts with light depth of cut.'}
+];
+const TL_QZ=[
+ {zh:'粗车 45 钢的外圆,切得深、要效率。下面哪种刀片形状最合适?',en:'Rough-turning a 45 steel shaft with a deep cut. Which insert shape is the best choice?',o:[['V 35° 菱形','V 35° rhombic'],['C 80° 菱形','C 80° rhombic'],['D 55° 菱形','D 55° rhombic']],ok:1,
+  x:['选 C 80°。粗车切削力大,刀尖角越大越结实。V 35° 的刀尖又细又尖,吃深了容易崩;D 55° 也偏尖。','C 80°. Roughing means big forces, and a larger nose angle is stronger. The 35° V tip is thin and chips under a deep cut; the 55° D is still on the sharp side.'],pv:{shape:'C',coat:'TiN'}},
+ {zh:'精车一个带圆弧和斜坡的轮廓(仿形),怕刀碰到已加工的表面。选哪种刀片?',en:'Finish-turning a profile with arcs and slopes. You must not rub the finished surface. Which insert?',o:[['S 90° 正方形','S 90° square'],['D 55° 菱形','D 55° rhombic'],['R 圆形,而且越大越好','R round, the bigger the better']],ok:1,
+  x:['选 D 55°。刀尖角小,刀尖两边让出的空间大,车圆弧和斜面时不会刮到已加工面。S 90° 太钝,进不去凹的轮廓。','D 55°. The small nose angle leaves clearance on both sides of the tip, so it follows arcs and slopes without rubbing. The 90° S is too blunt for concave contours.'],pv:{shape:'D',coat:'TiN'}},
+ {zh:'车一批铝合金零件,要求表面光亮、不粘刀。刀片选哪种?',en:'Turning aluminium parts that must be bright and must not stick. Which insert?',o:[['TiAlN 涂层硬质合金','TiAlN coated carbide'],['无涂层抛光的锋利刀片,或 PCD','Polished sharp uncoated, or PCD'],['陶瓷刀片','Ceramic insert']],ok:1,
+  x:['选无涂层抛光、刃口锋利的刀片,或 PCD。铝很容易粘刀,含铝的 TiAlN 涂层和铝亲和,更容易粘。陶瓷又脆又不够锋利。','Polished sharp uncoated, or PCD. Aluminium sticks easily, and aluminium-containing TiAlN has an affinity for it. Ceramic is brittle and not sharp enough.'],pv:{shape:'C',coat:null,mat:'pcd'}},
+ {zh:'精车淬硬钢(60 HRC)的轴承位,选哪种刀片材料?',en:'Finish-turning a 60 HRC hardened steel bearing seat. Which insert material?',o:[['高速钢','High-speed steel'],['普通涂层硬质合金','Ordinary coated carbide'],['CBN 立方氮化硼','CBN']],ok:2,
+  x:['选 CBN。60 HRC 的钢太硬,高速钢和普通硬质合金很快就磨坏。CBN 硬度仅次于金刚石,专为淬硬钢设计。','CBN. Steel at 60 HRC is too hard: HSS and ordinary carbide wear out fast. CBN is second only to diamond and is made for hardened steel.'],pv:{shape:'C',coat:null,mat:'cbn'}},
+ {zh:'一台老旧手动铣床,最高转速只有 1500 rpm,铣小件软钢,预算有限。立铣刀选哪种?',en:'An old manual mill tops out at 1500 rpm. You mill small mild-steel parts on a budget. Which end mill?',o:[['涂层硬质合金立铣刀','Coated carbide end mill'],['高速钢立铣刀','HSS end mill'],['陶瓷立铣刀','Ceramic end mill']],ok:1,
+  x:['选高速钢。它在低转速下就能工作,韧性好,不怕机床刚性差带来的冲击,而且便宜。硬质合金要高转速才发挥优势,陶瓷更不行。','HSS. It works at low speed, is tough against shock from a flexible machine, and is cheap. Carbide needs high speed to pay off, ceramic even more so.'],pv:{k:'mill',nf:4,mat:'hss',coat:null}},
+ {zh:'切不锈钢时,如果进给太小,刀只是在表面"磨蹭",会怎样?',en:'Cutting stainless steel with too small a feed, so the tool rubs the surface. What happens?',o:[['表面被加工硬化,下一刀更难切,刀磨损更快','The surface work-hardens: the next cut is harder and the tool wears faster'],['表面会更光滑','The surface gets smoother'],['刀会更耐用','The tool lasts longer']],ok:0,
+  x:['不锈钢容易加工硬化。要保持足够的进给,一刀切进去,别停留、别空磨。刃口要锋利,冷却要足。','Stainless steel work-hardens. Keep enough feed, cut in decisively, and do not dwell or rub. Use a sharp edge and plenty of coolant.'],pv:{shape:'C',coat:'TiAlN'}},
+ {zh:'工件是铝合金。按 ISO 材料分类,它属于哪一类?',en:'The workpiece is an aluminium alloy. Which ISO material group is it?',o:[['P 蓝色(钢)','P blue (steel)'],['N 绿色(有色金属)','N green (non-ferrous)'],['K 红色(铸铁)','K red (cast iron)']],ok:1,
+  x:['N 绿色。铝、铜等有色金属都属于 N 类,常用无涂层或 PCD 的锋利刀具。','N, green. Aluminium, copper and other non-ferrous metals are group N, usually cut with sharp uncoated or PCD tools.'],pv:{shape:'C',coat:null,mat:'pcd'}},
+ {zh:'粗车灰铸铁,切屑是碎粒和粉末,磨料磨损严重。哪种最合适?',en:'Roughing grey cast iron. The chips are grains and dust, and abrasive wear is severe. Which is best?',o:[['高速钢刀片','HSS insert'],['厚 Al₂O₃ 涂层硬质合金','Thick Al₂O₃ coated carbide'],['PCD 金刚石','PCD diamond']],ok:1,
+  x:['选厚 Al₂O₃ 涂层硬质合金(或陶瓷)。铸铁里有硬质点,像砂纸一样磨刀,需要耐磨涂层。高速钢太软。PCD 不能用来加工钢铁类材料。','Thick Al₂O₃ coated carbide (or ceramic). Hard particles in cast iron sand the tool down, so you need a wear-resistant coating. HSS is too soft, and PCD is not used on ferrous materials.'],pv:{shape:'C',coat:'Al2O3'}},
+ {zh:'精车时进给 f = 0.1 mm/r,刀尖圆弧 r = 0.4 mm,理论残留高度约 f²/(8r) = 3.1 μm。把刀尖圆弧换成 0.8 mm,残留高度约是多少?',en:'Finish turning at f = 0.1 mm/rev with nose radius 0.4 mm gives a theoretical peak height of f²/(8r) = 3.1 μm. With a 0.8 mm nose radius, what is it?',o:[['6.3 μm','6.3 μm'],['3.1 μm','3.1 μm'],['1.6 μm','1.6 μm']],ok:2,
+  x:['约 1.6 μm。0.1² ÷ (8 × 0.8) = 0.0016 mm。圆弧加倍,残留高度减半,表面更光。代价是切削力更大,机床刚性不好时会振动。','About 1.6 μm. 0.1² ÷ (8 × 0.8) = 0.0016 mm. Doubling the radius halves the peak height for a better surface. The price is more cutting force and possible vibration on a flexible machine.'],pv:{shape:'C',coat:'TiN'}},
+ {zh:'车一根很细长的轴,容易被刀顶弯、产生振动。刀尖圆弧应该选哪种?',en:'Turning a long, slender shaft that bends and chatters. Which nose radius?',o:[['大圆弧 r = 1.6','Large r = 1.6'],['小圆弧 r = 0.4 或更小','Small r = 0.4 or less'],['越大越好','The bigger the better']],ok:1,
+  x:['选小圆弧。圆弧越大,径向切削力越大,会把细轴顶弯、引起振动。小圆弧径向力小,更适合细长件。','Small radius. A larger radius raises radial cutting force, which pushes a slender shaft away and causes chatter. A small radius keeps radial force low.'],pv:{shape:'C',coat:'TiN'}},
+ {zh:'要在轴上切一道 3 mm 宽的槽,用哪种刀片?',en:'You need to cut a 3 mm wide groove in a shaft. Which insert?',o:[['R 圆形','R round'],['宽度 3 mm 的窄切槽刀片','A 3 mm wide grooving insert'],['C 80° 菱形','C 80° rhombic']],ok:1,
+  x:['选切槽刀片。它的宽度就是槽的宽度。圆形和菱形刀片太宽、形状也不对。刀片很薄,进给要小。','A grooving insert. Its width sets the groove width. Round and rhombic inserts are the wrong shape. The blade is thin, so use a low feed.'],pv:{shape:'G',coat:'TiN'}},
+ {zh:'用立铣刀给铝合金开粗,切屑又多又大块。选几刃的立铣刀比较好?',en:'Roughing aluminium with an end mill produces a lot of big chips. How many flutes are best?',o:[['2~3 刃(槽大,排屑好)','2–3 flutes (big flutes clear chips)'],['6~8 刃(刃多,更光)','6–8 flutes (more edges, finer finish)'],['刃越多越好','More flutes is always better']],ok:0,
+  x:['选 2~3 刃。铝很软,切屑多,需要大的容屑槽。刃数多槽就小,切屑排不出去会堵死,刀会崩。','2–3 flutes. Aluminium is soft and makes lots of chips, so you need large flutes. More flutes mean smaller gullets, chips jam and the tool breaks.'],pv:{k:'mill',nf:2,coat:null,mat:'carb'}},
+ {zh:'要选刃口最结实、能承受很大切削力的刀片形状,哪个最合适?',en:'Which insert shape has the strongest edge for very heavy cutting forces?',o:[['V 35° 菱形','V 35° rhombic'],['R 圆形','R round'],['D 55° 菱形','D 55° rhombic']],ok:1,
+  x:['选 R 圆形。它没有尖角,整条刃都是圆弧,受力分散,最结实。缺点是径向力大,细长件容易振,也车不了尖角。','R round. No sharp corner: the whole edge is an arc, so the load is spread and it is the strongest. The drawback is high radial force, and it cannot cut sharp corners.'],pv:{shape:'R',coat:'TiN'}}
+];
+
+function showTools(){
+  const prog=labProg();
+  const T={tab:1,item:'ins',shape:'C',coat:'TiN',mat:'carb',sub:'mat',sel:-1,seen:{ins:{},turn:{},mill:{}},nf:4,q:null,qi:0,qOk:0,qTot:0,pv:null,say:{zh:'',en:''},iso:'',order:[]};
+  modal(`<h2>🔬 3D 实验室 · 刀具选择 <small style="font-size:13px;color:var(--mut)">Cutting tools</small></h2>
+   <div class="labtabs"><button data-tt="1" class="on">① 认识刀具</button><button data-tt="2">② 材料涂层</button><button data-tt="3">③ 选刀题</button></div>
+   <canvas id="labCv" style="width:100%;height:250px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button></div>
+   <div id="labCtl"></div>
+   <div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  const BARS=(a)=>a.map(x=>`<div class="tbar"><span>${x[0]}</span><i><u style="width:${x[1]*20}%"></u></i></div>`).join('');
+  function say(zh,en){T.say={zh,en}}
+  function speakCur(lang){
+    const w=voiceOn;voiceOn=true;
+    if(lang==='en')speakQueue([[T.say.en||'','en-US',.9]]);else speakQueue([[(T.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);
+    voiceOn=w;
+  }
+  function scene(){
+    if(T.tab===1)return {k:T.item,shape:T.shape,coat:T.coat,mat:T.mat,nf:T.nf};
+    if(T.tab===2)return {k:'ins',shape:'C',coat:T.coat,mat:T.mat,nf:4};
+    return Object.assign({k:'ins',shape:'C',coat:'TiN',mat:'carb',nf:4},T.pv||{});
+  }
+  let HSL=[];
+  function build(ms){
+    const sc=scene(),col=(sc.coat&&TL_COAT[sc.coat])?TL_COAT[sc.coat]:TL_MAT[sc.mat||'carb'];let g,view;HSL=[];
+    if(sc.k==='ins'){
+      const M=MB(),P0=tlPoly(sc.shape),I=tlInsert(M,P0,col,0,0,0,0,sc.shape!=='G');g=M.done();
+      HSL=TL_INSHS.map((h,i)=>Object.assign({n:i+1,p:[I.nose,I.edge,I.rake,I.flank,I.hole][i]},h));
+      view={yaw:.5,pitch:.6,dist:Math.max(36,14+2.6*I.maxR),tx:0,ty:0,tz:0};
+    }else if(sc.k==='turn'){g=tlTurn(col,'C');HSL=g.hsx;view={yaw:.55,pitch:.4,dist:80,tx:-20,ty:-3,tz:0}}
+    else{g=tlMill(col,sc.nf||4);HSL=g.hsx;view={yaw:.4,pitch:.3,dist:72,tx:0,ty:21,tz:0}}
+    V.groups=[g];V.slideG=-1;
+    V.hs=T.tab===1?HSL.map((h,i)=>({n:h.n,p:h.p,g:0,done:!!T.seen[T.item][i]})):[];
+    V.sel=T.sel;T.view=view;V.view(view,ms||0);V.dirty=true;
+  }
+  const ITEMS=[['ins','刀片形状'],['turn','整把车刀'],['mill','立铣刀']];
+  function ctl1(){
+    $('#labCtl').innerHTML=`<div class="labq" style="margin-top:6px">${ITEMS.map(a=>`<button class="btn sec${T.item===a[0]?' on':''}" data-it="${a[0]}">${a[1]}</button>`).join('')}</div>`+
+     (T.item==='ins'?`<div class="labq" style="margin-top:6px;flex-wrap:wrap">${Object.keys(TL_INS).map(c=>`<button class="btn sec${T.shape===c?' on':''}" data-sh="${c}" style="flex:1 0 20%">${c}</button>`).join('')}</div>`:'')+
+     (T.item==='mill'?`<div class="labq" style="margin-top:6px">${[2,3,4,6].map(n=>`<button class="btn sec${T.nf===n?' on':''}" data-nf="${n}">${n} 刃</button>`).join('')}</div>`:'');
+  }
+  function panel1(){
+    const it=T.item,list=HSL,h=T.sel>=0?list[T.sel]:null,n=Object.keys(T.seen[it]).length,tot=list.length;
+    let body;
+    if(h){say(h.say,h.sen);body=`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`}
+    else if(it==='ins'){
+      const I=TL_INS[T.shape];say(I.say,I.sen);
+      body=`<h3>${I.zh}</h3><div class="lab-en">${I.en}</div>${BARS([['结实 Strength',I.str],['灵活 Access',I.flex]])}<p>${I.say}</p><p class="lab-en2">${I.sen}</p>`;
+    }else if(it==='turn'){say('这是一把完整的外圆车刀:刀杆、刀垫、刀片和夹紧螺钉。点画面里的黄色圆点,认识每个零件。','A complete turning tool: shank, shim, insert and clamp screw. Tap the yellow dots to learn each part.');body=`<p>${T.say.zh}</p><p class="lab-en2">${T.say.en}</p>`}
+    else{say('这是一把立铣刀,铣床上最常用的刀。点画面里的黄色圆点认识各部分。下面可以切换 2、3、4、6 刃,看看槽的变化。','An end mill, the most common cutter on a milling machine. Tap the dots to learn its parts. Switch between 2, 3, 4 and 6 flutes below to see the flutes change.');body=`<p>${T.say.zh}</p><p class="lab-en2">${T.say.en}</p>`}
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/${tot}</b> ${n===tot?'✔':''}</div>${body}<p class="lab-tip">${it==='ins'?'点上面的字母切换刀片形状,点黄色圆点认识各部分,拖动旋转。':'拖动旋转,双指捏合缩放。'}</p></div>`;
+  }
+  function panel2(){
+    const subs=[['mat','刀具材料'],['coat','涂层'],['iso','工件分类']];
+    $('#labCtl').innerHTML=`<div class="labq" style="margin-top:6px">${subs.map(a=>`<button class="btn sec${T.sub===a[0]?' on':''}" data-su="${a[0]}">${a[1]}</button>`).join('')}</div>`;
+    let opts,cur,body='';
+    if(T.sub==='mat'){opts=TL_MATS.map(m=>`<button class="btn sec${T.mat===m.k&&!T.coat?' on':''}" data-ma="${m.k}" style="flex:1 0 30%;font-size:12.5px">${m.zh.split(' ')[0]}</button>`).join('');cur=TL_MATS.find(m=>m.k===T.mat);
+      if(cur)body=`<h3>${cur.zh}</h3><div class="lab-en">${cur.en}</div>${BARS([['耐磨 Wear',cur.b[0]],['韧性 Tough',cur.b[1]],['耐热 Heat',cur.b[2]]])}<p>${cur.say}</p><p class="lab-en2">${cur.sen}</p>`}
+    else if(T.sub==='coat'){opts=TL_COATS.map(m=>`<button class="btn sec${(T.coat||'none')===m.k?' on':''}" data-co="${m.k}" style="flex:1 0 30%;font-size:12.5px">${m.zh.split('(')[0].replace(/ .*/,'')}</button>`).join('');cur=TL_COATS.find(m=>m.k===(T.coat||'none'));
+      body=`<h3>${cur.zh}</h3><div class="lab-en">${cur.en}</div><p>${cur.say}</p><p class="lab-en2">${cur.sen}</p><p class="lab-tip">颜色因厂家而异,别只靠颜色判断,看刀片包装上的牌号。</p>`}
+    else{opts=TL_ISO.map(m=>`<button class="btn sec${T.iso===m.k?' on':''}" data-iso="${m.k}" style="flex:1 0 14%;border-left:5px solid ${m.c};font-size:15px;font-weight:700">${m.k}</button>`).join('');cur=TL_ISO.find(m=>m.k===T.iso);
+      body=cur?`<h3 style="border-left:6px solid ${cur.c};padding-left:8px">${cur.zh}</h3><div class="lab-en">${cur.en}</div><p>${cur.say}</p><p class="lab-en2">${cur.sen}</p>`:'<p>点上面的字母,看每一类工件材料的特点和推荐刀具。ISO 把工件材料分成 6 类,用不同颜色表示,刀具包装上也印着。</p><p class="lab-en2">Tap a letter to see each workpiece group. ISO sorts materials into 6 colour-coded groups, printed on tool packaging too.</p>'}
+    if(cur){say(cur.say,cur.sen)}else say('点字母,看每一类工件材料的特点。','Tap a letter to see each material group.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labq" style="flex-wrap:wrap">${opts}</div>${body}</div>`;
+  }
+  function newQ(){
+    if(!T.order.length||T.qi>=T.order.length){T.order=TL_QZ.map((_,i)=>i).sort(()=>Math.random()-.5);T.qi=0}
+    T.q=Object.assign({},TL_QZ[T.order[T.qi++]],{done:false,pick:-1});T.pv=null;build(300);panel3();
+  }
+  function panel3(){
+    const q=T.q,w=q.pick>=0;
+    $('#labCtl').innerHTML='';
+    if(!w)say(q.zh,q.en);
+    const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o[0]}<div class="lab-en" style="font-size:12px">${o[1]}</div></button>`}).join('');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">选刀练习 · 答对 <b>${T.qOk}/5</b> ${T.qOk>=5?'🎉':''}</div>
+      <p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}
+      ${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x[0]}<div class="lab-en2" style="margin-top:6px">${q.x[1]}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  function answer(i){
+    const q=T.q;if(q.pick>=0)return;q.pick=i;T.qTot++;
+    if(i===q.ok){T.qOk++;sndOk&&sndOk();if(T.qOk===5){labSave('tool');toast('🎉 完成!菜单里会打勾',1800)}}
+    T.pv=q.pv;say(q.x[0],q.x[1]);build(500);panel3();
+  }
+  function setTab(t){
+    T.tab=t;T.sel=-1;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.tt===t));
+    if(t===1){T.coat='TiN';T.mat='carb';build(400);ctl1();panel1()}
+    if(t===2){T.coat=null;T.mat='carb';T.sub='mat';build(400);panel2()}
+    if(t===3){T.qOk=0;newQ()}
+    V.dirty=true;
+  }
+  V.onTap=i=>{if(T.tab!==1)return;T.sel=i;T.seen[T.item][i]=1;V.hs[i].done=true;V.sel=i;V.dirty=true;panel1();speakCur('zh')};
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    const d=b.dataset;
+    if(d.tt){setTab(+d.tt);return}
+    if(d.it){T.item=d.it;T.sel=-1;build(400);ctl1();panel1();return}
+    if(d.sh){T.shape=d.sh;T.sel=-1;build(300);ctl1();panel1();return}
+    if(d.nf){T.nf=+d.nf;T.sel=-1;build(0);ctl1();panel1();return}
+    if(d.su){T.sub=d.su;T.iso='';if(d.su==='coat'&&!T.coat){}build(0);panel2();return}
+    if(d.ma){T.mat=d.ma;T.coat=null;build(0);panel2();return}
+    if(d.co){T.coat=d.co==='none'?null:d.co;T.mat='carb';build(0);panel2();return}
+    if(d.iso){T.iso=d.iso;panel2();return}
+    if(d.qo!==undefined){answer(+d.qo);return}
+    switch(b.id){
+      case 'lvReset':V.view(T.view||{},400);break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  setTimeout(()=>{V.start();setTab(1)},30);
+  window.__tl={T,V,setTab,answer,newQ,build};
+}
+
+return {showCaliper,showTools,labProg};
 })();
 
 boot();
