@@ -3326,10 +3326,11 @@ function showMenu(){
    <div class="btnrow"><button class="btn sec" id="mLab">🔬 3D 实验室:游标卡尺 ${LABMOD.labProg().cal?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mLab2">🔬 3D 实验室:刀具选择 ${LABMOD.labProg().tool?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mLab3">🔬 3D 实验室:千分尺 ${LABMOD.labProg().mic?"✔":""}</button></div>
+   <div class="btnrow"><button class="btn sec" id="mLab4">🔬 3D 实验室:百分表与找正 ${LABMOD.labProg().dial?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mLab4').onclick=()=>LABMOD.showDial(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -4272,7 +4273,155 @@ function showMicrometer(){
   window.__mic={L,V,setTab,setOpen,checkAns,newQ,S2};
 }
 
-return {showCaliper,showTools,showMicrometer,labProg};
+/* ================= 3D 实验室 · 百分表(0.01 mm)与找正 ================= */
+const DL_CY=66,DL_Z=28;
+const DL_PARTS=[
+ {n:1,zh:'表盘',en:'Dial face',say:'一圈有 100 格。长指针走一整圈是 1 毫米,所以每一格是 0.01 毫米。指针顺时针转,表示测头被压进去,读数变大。',sen:'The dial has 100 divisions. One full turn of the long needle is 1 mm, so each division is 0.01 mm. The needle turns clockwise as the probe is pushed in.',p:[14,56,28.6],g:0},
+ {n:2,zh:'长指针',en:'Long needle',say:'读小数的指针,指在哪一格就是多少个 0.01 毫米。比如指在 37,就是 0.37 毫米(再加上整毫米)。',sen:'The needle for the fractional part. If it points to 37, that is 0.37 mm (plus whole millimetres).',p:[0,DL_CY+8,28.9],g:1},
+ {n:3,zh:'小表盘(转数)',en:'Revolution counter',say:'小指针记录长指针转了几整圈,也就是整毫米数。长指针转一圈,小指针走一格。',sen:'The small needle counts full turns of the long needle, i.e. whole millimetres. One turn of the long needle moves it one step.',p:[0,DL_CY-8,29.2],g:1},
+ {n:4,zh:'测头',en:'Probe tip',say:'接触工件表面的小球头。它被工件顶进去或退出来,就带动指针。测头要垂直于被测表面,歪了会有误差。',sen:'The small ball that touches the workpiece. It moves in and out and drives the needle. Keep it perpendicular to the surface; tilting adds error.',p:[0,23,22],g:0},
+ {n:5,zh:'表圈',en:'Bezel',say:'可以转动的外圈。测头压到工件上以后,转表圈让 0 对准指针,叫归零。之后看指针偏离 0 多少,就是高低差。',sen:'The rotating outer ring. After the probe touches the part, turn the bezel to bring 0 under the needle (zeroing). Then the needle deviation from 0 is the height difference.',p:[-28,DL_CY+6,28.6],g:0},
+ {n:6,zh:'磁力表座',en:'Magnetic stand',say:'底部有磁铁,吸在机床工作台或床身上。立杆和横杆可以调整高度和方向,拧紧后表才稳,不然读数会飘。',sen:'A magnet in the base holds it to the machine table or bed. The post and arm adjust height and direction; tighten them or the reading drifts.',p:[-72,-44,22],g:0}
+];
+function dlStatic(){
+  const M=MB(),CASE=[44,50,60],FACE=[238,240,242],K=[20,24,30],STE=[170,178,190];
+  M.box(-95,-52,-6,-45,-44,48,[40,44,54]);M.box(-95,-52,-6,-45,-46,48,[40,44,54]);   // 表座
+  M.cyl('y',-72,10,22,5,110,STE,16);                                              // 立杆
+  M.box(-74,58,17,-28,66,27,STE);                                                  // 横杆
+  M.cyl('z',0,DL_CY,22,32,12,CASE,40);                                              // 表壳
+  M.cyl('z',0,DL_CY,DL_Z+.15,24.5,.4,FACE,40);                                       // 表面
+  M.cyl('y',0,DL_CY-37,22,4,10,STE,12);M.cyl('y',0,DL_CY-45,22,1.6,8,[210,214,222],10);M.cyl('y',0,DL_CY-49.5,22,2.1,1.2,[220,50,45],10);
+  M.cyl('z',0,0,-10,48,20,[120,128,140],40);                                       // 卡盘
+  const z=DL_Z+.5;
+  for(let k=0;k<100;k++){const a=k/100*Math.PI*2,s=Math.sin(a),c=Math.cos(a),r0=24,r1=k%10===0?19.5:(k%5===0?21:22.2),w=.12;
+    const nx=c*w,ny=-s*w;M.quad([s*r0-nx,DL_CY+c*r0-ny,z],[s*r0+nx,DL_CY+c*r0+ny,z],[s*r1+nx,DL_CY+c*r1+ny,z],[s*r1-nx,DL_CY+c*r1-ny,z],K);
+    if(k%10===0){const rr=17.6;digitsQ(M,String(k),s*rr,DL_CY+c*rr-1.7,z,3.4,K)}}
+  for(let k=0;k<10;k++){const a=k/10*Math.PI*2,s=Math.sin(a),c=Math.cos(a),cy=DL_CY-8,w=.1;
+    M.quad([s*3.4-c*w,cy+c*3.4+s*w,z],[s*3.4+c*w,cy+c*3.4-s*w,z],[s*4.6+c*w,cy+c*4.6-s*w,z],[s*4.6-c*w,cy+c*4.6+s*w,z],K);}
+  M.cyl('z',0,DL_CY-8,DL_Z+.3,5.2,.3,[222,226,232],24);
+  return M.done();
+}
+function dlNeedle(t){
+  const M=MB(),z=DL_Z+.9,a=t*Math.PI*2,s=Math.sin(a),c=Math.cos(a),w=.45,RED_=[225,50,45];
+  const L=(cx,cy,ang,len,ww,col,zz)=>{const ss=Math.sin(ang),cc=Math.cos(ang);M.quad([cx-cc*ww,cy+ss*ww,zz],[cx+cc*ww,cy-ss*ww,zz],[cx+cc*ww+ss*len,cy-ss*ww+cc*len,zz],[cx-cc*ww+ss*len,cy+ss*ww+cc*len,zz],col)};
+  L(0,DL_CY,a,23,w,RED_,z);L(0,DL_CY,a+Math.PI,5,w,RED_,z);M.cyl('z',0,DL_CY,z,1.4,.3,[30,30,36],14);
+  L(0,DL_CY-8,t*Math.PI*2/10,4,.22,[30,60,200],z);   // 转数针:每 1 mm 走 1 格(10 格一圈)
+  return M.done();
+}
+function dlWork(beta,e){
+  const M=MB(),K=25,b=beta*Math.PI/180,ox=K*e*Math.sin(b),oy=K*e*Math.cos(b);
+  M.cyl('z',ox,oy,22,20,44,[178,186,196],40);
+  const a=b,mx=ox+12*Math.sin(a),my=oy+12*Math.cos(a);
+  M.box(ox-.8,oy-.8,43.9,ox+.8,oy+.8,44.2,[40,44,52]);
+  M.box(Math.min(ox,mx)-.9,Math.min(oy,my)-.9,43.9,Math.max(ox,mx)+.9,Math.max(oy,my)+.9,44.3,[225,50,45]);
+  return M.done();
+}
+function showDial(){
+  const prog=labProg();
+  const L={tab:1,th:0,e:.12,phi:Math.floor(60+Math.random()*240),z0:0,zeroed:false,s2:0,s2done:{},mx:-9,mn:9,sel:-1,seen:{},q:null,qOk:0,zoom:false,hint:false,say:{zh:'',en:''},corr:false,tt:0};
+  modal(`<h2>🔬 3D 实验室 · 百分表与找正 <small style="font-size:13px;color:var(--mut)">Dial indicator</small></h2>
+   <div class="labtabs"><button data-lt="1" class="on">① 认识</button><button data-lt="2">② 找正</button><button data-lt="3">③ 读数</button></div>
+   <canvas id="labCv" style="width:100%;height:270px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button><button class="btn sec" id="lvZoom" style="flex:1;padding:8px 4px;font-size:13px">🔍 放大表盘</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  const gS=dlStatic();let gN=dlNeedle(0),gW=dlWork(0,L.e);
+  V.groups=[gS,gN,gW];V.slideG=-1;V.hs=DL_PARTS.map(h=>Object.assign({},h));
+  const f2=v=>(Math.round(v*100)/100).toFixed(2);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  const rd=()=>L.e*Math.cos((L.th-L.phi)*Math.PI/180);          // 表头的真实位移
+  const shown=()=>rd()-L.z0;                                    // 指针显示
+  function refresh(){
+    const t=L.tab===3?L.q.val:shown();
+    gN=dlNeedle(t);V.groups[1]=gN;
+    V.groups[2]=L.tab===3?Object.assign(dlWork(0,0),{hide:true}):dlWork(L.th-L.phi,L.e);
+    V.dirty=true;const r=$('#dlRead');if(r)r.textContent=(shown()>=0?'+':'')+f2(shown())+' mm';
+    const th=$('#dlTh');if(th&&document.activeElement!==th)th.value=L.th;
+    const tl=$('#dlThL');if(tl)tl.textContent=Math.round(L.th)+'°';
+    if(L.tab===2)track();
+  }
+  function viewAll(ms){V.view(L.tab===1?{yaw:.4,pitch:.2,dist:250,tx:-8,ty:24,tz:22}:{yaw:.25,pitch:.15,dist:230,tx:-5,ty:26,tz:22},ms)}
+  function viewZoom(ms){V.view({yaw:0,pitch:0,dist:92,tx:0,ty:DL_CY-4,tz:28},ms)}
+  function panel1(){
+    const n=Object.keys(L.seen).length,h=L.sel>=0?DL_PARTS[L.sel]:null;
+    say(h?h.say:'点画面上黄色的圆点,认识百分表。它用来测很小的高低差和跳动,精度 0.01 毫米。','Tap the yellow dots to learn the dial indicator. It measures tiny height differences and runout to 0.01 mm.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/6</b> ${n===6?'✔':''}</div>`+(h?`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`:`<p>百分表不直接量尺寸,而是量<b>变化</b>:工件转一圈,指针摆动多少,就是跳动多少。装夹找正、检查机床都靠它。</p><p class="lab-en2">${L.say.en}</p>`)+`<p class="lab-tip">${n===6?'全部认识了!点上面的「② 找正」动手。':'拖动旋转,双指缩放。'}</p></div>`;
+    if(n===6&&!prog.dialSeen)labSave('dialSeen');
+  }
+  V.onTap=i=>{if(L.tab===1){L.sel=i;L.seen[i]=1;V.sel=i;V.dirty=true;panel1();speakCur('zh')}};
+  /* ② 找正 */
+  const S2=[
+   {zh:'测头压在工件最上面,转动表圈让 0 对准指针(点「表圈归零」)。',en:'With the probe on top of the workpiece, rotate the bezel so 0 is under the needle (tap "Zero the bezel").',why:'测头要预压一点(约 0.2~0.5 毫米),这样工件转的时候测头才不会脱开。',chk:()=>L.zeroed},
+   {zh:'用下面的滑条转动工件一整圈,找出读数的最大值和最小值。',en:'Turn the workpiece a full turn with the slider and find the maximum and minimum readings.',why:'最大值减最小值,叫全跳动 TIR(Total Indicator Reading)。',chk:()=>L.mx-L.mn>=2*L.e*.95&&L.mx>0&&L.mn<0},
+   {zh:'把工件转到读数最大的位置(最高点),让指针停在最大值。',en:'Turn the workpiece to the position of maximum reading (the high spot).',why:'最高点就是工件偏离主轴中心最远的地方。',chk:()=>shown()>=L.mx-.006&&L.mx>0&&L.s2done[1]},
+   {zh:'选择题:这时应该把工件往中心方向修正多少?',en:'Quiz: how far should you move the workpiece toward the centre?',why:'',quiz:{opts:['修正全部 TIR(最大减最小)','修正 TIR 的一半','不用修正'],ok:1,exp:'修正 TIR 的一半。TIR = 2 × 偏心量,所以偏心量 = TIR ÷ 2。比如 TIR 0.24,就在最高点把工件往中心推 0.12。'},chk:()=>!!L.s2done.q},
+   {zh:'点「在最高点修正」(相当于调卡爪或轻敲),然后再转一圈,确认跳动小于 0.03 毫米。',en:'Tap "Correct at the high spot" (like adjusting a jaw or a light tap), then turn a full turn again and confirm runout under 0.03 mm.',why:'真实操作要反复:转一圈、找最高点、修正一半,直到跳动合格。',chk:()=>L.corr&&L.mx-L.mn>0&&L.mx-L.mn<=.03&&L.mx2}
+  ];
+  function track(){if(L.tab!==2||L.s2<1)return;L.mx=Math.max(L.mx,shown());L.mn=Math.min(L.mn,shown());if(L.corr)L.mx2=1;stepCheck()}
+  function stepCheck(){const s=S2[L.s2];if(!s||s.quiz)return;if(s.chk()){L.s2done[L.s2]=1;L.s2++;if(L.s2===1||L.s2===4){L.mx=-9;L.mn=9}if(L.s2===5&&false){}panel2()}}
+  function panel2(){
+    const done=L.s2>=S2.length;const s=S2[Math.min(L.s2,S2.length-1)];
+    say(done?'做得很好!跳动已经合格。去练习读数吧。':s.zh+(s.why||''),done?'Well done! Runout is within tolerance. Now practise reading.':s.en);
+    const list=S2.map((x,i)=>`<div class="labstep ${i<L.s2?'ok':i===L.s2?'cur':''}"><b>${i<L.s2?'✔':i+1}</b><span>${x.zh}</span></div>`).join('');
+    let btn='';if(!done){if(L.s2===0)btn='<div class="btnrow"><button class="btn" id="dlZero">⭕ 表圈归零</button></div>';if(L.s2===4&&!L.corr)btn='<div class="btnrow"><button class="btn" id="dlCorr">🔧 在最高点修正</button></div>'}
+    const ctl=(!done&&s.quiz)?`<div class="labq" style="flex-direction:column">${s.quiz.opts.map((o,i)=>`<button class="btn sec" data-qa="${i}" style="text-align:left">${o}</button>`).join('')}</div>`:'';
+    const info=L.s2>=2?`<p class="lab-tip">本圈最大 ${f2(L.mx>-9?L.mx:0)},最小 ${f2(L.mn<9?L.mn:0)},跳动 TIR = ${f2(Math.max(0,L.mx-L.mn))} mm</p>`:'';
+    $('#labPanel').innerHTML=`<div class="labbox">${list}${!done&&!s.quiz&&s.why?`<p class="lab-why">💡 ${s.why}</p>`:''}${ctl}${btn}${info}${done?'<div class="btnrow"><button class="btn" id="lbGo3">去读数 ›</button></div>':''}</div>`;
+    $('#labCtl').innerHTML=`<div class="labread">指针读数 <b id="dlRead">${shown()>=0?'+':''}${f2(shown())} mm</b></div><div class="labin" style="margin-top:4px;align-items:center"><span id="dlThL" style="width:46px;color:var(--mut)">${Math.round(L.th)}°</span><input id="dlTh" type="range" min="0" max="360" step="1" value="${L.th}" style="flex:1"></div>`;
+    $('#dlTh').oninput=e=>{L.th=+e.target.value;refresh()};
+  }
+  /* ③ 读数 */
+  function newQ(){const U=Math.floor(Math.random()*500);L.q={U,val:U/100,done:false};L.hint=false;L.zoom=true;$('#lvZoom').textContent='🌐 看全景';viewZoom(400);refresh();panel3()}
+  function panel3(){
+    const q=L.q,whole=Math.floor(q.U/100),fr=q.U%100;
+    say(q.done?q.exp:'先看小指针(蓝色)走到第几格,是整毫米;再看长指针(红色)指在第几格,是 0.01 毫米的个数。两个相加。','Read the small needle (blue) for whole millimetres, then the long needle (red) for hundredths. Add them.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">读数练习 · 答对 <b>${L.qOk}/5</b> ${L.qOk>=5?'🎉':''}</div>
+     <p>读出百分表现在的读数(毫米,两位小数):</p>
+     <div class="labin"><input id="labAns" inputmode="decimal" placeholder="例如 2.37" autocomplete="off"><button class="btn" id="lbCheck">检查</button></div>
+     <div id="labFb">${q.done?q.fb:''}</div>${L.hint&&!q.done?`<div class="lab-why">💡 小指针在 <b>${whole}</b>(整毫米);长指针指在 <b>${fr}</b> 格 → ${fr} × 0.01 = ${(fr/100).toFixed(2)};合计 <b>${q.val.toFixed(2)}</b> mm。</div>`:''}
+     <div class="btnrow">${q.done?'<button class="btn" id="lbNext">下一题 ›</button>':'<button class="btn sec" id="lvHint">💡 提示</button>'}</div></div>`;
+    $('#labCtl').innerHTML='';
+  }
+  function checkAns(){
+    const q=L.q;if(q.done)return;const v=parseFloat(($('#labAns').value||'').trim().replace(',','.'));if(!isFinite(v)){toast('先输入一个数字',1200);return}
+    const ok=Math.abs(v-q.val)<.0051;if(ok){L.qOk++;sndOk&&sndOk()}q.done=true;const whole=Math.floor(q.U/100),fr=q.U%100;
+    q.exp=`${ok?'答对了!':'不对,正确答案是 '+q.val.toFixed(2)+' mm。'}小指针 ${whole} 毫米,长指针 ${fr} 格 = ${(fr/100).toFixed(2)},合计 ${q.val.toFixed(2)} mm。`;
+    q.fb=`<p class="${ok?'lab-ok':'lab-bad'}">${ok?'✔ 答对了!':'✘ 不对,正确答案是 <b>'+q.val.toFixed(2)+' mm</b>。'}</p><p class="lab-why">小指针 <b>${whole}</b> mm + 长指针 <b>${fr}</b> 格 × 0.01 = <b>${q.val.toFixed(2)}</b> mm。</p>`;
+    if(L.qOk>=5&&!prog.dial){labSave('dial');toast('🎉 百分表完成!菜单里会打勾',2000)}panel3();
+  }
+  function setTab(t){
+    L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.lt===t));
+    V.hs.forEach(h=>{h.hide=t!==1});V.sel=-1;L.zoom=false;L.hint=false;$('#lvZoom').textContent='🔍 放大表盘';
+    if(t===1){L.th=0;refresh();panel1();$('#labCtl').innerHTML='';viewAll(400)}
+    if(t===2){L.e=.12;L.phi=Math.floor(60+Math.random()*240);L.th=0;L.z0=0;L.zeroed=false;L.s2=0;L.s2done={};L.corr=false;L.mx=-9;L.mn=9;L.mx2=0;panel2();refresh();viewAll(400)}
+    if(t===3){L.qOk=0;newQ()}
+    V.dirty=true;
+  }
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.lt){setTab(+d.lt);return}
+    if(d.qa!==undefined){const s=S2[L.s2];if(s&&s.quiz){if(+d.qa===s.quiz.ok){L.s2done.q=1;L.s2++;toast('✔ 答对了',1100);say(s.quiz.exp,'');panel2();$('#labPanel').insertAdjacentHTML('afterbegin',`<p class="lab-ok">✔ ${s.quiz.exp}</p>`)}else{toast('再想想:偏心量和 TIR 的关系',1500)}}return}
+    switch(b.id){
+      case 'lvReset':viewAll(400);L.zoom=false;$('#lvZoom').textContent='🔍 放大表盘';break;
+      case 'lvZoom':L.zoom=!L.zoom;b.textContent=L.zoom?'🌐 看全景':'🔍 放大表盘';if(L.zoom)viewZoom(500);else viewAll(500);break;
+      case 'dlZero':L.z0=rd();L.zeroed=true;refresh();toast('已归零',900);stepCheck();break;
+      case 'dlCorr':{L.corr=true;const r=rd()-0;L.e=Math.max(.008,L.e*.12);L.z0=L.z0*0;L.mx=-9;L.mn=9;L.mx2=0;toast('已修正一半偏心,再转一圈看看',1500);panel2();refresh();break}
+      case 'lvHint':L.hint=true;panel3();break;
+      case 'lbGo3':setTab(3);break;
+      case 'lbCheck':checkAns();break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  setTimeout(()=>{V.start();viewAll(0);setTab(1)},30);
+  window.__dl={L,V,setTab,refresh,S2,checkAns,newQ,stepCheck};
+}
+
+return {showCaliper,showTools,showMicrometer,showDial,labProg};
 })();
 
 boot();
