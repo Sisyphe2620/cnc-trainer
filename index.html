@@ -3531,7 +3531,7 @@ function makeV3(cv){
     st.hs.forEach((h,i)=>{
       if(h.hide)return;const g=st.groups[h.g],o=g?g.off:[0,0,0],q=proj(c,h.p[0]+o[0],h.p[1]+o[1],h.p[2]+o[2]);
       st.hsPos[i]=q;const r=(i===st.sel?15:11)*d;
-      ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=i===st.sel?'#ffb020':(h.done?'#3fb27f':'rgba(255,176,32,.88)');ctx.fill();
+      ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=i===st.sel?'#3fd18a':'rgba(255,176,32,.92)';ctx.fill();
       ctx.lineWidth=2*d;ctx.strokeStyle='#1b1405';ctx.stroke();
       ctx.fillStyle='#1b1405';ctx.font='bold '+(12*d)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(h.n||i+1),q[0],q[1]+.5*d);
     });
