@@ -21,6 +21,8 @@
 - 车床隐藏偏移:`XOFF=83.2`、`ZOFF=321.5`(机床 X = 程序/显示 X + 83.2);对刀前 ABS 数字无意义,提示里用「机床 X」。工件 Ø40。
 - localStorage 键:`cnc_prog`(学习进度)、`cnc_mach`、`cnc_voice`、`cnc_codes`(G/M 代码收藏)、`cnc_labels`(仅 B)。
 
+- **3D 实验室(量具与刀具)**:`index.html` 末尾(`boot();` 之前)的 `LABMOD` 模块,入口是课程表菜单里的「🔬 3D 实验室」。内含通用小型 3D 查看器 `makeV3`(软件 z-buffer、单击热点、拖动旋转、双指缩放、可拖动的滑块)和游标卡尺 `showCaliper`(① 认识 7 个部件 ② 动手:合拢→拉开→轻夹→歪夹选择题→锁紧 ③ 读数练习,0.02 mm 精度,答对 5 题完成,进度存 localStorage `cnc_lab`)。后续要做「刀具选择」「千分尺」等,复用 `makeV3` / `MB`(网格构造)/ `digitsQ`(7 段数字)。
+
 ## 3. 部署
 
 A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一两分钟后更新(用户需刷新)。B:在 `artifact-version/` 下 `bash assemble.sh` → 产出 `index_built.html`(不会部署到网页);在 Claude 里用 Artifact 工具发布(slug `377e3a31-2149-4a1d-827f-d0673262f96c`,需要 base_version)。

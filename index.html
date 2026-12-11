@@ -185,6 +185,18 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 .cb.miss{border-style:dashed}
 .cb code{background:#1a1408;padding:1px 6px;border-radius:5px;color:#fff}
 .cb.ex{border-color:#d9534f;background:#2b1414;color:#ffc9c6}.cb.ex::before{background:#2b1414;border-color:#d9534f}
+
+.labtabs{display:flex;gap:6px;margin-top:6px}.labtabs button{flex:1;padding:8px 4px;border-radius:10px;border:1px solid var(--line);background:#1b2430;color:var(--mut);font-size:13.5px}.labtabs button.on{background:var(--amber);color:#2a1a00;border-color:var(--amber);font-weight:700}
+.labbox{margin-top:8px;font-size:14px;line-height:1.55}.labbox h3{margin:2px 0;font-size:17px}.labbox p{margin:6px 0}
+.lab-en{color:#9fb4cc;font-size:13px}.lab-en2{color:#9fb4cc;font-size:13px;border-left:2px solid #3a4c63;padding-left:8px}
+.lab-tip{color:var(--mut);font-size:12.5px}.labprog{color:var(--mut);font-size:12.5px}
+.labstep{display:flex;gap:8px;align-items:flex-start;padding:5px 0;color:var(--mut)}.labstep b{flex:0 0 22px;height:22px;border-radius:50%;background:#26323f;display:flex;align-items:center;justify-content:center;font-size:12px}
+.labstep.cur{color:#fff}.labstep.cur b{background:var(--amber);color:#2a1a00}.labstep.ok b{background:#2f9a6a;color:#fff}.labstep.ok span{text-decoration:line-through;opacity:.6}
+.lab-why{background:#1d2631;border-radius:10px;padding:8px 10px;font-size:13.5px}.lab-ok{color:#6fe0a8}.lab-bad{color:#ff9a8a}
+.labq{display:flex;gap:6px}.labq .btn{flex:1;padding:9px 4px}
+.labread{margin-top:6px;font-size:14px;color:var(--mut)}.labread b{color:#ffd54a;font-family:ui-monospace,Menlo,monospace;font-size:17px}
+.labin{display:flex;gap:8px}.labin input{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1822;color:#fff;font-size:16px}
+.lab-why .r{color:#ff7b72}.lab-why .g{color:#4fe0a0}
 .sbtn{border:1px solid #2e9a5c;border-radius:6px;padding:2px 8px;background:#0b2a1b;color:#b8ffd6;font-size:12px}
 .opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:14px}
 .opt.ok{border-color:var(--green);background:#12301f}.opt.no{border-color:var(--red);background:#35171a}
@@ -3309,10 +3321,11 @@ function showMenu(){
    <h2 style="margin-top:10px">${curMachine==='mill'?'三轴铣床 课程':'数控车床 课程'}</h2>
    <p class="sub">${curMachine==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'} · 完成 ${nd}/${lst.length}</p>${rows}
    <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
+   <div class="btnrow"><button class="btn sec" id="mLab">🔬 3D 实验室:游标卡尺 ${LABMOD.labProg().cal?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -3406,6 +3419,388 @@ $('#cOk').onclick=confirmStep;
 $('#gTog').onclick=()=>{goalOpen=!goalOpen;goalSig='';renderGoals()};
 
 $('#cAnim').onclick=showXDia;
+
+const LABMOD=(function(){
+/* ================= 3D 实验室:通用小型 3D 查看器(软件 z-buffer,拖动旋转/双指缩放) ================= */
+function MB(){
+  const P=[],C=[];
+  const o={
+    tri(a,b,c,col){P.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);C.push(col[0],col[1],col[2])},
+    quad(a,b,c,d,col){o.tri(a,b,c,col);o.tri(a,c,d,col)},
+    box(x0,y0,z0,x1,y1,z1,col){
+      const A=[x0,y0,z0],B=[x1,y0,z0],Cc=[x1,y1,z0],D=[x0,y1,z0],E=[x0,y0,z1],F=[x1,y0,z1],G=[x1,y1,z1],H=[x0,y1,z1];
+      o.quad(E,F,G,H,col);o.quad(B,A,D,Cc,col);o.quad(A,E,H,D,col);o.quad(F,B,Cc,G,col);o.quad(D,H,G,Cc,col);o.quad(A,B,F,E,col);
+    },
+    cyl(ax,cx,cy,cz,r,len,col,seg){
+      seg=seg||22;const h=len/2;
+      const pt=(u,v,w)=>ax==='x'?[cx+w,cy+u,cz+v]:ax==='y'?[cx+u,cy+w,cz+v]:[cx+u,cy+v,cz+w];
+      for(let i=0;i<seg;i++){
+        const a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2,u0=Math.cos(a0)*r,v0=Math.sin(a0)*r,u1=Math.cos(a1)*r,v1=Math.sin(a1)*r;
+        o.quad(pt(u0,v0,-h),pt(u1,v1,-h),pt(u1,v1,h),pt(u0,v0,h),col);
+        o.tri(pt(0,0,h),pt(u0,v0,h),pt(u1,v1,h),col);o.tri(pt(0,0,-h),pt(u1,v1,-h),pt(u0,v0,-h),col);
+      }
+    },
+    done(){return {p:Float32Array.from(P),c:Uint8Array.from(C),n:C.length/3,off:[0,0,0],hide:false}}
+  };
+  return o;
+}
+/* 7 段数字,画在 z=zc 平面上 */
+const SEG7={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg'};
+function digitsQ(M,str,cx,y0,zc,h,col){
+  const w=h*.55,t=h*.14,gap=w*.45,tot=str.length*w+(str.length-1)*gap;let x=cx-tot/2;
+  for(const ch of str){
+    const s=SEG7[ch]||'';
+    const hz=(yy)=>M.quad([x+t,yy,zc],[x+w-t,yy,zc],[x+w-t,yy+t,zc],[x+t,yy+t,zc],col);
+    const vt=(xx,ya,yb)=>M.quad([xx,ya,zc],[xx+t,ya,zc],[xx+t,yb,zc],[xx,yb,zc],col);
+    if(s.includes('a'))hz(y0+h-t);if(s.includes('g'))hz(y0+h/2-t/2);if(s.includes('d'))hz(y0);
+    if(s.includes('b'))vt(x+w-t,y0+h/2,y0+h-t*.5);if(s.includes('c'))vt(x+w-t,y0+t*.5,y0+h/2);
+    if(s.includes('f'))vt(x,y0+h/2,y0+h-t*.5);if(s.includes('e'))vt(x,y0+t*.5,y0+h/2);
+    x+=w+gap;
+  }
+}
+function makeV3(cv){
+  const ctx=cv.getContext('2d');
+  const st={yaw:.45,pitch:.2,dist:320,tx:75,ty:-5,tz:0,fov:36,groups:[],hs:[],hsPos:[],sel:-1,anim:null,dirty:true,onTap:null,slideG:-1,onSlide:null,slideVal:0,stop:false,labels:true};
+  let W=0,H=0,img=null,zb=null;
+  function resize(){
+    const r=cv.getBoundingClientRect();if(r.width<10)return;
+    const d=Math.min(window.devicePixelRatio||1,2),w=Math.round(r.width*d),h=Math.round(r.height*d);
+    if(w!==W||h!==H){W=w;H=h;cv.width=W;cv.height=H;img=ctx.createImageData(W,H);zb=new Float32Array(W*H);st.dirty=true}
+  }
+  function cam(){
+    const cp=Math.cos(st.pitch),cx=st.tx+st.dist*cp*Math.sin(st.yaw),cy=st.ty+st.dist*Math.sin(st.pitch),cz=st.tz+st.dist*cp*Math.cos(st.yaw);
+    let fx=st.tx-cx,fy=st.ty-cy,fz=st.tz-cz;const fl=Math.hypot(fx,fy,fz);fx/=fl;fy/=fl;fz/=fl;
+    let rx=fy*0-fz*1,ry=fz*0-fx*0,rz=fx*1-fy*0;const rl=Math.hypot(rx,ry,rz)||1;rx/=rl;ry/=rl;rz/=rl;
+    const ux=ry*fz-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy-ry*fx;
+    return {cx,cy,cz,fx,fy,fz,rx,ry,rz,ux,uy,uz,f:(H/2)/Math.tan(st.fov*Math.PI/360)};
+  }
+  function proj(c,x,y,z){const dx=x-c.cx,dy=y-c.cy,dz=z-c.cz;const X=dx*c.rx+dy*c.ry+dz*c.rz,Y=dx*c.ux+dy*c.uy+dz*c.uz,Z=dx*c.fx+dy*c.fy+dz*c.fz;return [W/2+c.f*X/Z,H/2-c.f*Y/Z,Z]}
+  const LX=-.35,LY=.55,LZ=-.75,LL=Math.hypot(LX,LY,LZ);
+  function draw(){
+    resize();if(!W)return;
+    const c=cam(),data=img.data;
+    const bg0=[26,34,46],bg1=[12,16,22];
+    for(let y=0;y<H;y++){const t=y/H,r=bg0[0]+(bg1[0]-bg0[0])*t,g=bg0[1]+(bg1[1]-bg0[1])*t,b=bg0[2]+(bg1[2]-bg0[2])*t;let i=y*W*4;for(let x=0;x<W;x++){data[i++]=r;data[i++]=g;data[i++]=b;data[i++]=255}}
+    zb.fill(0);
+    for(const g of st.groups){
+      if(g.hide)continue;const p=g.p,ox=g.off[0],oy=g.off[1],oz=g.off[2];
+      for(let t=0;t<g.n;t++){
+        const k=t*9;let v=[0,0,0,0,0,0,0,0,0],ok=true;
+        for(let j=0;j<3;j++){
+          const dx=p[k+j*3]+ox-c.cx,dy=p[k+j*3+1]+oy-c.cy,dz=p[k+j*3+2]+oz-c.cz;
+          const Z=dx*c.fx+dy*c.fy+dz*c.fz;if(Z<5){ok=false;break}
+          v[j*3]=dx*c.rx+dy*c.ry+dz*c.rz;v[j*3+1]=dx*c.ux+dy*c.uy+dz*c.uz;v[j*3+2]=Z;
+        }
+        if(!ok)continue;
+        const ax=v[3]-v[0],ay=v[4]-v[1],az=v[5]-v[2],bx=v[6]-v[0],by=v[7]-v[1],bz=v[8]-v[2];
+        let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const nl=Math.hypot(nx,ny,nz)||1;
+        const sh=.34+.66*Math.abs((nx*LX+ny*LY+nz*LZ)/(nl*LL)),sp=Math.pow(Math.abs((nx*LX+ny*LY+nz*LZ)/(nl*LL)),24)*40;
+        const R=Math.min(255,g.c[t*3]*sh+sp),G=Math.min(255,g.c[t*3+1]*sh+sp),B=Math.min(255,g.c[t*3+2]*sh+sp);
+        const fl=c.f,x0=W/2+fl*v[0]/v[2],y0=H/2-fl*v[1]/v[2],x1=W/2+fl*v[3]/v[2+3],y1=H/2-fl*v[4]/v[5],x2=W/2+fl*v[6]/v[8],y2=H/2-fl*v[7]/v[8];
+        const iz0=1/v[2],iz1=1/v[5],iz2=1/v[8];
+        const area=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(Math.abs(area)<1e-6)continue;const inv=1/area;
+        let minx=Math.floor(Math.min(x0,x1,x2)),maxx=Math.ceil(Math.max(x0,x1,x2)),miny=Math.floor(Math.min(y0,y1,y2)),maxy=Math.ceil(Math.max(y0,y1,y2));
+        if(maxx<0||maxy<0||minx>=W||miny>=H)continue;
+        minx=Math.max(0,minx);miny=Math.max(0,miny);maxx=Math.min(W-1,maxx);maxy=Math.min(H-1,maxy);
+        const e0x=(y1-y2)*inv,e0y=(x2-x1)*inv,e1x=(y2-y0)*inv,e1y=(x0-x2)*inv;
+        const px0=minx+.5,py0=miny+.5;
+        let w0r=((x1-px0)*(y2-py0)-(x2-px0)*(y1-py0))*inv,w1r=((x2-px0)*(y0-py0)-(x0-px0)*(y2-py0))*inv;
+        // 边缘容差:避免细线/缝隙
+        const eps=-0.02;
+        for(let y=miny;y<=maxy;y++){
+          let w0=w0r,w1=w1r,idx=y*W+minx;
+          for(let x=minx;x<=maxx;x++,idx++){
+            const w2=1-w0-w1;
+            if(w0>=eps&&w1>=eps&&w2>=eps){
+              const iz=w0*iz0+w1*iz1+w2*iz2;
+              if(iz>zb[idx]){zb[idx]=iz;const o=idx*4;data[o]=R;data[o+1]=G;data[o+2]=B}
+            }
+            w0+=e0x;w1+=e1x;
+          }
+          w0r+=e0y;w1r+=e1y;
+        }
+      }
+    }
+    ctx.putImageData(img,0,0);
+    // 热点
+    st.hsPos=[];
+    const d=W/Math.max(1,cv.getBoundingClientRect().width);
+    st.hs.forEach((h,i)=>{
+      if(h.hide)return;const g=st.groups[h.g],o=g?g.off:[0,0,0],q=proj(c,h.p[0]+o[0],h.p[1]+o[1],h.p[2]+o[2]);
+      st.hsPos[i]=q;const r=(i===st.sel?15:11)*d;
+      ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=i===st.sel?'#ffb020':(h.done?'#3fb27f':'rgba(255,176,32,.88)');ctx.fill();
+      ctx.lineWidth=2*d;ctx.strokeStyle='#1b1405';ctx.stroke();
+      ctx.fillStyle='#1b1405';ctx.font='bold '+(12*d)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(h.n||i+1),q[0],q[1]+.5*d);
+    });
+    if(st.overlay)st.overlay(ctx,c,d,proj);
+    st.cam=c;st.dscale=d;
+  }
+  function view(t,ms){
+    ms=ms||0;if(!ms){Object.assign(st,t);st.dirty=true;return}
+    st.anim={from:{yaw:st.yaw,pitch:st.pitch,dist:st.dist,tx:st.tx,ty:st.ty,tz:st.tz},to:Object.assign({},t),t0:performance.now(),ms};
+  }
+  function loop(){
+    if(st.stop)return;
+    if(!document.body.contains(cv)||!document.getElementById('ov').classList.contains('show')){st.stop=true;return}
+    if(st.anim){
+      const a=st.anim,k=Math.min(1,(performance.now()-a.t0)/a.ms),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      for(const key in a.to){let f=a.from[key],tt=a.to[key];if(key==='yaw'){while(tt-f>Math.PI)tt-=2*Math.PI;while(tt-f<-Math.PI)tt+=2*Math.PI}st[key]=f+(tt-f)*e}
+      st.dirty=true;if(k>=1)st.anim=null;
+    }
+    if(st.dirty){st.dirty=false;draw()}
+    requestAnimationFrame(loop);
+  }
+  /* 交互 */
+  cv.style.touchAction='none';
+  const ptr=new Map();let mode=null,last=null,moved=0,pd0=0,dist0=0,slideInfo=null;
+  const pos=e=>{const r=cv.getBoundingClientRect(),d=W/r.width;return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]};
+  function slideHit(px,py){
+    if(st.slideG<0||!st.onSlide||!st.cam)return null;const g=st.groups[st.slideG];if(!g||!g.bb)return null;
+    const c=st.cam;let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+    for(const x of [g.bb[0],g.bb[3]])for(const y of [g.bb[1],g.bb[4]])for(const z of [g.bb[2],g.bb[5]]){const q=proj(c,x+g.off[0],y+g.off[1],z+g.off[2]);mnx=Math.min(mnx,q[0]);mxx=Math.max(mxx,q[0]);mny=Math.min(mny,q[1]);mxy=Math.max(mxy,q[1])}
+    const m=8*st.dscale;if(px<mnx-m||px>mxx+m||py<mny-m||py>mxy+m)return null;
+    const a=proj(c,g.off[0],0,0),b=proj(c,g.off[0]+10,0,0),ppm=(b[0]-a[0])/10;
+    if(Math.abs(ppm)<.4*st.dscale)return null;return {ppm,start:g.off[0],px};
+  }
+  cv.addEventListener('pointerdown',e=>{
+    cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));
+    if(ptr.size===1){const p=pos(e);last=p;moved=0;const s=slideHit(p[0],p[1]);if(s){mode='slide';slideInfo=s}else mode='rot'}
+    else if(ptr.size===2){mode='pinch';const a=[...ptr.values()];pd0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);dist0=st.dist}
+    st.anim=null;
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!ptr.has(e.pointerId))return;const p=pos(e);ptr.set(e.pointerId,p);
+    if(mode==='pinch'&&ptr.size>=2){const a=[...ptr.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);st.dist=Math.max(25,Math.min(700,dist0*pd0/Math.max(10,d)));st.dirty=true;return}
+    if(!last)return;const dx=p[0]-last[0],dy=p[1]-last[1];moved+=Math.abs(dx)+Math.abs(dy);
+    if(mode==='slide'){const v=slideInfo.start+(p[0]-slideInfo.px)/slideInfo.ppm;st.onSlide(v,true);}
+    else if(mode==='rot'){st.yaw-=dx*.008/st.dscale*1.2;st.pitch=Math.max(-1.4,Math.min(1.4,st.pitch+dy*.008/st.dscale*1.2));st.dirty=true}
+    last=p;
+  });
+  const up=e=>{
+    if(!ptr.has(e.pointerId))return;const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);
+    if(ptr.size===0){
+      if(moved<8*st.dscale&&mode!=='pinch'){ // tap
+        let best=-1,bd=26*st.dscale;st.hsPos.forEach((q,i)=>{if(!q||st.hs[i].hide)return;const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;best=i}});
+        if(best>=0&&st.onTap)st.onTap(best);
+      }
+      mode=null;last=null;
+    }else if(ptr.size===1){mode='rot';last=[...ptr.values()][0]}
+  };
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();st.dist=Math.max(25,Math.min(700,st.dist*(e.deltaY>0?1.1:.9)));st.dirty=true},{passive:false});
+  st.draw=()=>{st.dirty=true};st.view=view;st.start=()=>{resize();st.stop=false;requestAnimationFrame(loop)};st.proj=(x,y,z)=>proj(cam(),x,y,z);
+  return st;
+}
+
+/* ================= 3D 实验室 · 游标卡尺(0.02 mm) ================= */
+const LABKEY='cnc_lab';
+function labProg(){try{return JSON.parse(localStorage.getItem(LABKEY)||'{}')}catch(e){return {}}}
+function labSave(k){try{const p=labProg();p[k]=true;localStorage.setItem(LABKEY,JSON.stringify(p))}catch(e){}}
+const CAL_PARTS=[
+ {n:1,zh:'外测量爪',en:'Outer jaws',say:'下面两只大爪子。量外径、长度、厚度时,把零件夹在它们中间。',sen:'The two lower jaws. Clamp the part between them to measure outside diameter, length or thickness.',p:[-6,-26,2.2],g:0},
+ {n:2,zh:'内测量爪',en:'Inner jaws',say:'上面两只小尖爪。伸进孔里撑开,量孔的内径或槽宽。有的卡尺读数要加上爪子的厚度,看卡尺上的标注。',sen:'The two small upper jaws. Put them inside a hole and open them to measure the inside diameter or a slot width.',p:[-6,26,2.2],g:0},
+ {n:3,zh:'深度尺',en:'Depth rod',say:'卡尺尾部伸出的细杆。把卡尺端面顶在孔口,拉出深度尺碰到孔底,就能量孔深或台阶高度。',sen:'The thin rod at the tail. Rest the end of the beam on the hole edge and push the rod down to the bottom to measure depth.',p:[178,3.5,-2.2],g:1,follow:true},
+ {n:4,zh:'主尺',en:'Main scale (beam)',say:'固定不动的长尺,刻度单位是毫米。每 10 毫米有一个数字,数字 1 表示 10 毫米,2 表示 20 毫米。',sen:'The long fixed beam, graduated in millimetres. Every 10 mm has a number: 1 means 10 mm, 2 means 20 mm.',p:[100,13,1.7],g:0},
+ {n:5,zh:'游标尺',en:'Vernier scale',say:'跟着活动爪一起滑动的小刻度,把一毫米再细分。这把卡尺精度是零点零二毫米:游标有 50 格,总长 49 毫米,每格比主尺一毫米短 0.02。',sen:'The small sliding scale that splits one millimetre into finer parts. This caliper reads 0.02 mm: 50 divisions over 49 mm, each 0.02 mm shorter than a main-scale division.',p:[14,7.5,1.8],g:1},
+ {n:6,zh:'锁紧螺钉',en:'Locking screw',say:'拧紧后活动爪就不会再动。这样可以把卡尺从零件上取下来,再慢慢读数。',sen:'Tighten it and the sliding jaw stays put, so you can take the caliper off the part and read it calmly.',p:[40,24,-2.5],g:1},
+ {n:7,zh:'拇指滚轮',en:'Thumb wheel',say:'用拇指推它,活动爪就轻轻移动,比直接推更好控制力度。',sen:'Push it with your thumb to move the sliding jaw gently. You control the force much better.',p:[49,-1,3.6],g:1}
+];
+const CAL_MAXOPEN=100,CAL_LOCKI=5;
+const STEEL=[178,186,196],STEEL2=[150,158,170],DARK=[28,32,40],RED=[220,50,45],GREEN=[40,190,120],BRASS=[212,166,72],ZINC=[160,168,176];
+function calBeam(){
+  const M=MB();
+  M.box(0,0,-1.5,170,16,1.5,STEEL);               // 主尺
+  M.box(-12,-40,-2,0,16,2,STEEL2);                 // 固定外爪
+  M.box(-12,16,-2,-4,30,1,STEEL2);                  // 固定内爪
+  M.box(170,0,-1.5,173,16,1.5,STEEL2);
+  const z=1.52;
+  for(let k=0;k<=150;k++){
+    const len=k%10===0?7:k%5===0?5.5:3.8;
+    M.quad([k-.09,16-len,z],[k+.09,16-len,z],[k+.09,16,z],[k-.09,16,z],DARK);
+  }
+  for(let k=0;k<=150;k+=10)digitsQ(M,String(k/10),k,2.6,z,4.6,DARK);
+  return M.done();
+}
+function calSlider(hl){
+  const M=MB(),zf=1.62;
+  M.box(0,-4,-3.5,58,10.5,1.6,STEEL2);            // 滑块主体(前面与主尺齐平)
+  M.box(0,-40,-2,9,-4,2,STEEL2);                   // 活动外爪
+  M.box(0,10.5,-3.5,50,24,-1.6,STEEL2);            // 上部(靠后)
+  M.box(0,24,-3.5,8,38,-0.5,STEEL2);               // 活动内爪
+  M.cyl('y',40,18,-2.6,3.4,16,DARK,16);              // 锁紧螺钉杆
+  M.cyl('y',40,26,-2.6,5,5,[110,118,130],18);       // 锁紧螺钉头
+  M.cyl('z',40,3,2.2,6,3.4,[90,98,110],24);         // 拇指滚轮
+  M.cyl('z',40,3,2.2,4.5,3.8,[60,66,78],24);
+  M.box(0,2,-3,180,5,-1.5,ZINC);                    // 深度尺(在背面)
+  for(let i=0;i<=50;i++){
+    const len=i%5===0?4.2:2.8,col=(i===0)?RED:(hl===i?GREEN:DARK),w=i===0||hl===i?.16:.09;
+    M.quad([i*.98-w,10.5-len,zf],[i*.98+w,10.5-len,zf],[i*.98+w,10.5,zf],[i*.98-w,10.5,zf],col);
+  }
+  for(let i=0;i<=50;i+=5)digitsQ(M,String((i/5)%10),i*.98,1.6,zf,4.0,DARK);
+  const g=M.done();g.bb=[-1,-40,-3.5,180,38,2];return g;
+}
+function calPart(D){
+  const M=MB();M.cyl('z',D/2,-22,0,D/2,24,BRASS,Math.max(28,Math.round(D*2)));
+  const g=M.done();g.hide=true;return g;
+}
+function showCaliper(){
+  const prog=labProg();
+  const L={tab:1,open:0,locked:false,part:24.36,quiz:null,s2:0,over:0,s2done:{},sel:-1,seen:{},q:null,qOk:0,qTot:0,zoom:false,hint:false,say:{zh:'',en:''}};
+  modal(`<h2>🔬 3D 实验室 · 游标卡尺 <small style="font-size:13px;color:var(--mut)">Vernier Caliper</small></h2>
+   <div class="labtabs"><button data-lt="1" class="on">① 认识</button><button data-lt="2">② 动手</button><button data-lt="3">③ 读数</button></div>
+   <canvas id="labCv" style="width:100%;height:250px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button><button class="btn sec" id="lvZoom" style="flex:1;padding:8px 4px;font-size:13px">🔍 放大刻度</button><button class="btn sec" id="lvHint" style="flex:1;padding:8px 4px;font-size:13px;display:none">💡 提示</button></div>
+   <div id="labCtl"></div>
+   <div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  const gBeam=calBeam();let gSl=calSlider(-1),gPart=calPart(L.part);
+  V.groups=[gBeam,gSl,gPart];V.slideG=1;
+  V.hs=CAL_PARTS.map(h=>Object.assign({},h));
+  const fmt=v=>(Math.round(v*100)/100).toFixed(2);
+  function setOpen(v){
+    const lo=L.tab>=2&&gPart.hide===false?L.part:0;v=Math.max(lo,Math.min(CAL_MAXOPEN,v));v=Math.round(v*50)/50;
+    if(L.locked)return L.open;
+    L.open=v;gSl.off[0]=v;V.dirty=true;
+    const e=$('#calRead');if(e)e.textContent=fmt(v)+' mm';
+    if(L.zoom&&!V.anim)viewZoom(0);
+    if(!L.quiet)stepCheck();return v;
+  }
+  V.onSlide=(v,drag)=>{
+    if(L.locked){if(drag&&!L._lt){L._lt=1;toast('已锁紧,先点螺钉松开',1200);setTimeout(()=>L._lt=0,1500)}return}
+    if(L.tab>=2&&!gPart.hide&&v<L.part-.001){L.over++;if(L.over%12===1)toast('别用力挤!爪子压变形、零件压扁,读数会偏小',1600);v=L.part}
+    setOpen(v);
+  };
+  function say(zh,en){L.say={zh,en}}
+  function viewAll(ms){V.view(L.tab===1?{yaw:.5,pitch:.25,dist:250,tx:82,ty:-2,tz:0}:{yaw:.25,pitch:.15,dist:205,tx:56,ty:-6,tz:0},ms)}
+  function viewZoom(ms){V.view({yaw:0,pitch:0,dist:82,tx:L.open+25,ty:5,tz:0},ms)}
+  /* —— ① 认识 —— */
+  function panel1(){
+    const n=Object.keys(L.seen).length,h=L.sel>=0?CAL_PARTS[L.sel]:null;
+    say(h?h.say:'点画面上黄色的圆点,认识卡尺的每个部分。可以拖动画面旋转,双指捏合缩放。',h?h.sen:'Tap the yellow dots to learn each part. Drag to rotate, pinch to zoom.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/7</b> ${n===7?'✔':''}</div>`+(h?`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`:`<p>点 3D 画面上<b>黄色圆点</b>,一个个认识卡尺的各个部分。</p><p class="lab-en2">Tap the yellow dots to learn each part of the caliper.</p>`)+
+      `<p class="lab-tip">${n===7?'全部认识了!点上面的「② 动手」继续。':'手指拖动可旋转,双指捏合可放大。'}</p></div>`;
+    if(n===7&&!prog.calSeen){labSave('calSeen')}
+  }
+  V.onTap=i=>{
+    if(L.tab===1){L.sel=i;L.seen[i]=1;V.hs[i].done=true;V.sel=i;V.dirty=true;panel1();speakCur('zh')}
+    else if(L.tab>=2&&i===5){toggleLock()}
+  };
+  /* —— ② 动手 —— */
+  const S2=[
+   {zh:'先合拢爪子,看读数是不是 0.00。',en:'Close the jaws fully. The reading should be 0.00.',why:'新卡尺合拢后应该读 0.00。如果不是,就有「零误差」(zero error):要记下来,最后读数时修正。',
+    chk:()=>L.open<=.001&&gPart.hide},
+   {zh:'把卡尺拉开,比零件大一点(零件直径 '+'24.36 mm)。拉开后零件会放到固定爪上。',en:'Open the caliper a little wider than the part (24.36 mm). The part will then rest against the fixed jaw.',why:'先张开再合拢,是为了让零件不被爪尖撞到,也不会划伤爪子的测量面。',
+    chk:()=>L.open>=L.part+3},
+   {zh:'用拇指推滚轮(或拖动活动爪),轻轻合拢,刚碰到零件就停。',en:'Push the thumb wheel and close the jaw gently. Stop the moment it touches the part.',why:'用「轻轻接触」的力量:力太大,爪子会弯、零件会被压扁,读数偏小;力太小,爪子没贴紧,读数偏大。',
+    chk:()=>!gPart.hide&&Math.abs(L.open-L.part)<=.021},
+   {zh:'选择题:如果卡尺歪着夹(爪子没有垂直于零件),读数会怎样?',en:'Quiz: if you clamp with the caliper tilted, what happens to the reading?',why:'',quiz:{opts:['偏大','偏小','没影响'],ok:0,exp:'歪着夹时,爪子之间的距离比真实直径长,读数会偏大(余弦误差)。所以要让卡尺垂直于零件的轴线,在最粗的位置夹住。'},
+    chk:()=>!!L.s2done.q},
+   {zh:'拧紧锁紧螺钉,把读数锁住。点 3D 画面里的螺钉(圆点 6),或点下面的按钮。',en:'Tighten the locking screw to hold the reading. Tap dot 6 or the button below.',why:'锁住后才能把卡尺从零件上取下来,在光线好的地方慢慢读,读数不会跑。',
+    chk:()=>L.locked}
+  ];
+  function stepCheck(){
+    if(L.tab!==2)return;const s=S2[L.s2];if(!s||s.quiz)return;
+    if(s.chk()){L.s2done[L.s2]=1;L.s2++;if(L.s2===2){gPart.hide=false;V.dirty=true;toast('零件放到固定爪上了',1200)}panel2()}
+  }
+  function toggleLock(){
+    if(L.tab<2)return;
+    if(!L.locked&&L.s2<4&&!(L.s2===4)){toast('先按步骤来,到「拧紧锁紧螺钉」这一步再锁',1600);return}
+    L.locked=!L.locked;V.hs[5].done=L.locked;V.dirty=true;toast(L.locked?'已锁紧 🔒':'已松开 🔓',1000);
+    if(L.locked)stepCheck();panel2();
+  }
+  function panel2(){
+    const done=L.s2>=S2.length&&L.locked;
+    const s=S2[Math.min(L.s2,S2.length-1)];
+    say(done?'做得很好!卡尺已经锁紧。现在可以取下来读数了。':s.zh+(s.why?s.why:''),done?'Well done! The caliper is locked. You can take it off the part and read it.':s.en);
+    const list=S2.map((x,i)=>`<div class="labstep ${i<L.s2?'ok':i===L.s2?'cur':''}"><b>${i<L.s2?'✔':i+1}</b><span>${x.zh}</span></div>`).join('');
+    let ctl='';
+    if(!done&&s.quiz){ctl=`<div class="labq">${s.quiz.opts.map((o,i)=>`<button class="btn sec" data-qa="${i}">${o}</button>`).join('')}</div><div id="labQf"></div>`}
+    $('#labPanel').innerHTML=`<div class="labbox">${list}${!done&&!s.quiz&&s.why?`<p class="lab-why">💡 ${s.why}</p>`:''}${ctl}${L.s2===4&&!L.locked?'<div class="btnrow"><button class="btn" id="lbLock">🔒 拧紧锁紧螺钉</button></div>':''}${done?'<div class="btnrow"><button class="btn" id="lbGo3">取下卡尺,去读数 ›</button></div>':''}</div>`;
+    const q=$('#labQf');if(q&&L.s2done.qwrong)q.innerHTML='<p class="lab-bad">再想想:歪着夹,爪子之间量到的距离是更长还是更短?</p>';
+    $('#labCtl').innerHTML=`<div class="labread">开口读数 <b id="calRead">${fmt(L.open)} mm</b>${L.locked?' 🔒':''}</div>`+calBtns();
+  }
+  function calBtns(){
+    return `<div class="btnrow" style="flex-wrap:nowrap;margin-top:4px">${[['−1',-1],['−0.1',-.1],['−0.02',-.02],['+0.02',.02],['+0.1',.1],['+1',1]].map(a=>`<button class="btn sec" data-dm="${a[1]}" style="flex:1;min-width:0;padding:8px 2px;font-size:12.5px">${a[0]}</button>`).join('')}</div>`;
+  }
+  /* —— ③ 读数 —— */
+  function newQ(){
+    const main=5+Math.floor(Math.random()*70),n=Math.floor(Math.random()*50);
+    L.q={main,n,val:Math.round((main+n*.02)*100)/100,done:false};L.hint=false;
+    L.locked=false;gPart.hide=true;L.quiet=true;L.open=0;setOpen(L.q.val);L.quiet=false;L.locked=true;
+    gSl=calSlider(-1);V.groups[1]=gSl;gSl.off[0]=L.q.val;V.slideG=-1;V.dirty=true;
+    if(L.zoom)viewZoom(500);panel3();
+  }
+  function panel3(){
+    const q=L.q;
+    say(q.done?q.exp:'看游标零线在主尺哪两个数字之间,先读整毫米;再找游标上哪一格和主尺刻线对齐,乘以 0.02。',q.done?'':'Read the whole millimetres at the vernier zero, then find the vernier line that lines up with a main-scale line and multiply by 0.02.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">读数练习 · 答对 <b>${L.qOk}/5</b> ${L.qOk>=5?'🎉':''}</div>
+     <p>卡尺已锁紧,零件取下。<b>读出开口是多少毫米</b>(保留两位小数):</p>
+     <div class="labin"><input id="labAns" inputmode="decimal" placeholder="例如 24.36" autocomplete="off"><button class="btn" id="lbCheck">检查</button></div>
+     <div id="labFb">${q.done?q.fb:''}</div>
+     ${L.hint&&!q.done?hint3():''}
+     <div class="btnrow">${q.done?'<button class="btn" id="lbNext">下一题 ›</button>':''}</div></div>`;
+    $('#lvHint').style.display=q.done?'none':'';
+    $('#labCtl').innerHTML='';
+  }
+  function hint3(){
+    const q=L.q;return `<div class="lab-why">💡 <b>① 整毫米</b>:游标的<span class="r">红色零线</span>在主尺 <b>${q.main}</b> 和 <b>${q.main+1}</b> 之间 → <b>${q.main}</b> mm。<br><b>② 小数</b>:游标上<span class="g">绿色</span>那一条和主尺刻线对齐,它是第 <b>${q.n}</b> 格 → ${q.n} × 0.02 = <b>${(q.n*.02).toFixed(2)}</b> mm。<br><b>③ 相加</b>:${q.main} + ${(q.n*.02).toFixed(2)} = <b>${q.val.toFixed(2)}</b> mm</div>`;
+  }
+  function checkAns(){
+    const q=L.q;if(q.done)return;const t=($('#labAns').value||'').trim().replace(',','.'),v=parseFloat(t);
+    if(!isFinite(v)){toast('先输入一个数字',1200);return}
+    L.qTot++;const ok=Math.abs(v-q.val)<.006;
+    if(ok){L.qOk++;sndOk&&sndOk()}
+    q.done=true;gSl=calSlider(q.n);V.groups[1]=gSl;gSl.off[0]=q.val;V.dirty=true;
+    q.exp=`${ok?'答对了!':'不对,正确答案是 '+q.val.toFixed(2)+' mm。'}整毫米 ${q.main};游标第 ${q.n} 格对齐,${q.n} × 0.02 = ${(q.n*.02).toFixed(2)};合计 ${q.val.toFixed(2)} mm。`;
+    q.fb=`<p class="${ok?'lab-ok':'lab-bad'}">${ok?'✔ 答对了!':'✘ 不对,正确答案是 <b>'+q.val.toFixed(2)+' mm</b>。'}</p><p class="lab-why">整毫米 <b>${q.main}</b>;游标第 <b>${q.n}</b> 格(绿色)和主尺对齐 → ${q.n} × 0.02 = ${(q.n*.02).toFixed(2)};合计 <b>${q.val.toFixed(2)}</b> mm。</p>`;
+    if(L.qOk>=5&&!prog.cal){labSave('cal');toast('🎉 游标卡尺练习完成!',2200)}
+    panel3();
+  }
+  /* —— 语音 —— */
+  function speakCur(lang){
+    const w=voiceOn;voiceOn=true;
+    if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[L.say.zh.replace(/<[^>]+>/g,' '),'zh-CN',1]]);
+    voiceOn=w;
+  }
+  function setTab(t){
+    L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.lt===t));
+    V.hs.forEach((h,i)=>{h.hide=(t===3)||(t===2&&i!==5)});V.sel=-1;L.hint=false;
+    V.slideG=(t===3)?-1:1;$('#lvHint').style.display=t===3?'':'none';
+    if(t===1){gPart.hide=true;L.locked=false;L.quiet=true;setOpen(0);L.quiet=false;panel1();$('#labCtl').innerHTML='';viewAll(400)}
+    if(t===2){L.s2=0;L.s2done={};L.locked=false;L.over=0;gPart.hide=true;L.quiet=true;setOpen(10);L.quiet=false;panel2();viewAll(400)}
+    if(t===3){gPart.hide=true;L.qOk=0;L.zoom=false;$('#lvZoom').textContent='🔍 放大刻度';newQ();viewAll(400)}
+    V.dirty=true;
+  }
+  /* 事件 */
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.lt){setTab(+b.dataset.lt);return}
+    if(b.dataset.dm){if(L.tab!==3){setOpen(L.open+ +b.dataset.dm);panel2Soft()}return}
+    if(b.dataset.qa!==undefined){
+      const s=S2[L.s2];if(s&&s.quiz){if(+b.dataset.qa===s.quiz.ok){L.s2done.q=1;L.s2++;L.s2done.qwrong=0;toast('✔ 答对了',1100);say(s.quiz.exp,'');panel2();$('#labPanel').insertAdjacentHTML('afterbegin',`<div class="labbox"><p class="lab-ok">✔ ${s.quiz.exp}</p></div>`)}else{L.s2done.qwrong=1;panel2()}}
+      return}
+    switch(b.id){
+      case 'lvReset':viewAll(400);L.zoom=false;$('#lvZoom').textContent='🔍 放大刻度';break;
+      case 'lvZoom':L.zoom=!L.zoom;b.textContent=L.zoom?'🌐 看全景':'🔍 放大刻度';if(L.zoom)viewZoom(500);else viewAll(500);break;
+      case 'lvHint':L.hint=true;if(L.q&&!L.q.done){gSl=calSlider(L.q.n);V.groups[1]=gSl;gSl.off[0]=L.q.val;V.dirty=true;panel3()}break;
+      case 'lbLock':toggleLock();break;
+      case 'lbGo3':setTab(3);break;
+      case 'lbCheck':checkAns();break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  function panel2Soft(){const e=$('#calRead');if(e)e.textContent=fmt(L.open)+' mm'}
+  $('#labPause').onclick=null;
+  setTimeout(()=>{V.start();viewAll(0);setTab(1);},30);
+  window.__lab={L,V,setTab,setOpen,S2,checkAns,newQ,toggleLock};
+}
+
+return {showCaliper,labProg};
+})();
 
 boot();
 </script>
