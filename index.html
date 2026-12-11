@@ -3325,10 +3325,11 @@ function showMenu(){
    <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
    <div class="btnrow"><button class="btn sec" id="mLab">🔬 3D 实验室:游标卡尺 ${LABMOD.labProg().cal?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mLab2">🔬 3D 实验室:刀具选择 ${LABMOD.labProg().tool?"✔":""}</button></div>
+   <div class="btnrow"><button class="btn sec" id="mLab3">🔬 3D 实验室:千分尺 ${LABMOD.labProg().mic?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -4091,7 +4092,187 @@ function showTools(){
   window.__tl={T,V,setTab,answer,newQ,build};
 }
 
-return {showCaliper,showTools,labProg};
+/* ================= 3D 实验室 · 外径千分尺(0–25 mm,0.01 mm) ================= */
+const MIC_XS=31,MIC_R=8,MIC_D=12.37;
+const MIC_PARTS=[
+ {n:1,zh:'测砧',en:'Anvil',say:'固定不动的测量面。量外径时,零件靠在它上面。',sen:'The fixed measuring face. The part rests against it when you measure an outside diameter.',p:[-3,0,3.4],g:0},
+ {n:2,zh:'测微螺杆',en:'Spindle',say:'会前进后退的测量面,里面是精密螺纹,螺距是 0.5 毫米:微分筒转一整圈,它就前进或后退 0.5 毫米。',sen:'The moving measuring face. It has a precision thread with a 0.5 mm pitch: one full turn of the thimble moves it 0.5 mm.',p:[3,0,2.6],g:1},
+ {n:3,zh:'尺架',en:'Frame',say:'C 形的架子,把测砧和套筒连在一起。手握久了体温会让它热胀,读数偏大,所以要握隔热板,或者尽量少握。',sen:'The C-shaped body that joins the anvil and the sleeve. Body heat makes it expand and read large, so hold it by the insulated plates and for as short a time as you can.',p:[-9,15,4.4],g:0},
+ {n:4,zh:'固定套筒(主刻度)',en:'Sleeve (main scale)',say:'固定不动,上面是主刻度。轴线上面每格一毫米,轴线下面也是每格一毫米,但错开了半格,所以合起来每 0.5 毫米有一条线。',sen:'Fixed, with the main scale. Lines above the axial line are 1 mm apart; lines below are also 1 mm apart but offset by half, so together there is a line every 0.5 mm.',p:[36,3.6,6.4],g:0},
+ {n:5,zh:'微分筒',en:'Thimble',say:'转动它,测微螺杆就前进后退。圆周上有 50 格,每一格是 0.01 毫米,因为转一圈 0.5 毫米,除以 50。读数时,看哪一格正对着套筒的轴线。',sen:'Turning it moves the spindle. It has 50 divisions around the circumference, each worth 0.01 mm (0.5 mm per turn divided by 50). Read the division that lines up with the axial line of the sleeve.',p:[43,0,8.6],g:2},
+ {n:6,zh:'棘轮',en:'Ratchet',say:'最后端的小旋钮。夹零件的最后一点要用它拧,力量够了它会打滑,发出咔咔声。这样每次夹持力都一样,量得准,也不会把零件夹变形。',sen:'The small knob at the end. Use it for the last bit of closing: at the set force it slips and clicks. Every measurement uses the same force, so readings are repeatable and the part is not squeezed.',p:[62,0,5.9],g:1}
+];
+function micFrame(){
+  const M=MB(),FR=[58,70,92],SIL=[196,202,212];
+  M.box(-15,-9,-4.5,-5,18,4.5,FR);            // 左立柱
+  M.box(-15,11,-4.5,31,18,4.5,FR);            // 顶梁
+  M.box(25,-9,-4.5,31,18,4.5,FR);             // 右立柱(套筒座)
+  M.cyl('x',-3,0,0,3,6,SIL,22);               // 测砧(面在 x=0)
+  M.cyl('x',-9,0,0,2.2,6,[150,158,170],16);
+  M.cyl('x',MIC_XS+13,0,0,6,26,SIL,32);        // 套筒
+  M.box(MIC_XS,-5,4.4,MIC_XS+26,5.5,6.1,[222,226,232]); // 刻度板
+  const z=6.15,K=DARK;
+  M.quad([MIC_XS,-.1,z],[MIC_XS+26,-.1,z],[MIC_XS+26,.1,z],[MIC_XS,.1,z],K);   // 轴线
+  for(let v=0;v<=25;v++){
+    const x=MIC_XS+v,h=(v%5===0)?3.0:2.2,w=.09;
+    M.quad([x-w,.1,z],[x+w,.1,z],[x+w,h,z],[x-w,h,z],K);
+    if(v<25){const xx=x+.5;M.quad([xx-w,-1.9,z],[xx+w,-1.9,z],[xx+w,-.1,z],[xx-w,-.1,z],K)}
+    if(v%5===0)digitsQ(M,String(v),x,3.35,z,2,K);
+  }
+  return M.done();
+}
+function micMove(){
+  const M=MB();
+  M.cyl('x',29,0,0,2,58,[214,218,226],20);   // 测微螺杆:面在 x=0
+  M.cyl('x',MIC_XS+27+4,0,0,5.6,8,[40,44,52],24);               // 棘轮(固定在微分筒后)
+  const g=M.done();return g;
+}
+function micThimble(n){
+  const M=MB(),R=MIC_R,x0=MIC_XS,SIL=[176,184,196],K=DARK;
+  M.cyl('x',x0+13.5,0,0,R,27,SIL,36);
+  const surf=(a,x,r)=>[x,r*Math.sin(a),r*Math.cos(a)];
+  for(let k=0;k<50;k++){
+    let a=(k-n)/50*Math.PI*2;while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;
+    if(Math.abs(a)>1.5)continue;
+    const long=(k%5===0),xe=x0+(long?5.2:3.6),w=.2/R;
+    const r=R*1.006;
+    M.quad(surf(a-w,x0+.3,r),surf(a+w,x0+.3,r),surf(a+w,xe,r),surf(a-w,xe,r),K);
+    if(long){
+      const tmp=MB();digitsQ(tmp,String(k),0,0,0,2.2,K);const t=tmp.done();
+      for(let i=0;i<t.n;i++){
+        const vs=[];for(let j=0;j<3;j++){const px=t.p[i*9+j*3],py=t.p[i*9+j*3+1];vs.push(surf(a+(py-1.1)/R,x0+9.5+px,R*1.006))}
+        M.tri(vs[0],vs[1],vs[2],[t.c[i*3],t.c[i*3+1],t.c[i*3+2]]);
+      }
+    }
+  }
+  const g=M.done();g.bb=[x0,-R,-R,x0+27,R,R];return g;
+}
+function micPart(D){
+  const M=MB();M.cyl('z',D/2,0,0,D/2,16,BRASS,40);const g=M.done();g.hide=true;return g;
+}
+
+function showMicrometer(){
+  const prog=labProg();
+  const L={tab:1,open:12,part:MIC_D,s2:0,s2done:{},over:0,sel:-1,seen:{},q:null,qOk:0,zoom:false,hint:false,say:{zh:'',en:''}};
+  modal(`<h2>🔬 3D 实验室 · 千分尺 <small style="font-size:13px;color:var(--mut)">Micrometer</small></h2>
+   <div class="labtabs"><button data-lt="1" class="on">① 认识</button><button data-lt="2">② 动手</button><button data-lt="3">③ 读数</button></div>
+   <canvas id="labCv" style="width:100%;height:250px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button><button class="btn sec" id="lvZoom" style="flex:1;padding:8px 4px;font-size:13px">🔍 放大刻度</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  const gF=micFrame(),gM=micMove(),gPart=micPart(L.part);let gT=micThimble(0),lastN=-1;
+  gM.off=[L.open,0,0];gT.off=[L.open,0,0];
+  V.groups=[gF,gM,gT,gPart];V.slideG=2;
+  V.hs=MIC_PARTS.map(h=>Object.assign({},h));
+  const fmt=v=>(Math.round(v*100)/100).toFixed(2);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  function setOpen(v){
+    const lo=(L.tab>=2&&!gPart.hide)?L.part:0;v=Math.max(lo,Math.min(25,v));v=Math.round(v*100)/100;
+    L.open=v;gM.off[0]=v;gT.off[0]=v;
+    const n=Math.round(v*100)%50;if(n!==lastN){lastN=n;gT=micThimble(n);gT.off=[v,0,0];V.groups[2]=gT}
+    V.dirty=true;const e=$('#micRead');if(e)e.textContent=fmt(v)+' mm';
+    if(L.zoom&&!V.anim)viewZoom(0);
+    if(!L.quiet)stepCheck();return v;
+  }
+  V.onSlide=(v,drag)=>{
+    if(L.tab>=2&&!gPart.hide&&v<L.part-.001){L.over++;if(L.over%12===1)toast('别拧太紧!最后用棘轮,听到咔咔声就停',1700);v=L.part}
+    setOpen(v);
+  };
+  function viewAll(ms){V.view(L.tab===1?{yaw:.45,pitch:.25,dist:150,tx:48,ty:0,tz:0}:{yaw:.2,pitch:.15,dist:135,tx:46,ty:0,tz:0},ms)}
+  function viewZoom(ms){V.view({yaw:0,pitch:0,dist:52,tx:MIC_XS+L.open+2,ty:0,tz:0},ms)}
+  function panel1(){
+    const n=Object.keys(L.seen).length,h=L.sel>=0?MIC_PARTS[L.sel]:null;
+    say(h?h.say:'点画面上黄色的圆点,认识千分尺的每个部分。可以拖动旋转,双指缩放。千分尺比卡尺更准,能读到 0.01 毫米。','Tap the yellow dots to learn each part. Drag to rotate, pinch to zoom. A micrometer is more precise than a caliper: it reads to 0.01 mm.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/6</b> ${n===6?'✔':''}</div>`+(h?`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`:`<p>点 3D 画面上<b>黄色圆点</b>。千分尺精度 0.01 毫米,是卡尺的两倍,量外径最准。</p><p class="lab-en2">${L.say.en}</p>`)+`<p class="lab-tip">${n===6?'全部认识了!点上面的「② 动手」继续。':'手指拖动可旋转,双指捏合可放大。'}</p></div>`;
+    if(n===6&&!prog.micSeen)labSave('micSeen');
+  }
+  V.onTap=i=>{if(L.tab===1){L.sel=i;L.seen[i]=1;V.sel=i;V.dirty=true;panel1();speakCur('zh')}};
+  const S2=[
+   {zh:'先把测量面合拢(拖动微分筒向左,或点下面的按钮),读数应该是 0.00。',en:'Close the measuring faces (drag the thimble left or use the buttons). The reading should be 0.00.',why:'合拢后读数不是 0.00,说明有零误差,要记下来,读数时修正。实际用时,先用棘轮合拢再看。',chk:()=>L.open<=.001&&gPart.hide},
+   {zh:'把测量面张开,比零件(直径 12.37 mm)大一点。张开后零件会放到测砧上。',en:'Open the faces a little wider than the part (12.37 mm). The part then rests on the anvil.',why:'先张开再合拢,是为了让零件能放进去,不要硬塞。',chk:()=>L.open>=L.part+2},
+   {zh:'慢慢合拢,刚碰到零件就停。',en:'Close slowly and stop the moment the faces touch the part.',why:'拖动或用 ±0.01 按钮微调,直到读数等于零件直径。力太大会压变形,读数偏小。',chk:()=>!gPart.hide&&Math.abs(L.open-L.part)<=.011},
+   {zh:'选择题:夹紧零件的最后一点,应该转哪里?',en:'Quiz: for the last bit of closing on the part, what should you turn?',why:'',quiz:{opts:['微分筒,越用力越稳','棘轮,听到咔咔声就停','用手指直接推测微螺杆'],ok:1,exp:'转棘轮。力量到了设定值它会打滑发出咔咔声,每次夹持力都一样,不会压坏零件,读数才稳定。'},chk:()=>!!L.s2done.q}
+  ];
+  function stepCheck(){
+    if(L.tab!==2)return;const s=S2[L.s2];if(!s||s.quiz)return;
+    if(s.chk()){L.s2done[L.s2]=1;L.s2++;if(L.s2===2){gPart.hide=false;V.dirty=true;toast('零件放到测砧上了',1200)}panel2()}
+  }
+  function mBtns(){return `<div class="btnrow" style="flex-wrap:nowrap;margin-top:4px">${[['−0.5',-.5],['−0.1',-.1],['−0.01',-.01],['+0.01',.01],['+0.1',.1],['+0.5',.5]].map(a=>`<button class="btn sec" data-dm="${a[1]}" style="flex:1;min-width:0;padding:8px 2px;font-size:12.5px">${a[0]}</button>`).join('')}</div>`}
+  function panel2(){
+    const done=L.s2>=S2.length;const s=S2[Math.min(L.s2,S2.length-1)];
+    say(done?'做得很好!现在去练习读数。':s.zh+(s.why||''),done?'Well done! Now practise reading.':s.en);
+    const list=S2.map((x,i)=>`<div class="labstep ${i<L.s2?'ok':i===L.s2?'cur':''}"><b>${i<L.s2?'✔':i+1}</b><span>${x.zh}</span></div>`).join('');
+    const ctl=(!done&&s.quiz)?`<div class="labq" style="flex-direction:column">${s.quiz.opts.map((o,i)=>`<button class="btn sec" data-qa="${i}" style="text-align:left">${o}</button>`).join('')}</div><div id="labQf"></div>`:'';
+    $('#labPanel').innerHTML=`<div class="labbox">${list}${!done&&!s.quiz&&s.why?`<p class="lab-why">💡 ${s.why}</p>`:''}${ctl}${done?'<div class="btnrow"><button class="btn" id="lbGo3">去读数 ›</button></div>':''}</div>`;
+    const q=$('#labQf');if(q&&L.s2done.qwrong)q.innerHTML='<p class="lab-bad">再想想:哪个部件会在力量够时打滑?</p>';
+    $('#labCtl').innerHTML=`<div class="labread">读数 <b id="micRead">${fmt(L.open)} mm</b></div>`+mBtns();
+  }
+  function newQ(){
+    const U=100+Math.floor(Math.random()*2400),val=U/100,m=Math.floor(val),half=(U%100)>=50,n=U%50;
+    L.q={val,m,half,n,done:false};L.hint=false;
+    gPart.hide=true;L.quiet=true;setOpen(val);L.quiet=false;
+    V.overlay=null;V.slideG=-1;V.dirty=true;if(L.zoom)viewZoom(500);panel3();
+  }
+  function ovHint(ctx,c,d,proj){
+    const q=L.q;if(!q||!(L.hint||q.done))return;
+    const dot=(p,col,txt)=>{const s=proj(c,p[0],p[1],p[2]);ctx.beginPath();ctx.arc(s[0],s[1],7*d,0,7);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2*d;ctx.strokeStyle='#111';ctx.stroke();ctx.font='bold '+(11*d)+'px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.strokeStyle='#000';ctx.lineWidth=3*d;ctx.strokeText(txt,s[0],s[1]-12*d);ctx.fillText(txt,s[0],s[1]-12*d)};
+    dot([MIC_XS+q.m,3.3,6.3],'#e5372e','整mm '+q.m);
+    if(q.half)dot([MIC_XS+q.m+.5,-2.2,6.3],'#f08a24','+0.5');
+    dot([MIC_XS+L.open+2,0,MIC_R*1.01],'#2fbf7a','格 '+q.n);
+  }
+  function panel3(){
+    const q=L.q;
+    say(q.done?q.exp:'先读套筒上露出的整毫米,再看轴线下方有没有露出半毫米线,最后读微分筒上对齐轴线的格数,乘 0.01,三个加起来。','Read the whole mm on the sleeve, then the half-mm line if visible, then the thimble division at the axial line times 0.01. Add them up.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">读数练习 · 答对 <b>${L.qOk}/5</b> ${L.qOk>=5?'🎉':''}</div>
+     <p>千分尺已合拢夹紧,零件取下。<b>读出开口是多少毫米</b>(两位小数):</p>
+     <div class="labin"><input id="labAns" inputmode="decimal" placeholder="例如 17.43" autocomplete="off"><button class="btn" id="lbCheck">检查</button></div>
+     <div id="labFb">${q.done?q.fb:''}</div>${L.hint&&!q.done?hint3():''}
+     <div class="btnrow">${q.done?'<button class="btn" id="lbNext">下一题 ›</button>':'<button class="btn sec" id="lvHint">💡 提示</button>'}</div></div>`;
+    $('#labCtl').innerHTML='';V.overlay=(L.hint||q.done)?ovHint:null;V.dirty=true;
+  }
+  function hint3(){const q=L.q;return `<div class="lab-why">💡 <b>① 整毫米</b>:套筒上露出的最大整数刻线(<span class="r">红点</span>)是 <b>${q.m}</b> mm。<br><b>② 半毫米</b>:轴线下方在它后面${q.half?'<b>露出</b>了一条半毫米线(橙点)→ +0.5':'<b>没有</b>露出半毫米线 → +0'}。<br><b>③ 微分筒</b>:对齐轴线的是第 <b>${q.n}</b> 格(<span class="g">绿点</span>)→ ${q.n} × 0.01 = ${(q.n*.01).toFixed(2)}。<br><b>④ 相加</b>:${q.m} + ${q.half?'0.5':'0'} + ${(q.n*.01).toFixed(2)} = <b>${q.val.toFixed(2)}</b> mm。</div>`}
+  function checkAns(){
+    const q=L.q;if(q.done)return;const v=parseFloat(($('#labAns').value||'').trim().replace(',','.'));
+    if(!isFinite(v)){toast('先输入一个数字',1200);return}
+    const ok=Math.abs(v-q.val)<.0051;if(ok){L.qOk++;sndOk&&sndOk()}q.done=true;
+    q.exp=`${ok?'答对了!':'不对,正确答案是 '+q.val.toFixed(2)+' mm。'}整毫米 ${q.m}${q.half?',再加半毫米 0.5':',没有露出半毫米线'};微分筒第 ${q.n} 格 × 0.01 = ${(q.n*.01).toFixed(2)};合计 ${q.val.toFixed(2)} mm。`;
+    q.fb=`<p class="${ok?'lab-ok':'lab-bad'}">${ok?'✔ 答对了!':'✘ 不对,正确答案是 <b>'+q.val.toFixed(2)+' mm</b>。'}</p><p class="lab-why">整毫米 <b>${q.m}</b>${q.half?' + 半毫米 <b>0.5</b>':''} + 微分筒 <b>${q.n}</b> × 0.01 = <b>${(q.n*.01).toFixed(2)}</b>;合计 <b>${q.val.toFixed(2)}</b> mm。</p>`;
+    if(L.qOk>=5&&!prog.mic){labSave('mic');toast('🎉 千分尺读数完成!菜单里会打勾',2000)}
+    panel3();
+  }
+  function setTab(t){
+    L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.lt===t));
+    V.hs.forEach(h=>{h.hide=t!==1});V.sel=-1;L.hint=false;L.zoom=false;$('#lvZoom').textContent='🔍 放大刻度';V.overlay=null;
+    V.slideG=t===3?-1:2;$('#lvZoom').style.display='';
+    if(t===1){gPart.hide=true;L.quiet=true;setOpen(12);L.quiet=false;panel1();$('#labCtl').innerHTML='';viewAll(400)}
+    if(t===2){L.s2=0;L.s2done={};L.over=0;gPart.hide=true;L.quiet=true;setOpen(6);L.quiet=false;panel2();viewAll(400)}
+    if(t===3){L.qOk=0;newQ();viewAll(400)}
+    V.dirty=true;
+  }
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.lt){setTab(+d.lt);return}
+    if(d.dm){if(L.tab!==3){setOpen(L.open+ +d.dm);}return}
+    if(d.qa!==undefined){const s=S2[L.s2];if(s&&s.quiz){if(+d.qa===s.quiz.ok){L.s2done.q=1;L.s2++;toast('✔ 答对了',1100);say(s.quiz.exp,'');panel2();$('#labPanel').insertAdjacentHTML('afterbegin',`<p class="lab-ok">✔ ${s.quiz.exp}</p>`)}else{L.s2done.qwrong=1;panel2()}}return}
+    switch(b.id){
+      case 'lvReset':viewAll(400);L.zoom=false;$('#lvZoom').textContent='🔍 放大刻度';break;
+      case 'lvZoom':L.zoom=!L.zoom;b.textContent=L.zoom?'🌐 看全景':'🔍 放大刻度';if(L.zoom)viewZoom(500);else viewAll(500);break;
+      case 'lvHint':L.hint=true;panel3();break;
+      case 'lbGo3':setTab(3);break;
+      case 'lbCheck':checkAns();break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  setTimeout(()=>{V.start();viewAll(0);setTab(1)},30);
+  window.__mic={L,V,setTab,setOpen,checkAns,newQ,S2};
+}
+
+return {showCaliper,showTools,showMicrometer,labProg};
 })();
 
 boot();

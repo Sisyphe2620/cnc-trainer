@@ -21,7 +21,7 @@
 - 车床隐藏偏移:`XOFF=83.2`、`ZOFF=321.5`(机床 X = 程序/显示 X + 83.2);对刀前 ABS 数字无意义,提示里用「机床 X」。工件 Ø40。
 - localStorage 键:`cnc_prog`(学习进度)、`cnc_mach`、`cnc_voice`、`cnc_codes`(G/M 代码收藏)、`cnc_labels`(仅 B)。
 
-- **3D 实验室(量具与刀具)**:`index.html` 末尾(`boot();` 之前)的 `LABMOD` 模块,入口是课程表菜单里的「🔬 3D 实验室」。内含通用小型 3D 查看器 `makeV3`(软件 z-buffer、单击热点、拖动旋转、双指缩放、可拖动的滑块)和游标卡尺 `showCaliper`(① 认识 7 个部件 ② 动手:合拢→拉开→轻夹→歪夹选择题→锁紧 ③ 读数练习,0.02 mm 精度,答对 5 题完成,进度存 localStorage `cnc_lab`)。**刀具选择 `showTools`**(同一模块内,菜单第二个按钮):① 认识刀具(刀片 8 种形状 C/D/V/T/W/S/R/G、整把车刀、立铣刀 2/3/4/6 刃,各有热点讲解)② 材料涂层(材料 / 涂层 / ISO 工件分类,3D 刀片随选择变色)③ 选刀题(13 题随机,答对 5 题完成,存 `cnc_lab.tool`);数据在 `TL_*` 常量,模型函数 `tlPoly/tlInsert/tlTurn/tlMill`。后续要做「千分尺」等,复用 `makeV3` / `MB`(网格构造)/ `digitsQ`(7 段数字)。
+- **3D 实验室(量具与刀具)**:`index.html` 末尾(`boot();` 之前)的 `LABMOD` 模块,入口是课程表菜单里的「🔬 3D 实验室」。内含通用小型 3D 查看器 `makeV3`(软件 z-buffer、单击热点、拖动旋转、双指缩放、可拖动的滑块)和游标卡尺 `showCaliper`(① 认识 7 个部件 ② 动手:合拢→拉开→轻夹→歪夹选择题→锁紧 ③ 读数练习,0.02 mm 精度,答对 5 题完成,进度存 localStorage `cnc_lab`)。**刀具选择 `showTools`**(同一模块内,菜单第二个按钮):① 认识刀具(刀片 8 种形状 C/D/V/T/W/S/R/G、整把车刀、立铣刀 2/3/4/6 刃,各有热点讲解)② 材料涂层(材料 / 涂层 / ISO 工件分类,3D 刀片随选择变色)③ 选刀题(13 题随机,答对 5 题完成,存 `cnc_lab.tool`);数据在 `TL_*` 常量,模型函数 `tlPoly/tlInsert/tlTurn/tlMill`。**千分尺 `showMicrometer`**(菜单第三个按钮,0–25 mm、0.01 精度:认识 6 部件 / 动手 / 读数,微分筒刻度随开口实时重建 `micThimble(n)`,存 `cnc_lab.mic`)。后续新实验室复用 `makeV3` / `MB`(网格构造)/ `digitsQ`(7 段数字)。
 
 ## 3. 部署
 
