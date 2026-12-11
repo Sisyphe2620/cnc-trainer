@@ -3327,10 +3327,11 @@ function showMenu(){
    <div class="btnrow"><button class="btn sec" id="mLab2">🔬 3D 实验室:刀具选择 ${LABMOD.labProg().tool?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mLab3">🔬 3D 实验室:千分尺 ${LABMOD.labProg().mic?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mLab4">🔬 3D 实验室:百分表与找正 ${LABMOD.labProg().dial?"✔":""}</button></div>
+   <div class="btnrow"><button class="btn sec" id="mLab5">🔬 3D 实验室:对刀 ${LABMOD.labProg().set?"✔":""}</button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mLab4').onclick=()=>LABMOD.showDial(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mLab4').onclick=()=>LABMOD.showDial(); $('#mLab5').onclick=()=>LABMOD.showSetting(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -4421,7 +4422,171 @@ function showDial(){
   window.__dl={L,V,setTab,refresh,S2,checkAns,newQ,stepCheck};
 }
 
-return {showCaliper,showTools,showMicrometer,showDial,labProg};
+/* ================= 3D 实验室 · 对刀(车床碰端面/外圆,铣床寻边器) ================= */
+const ST_FACE=40,ST_ZM=215.37,ST_XM=183.42;
+function stLathe(R0){
+  const M=MB();
+  M.cyl('x',-52,0,0,46,24,[110,118,130],44);
+  for(let i=0;i<3;i++){const a=i*2.0944+.5;M.box(-40,Math.sin(a)*34-6,Math.cos(a)*34-6,-30,Math.sin(a)*34+6,Math.cos(a)*34+6,[70,76,88])}
+  M.cyl('x',0,0,0,R0,80,[178,186,196],40);
+  M.cyl('x',ST_FACE-.02,0,0,R0*.999,.06,[214,220,228],40);
+  return M.done();
+}
+function stTool(){
+  const M=MB();
+  M.box(0,0,-7,70,12,7,[150,158,170]);
+  M.box(-.1,-.1,-2,3.4,.9,2,[225,160,40]);
+  M.box(-.1,0,-2,.7,3.4,2,[225,160,40]);
+  M.cyl('x',0,0,0,.9,.3,[255,80,60],10);
+  return M.done();
+}
+function stBlock(){const M=MB();M.box(0,-46,-34,86,0,34,[150,158,170]);M.box(-8,-60,-44,96,-46,44,[70,78,92]);return M.done()}
+function stFinderTop(){const M=MB();M.cyl('y',0,24,0,5,32,[200,206,216],28);M.cyl('y',0,5,0,4.2,6,[170,178,190],24);return M.done()}
+function stFinderTip(){const M=MB();M.cyl('y',0,3.4,0,5,5,[225,160,40],28);return M.done()}
+const ST_QZ=[
+ {zh:'为什么对 Z 方向时,要先车一刀端面再碰?',en:'Why face the end of the bar before touching off Z?',o:['端面不平时,零点会不准;车出光面后碰到的才是真正的端面','为了让工件更短','没有特别原因'],ok:0,x:'毛坯端面不平整,刀碰到的只是最高的一点。先车一刀得到平整的面,Z0 才可靠。',xe:'A rough end face is uneven, so the tool only touches its highest point. Face it first, then Z0 is reliable.'},
+ {zh:'换了一把新车刀(或者换了刀片),需要重新对刀吗?',en:'You changed to a different tool or insert. Do you need to set it again?',o:['不用,上一把刀的数据还能用','要,每把刀的刀尖位置都不同,各有自己的刀补','只重新对 X,不用对 Z'],ok:1,x:'每把刀的长度、刀尖位置都有差别,必须各自对刀,存在各自的刀补里。换刀片后也要重新对或修正刀补。',xe:'Every tool differs in length and tip position, so each needs its own offset. After an insert change, set it again or correct the offset.'},
+ {zh:'对 X(直径)时,为什么要沿 Z 退出后再停主轴量直径,而不是直接量毛坯?',en:'When setting X, why do you back out along Z and measure the turned diameter?',o:['毛坯表面粗糙、不圆,刀车出来的圆柱面才是准确的直径','为了节省时间','卡尺只能量车过的地方'],ok:0,x:'车一小刀得到真圆的面,量出的直径才准。退出时 X 不能动,否则对刀的位置就变了。',xe:'A light cut gives a true cylinder, so the measurement is reliable. Do not move X while retreating, or the touch position is lost.'},
+ {zh:'用寻边器碰工件左边缘,出现"跳开"时,主轴中心离工件边缘多远?',en:'With an edge finder (Ø10) at the moment it kicks off the left edge, how far is the spindle centre from the edge?',o:['0 mm','5 mm(寻边器半径)','10 mm(直径)'],ok:1,x:'寻边器测头直径 10 mm,碰到边时,边缘在测头侧面,离主轴中心就是半径 5 mm。所以 X0 要加上(或减去)半径 5。',xe:'The probe is Ø10, so the edge touches its side, 5 mm (the radius) from the spindle centre. Add or subtract 5 mm to place X0 on the edge.'},
+ {zh:'寻边器从左边靠近工件,跳开时机床坐标 X = 100.00。工件左边缘的机床坐标是多少?',en:'The edge finder approaches from the left and kicks at machine X = 100.00. What is the machine X of the left edge?',o:['95.00','100.00','105.00'],ok:2,x:'从左边靠近,边缘在主轴中心的右边 5 mm,所以边缘 = 100 + 5 = 105.00。',xe:'Approaching from the left, the edge is 5 mm to the right of the spindle centre: 100 + 5 = 105.00.'},
+ {zh:'下面哪个顺序是车床对刀的正确顺序?',en:'Which order is right for lathe tool setting?',o:['先车端面碰 Z → 设 Z0 → 车外圆碰 X → 退出量直径 → 设 X','先量直径 → 设 X → 再对 Z','随便,哪个都行'],ok:0,x:'Z 面先车出来,再车外圆,退出(X 不动)后量直径,最后把量到的直径输入到 X 刀补里。',xe:'Face first for Z, then turn the OD, retreat without moving X, measure the diameter, and enter it as the X offset.'}
+];
+function showSetting(){
+  const prog=labProg();
+  const R0=15+Math.round(Math.random()*8)/100*0.5+0.02;      // 毛坯半径,直径≈30.04~30.08
+  const L={tab:1,tx:70,ty:30,px:70,py:30,R0:Math.round(R0*100)/100,zOff:null,xOff:null,s:0,touchF:false,touchO:false,measured:false,mill:{xs:-30,s:0,seenKick:false,set:false,qdone:{}},q:null,qOk:0,say:{zh:'',en:''},qi:0,order:[]};
+  modal(`<h2>🔬 3D 实验室 · 对刀 <small style="font-size:13px;color:var(--mut)">Tool setting</small></h2>
+   <div class="labtabs"><button data-lt="1" class="on">① 车床对刀</button><button data-lt="2">② 铣床寻边</button><button data-lt="3">③ 复习题</button></div>
+   <canvas id="labCv" style="width:100%;height:250px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  const f2=v=>(Math.round(v*100)/100).toFixed(2);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  let gTool=stTool(),gMillTop=stFinderTop(),gMillTip=stFinderTip();
+  function sceneL(){V.groups=[stLathe(L.R0),gTool];V.slideG=-1;gTool.off=[L.tx,L.ty,0];V.hs=[];V.overlay=ovL;V.view({yaw:.35,pitch:.22,dist:210,tx:5,ty:8,tz:0},0)}
+  function sceneM(){V.groups=[stBlock(),gMillTop,gMillTip];V.hs=[];V.overlay=ovM;V.view({yaw:.2,pitch:.4,dist:150,tx:20,ty:-5,tz:0},0);millUpd()}
+  function ovL(ctx,c,d,proj){
+    const s=proj(c,L.tx,L.ty,0),on=L.touchF||L.touchO;ctx.beginPath();ctx.arc(s[0],s[1],(on?8:5)*d,0,7);ctx.fillStyle=on?'#2fbf7a':'rgba(255,80,60,.9)';ctx.fill();
+    if(on){ctx.font='bold '+(12*d)+'px sans-serif';ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=3*d;ctx.textAlign='center';ctx.strokeText('碰到!',s[0],s[1]-14*d);ctx.fillText('碰到!',s[0],s[1]-14*d)}
+  }
+  function ovM(){}
+  /* ① 车床 */
+  const Zm=()=>L.tx+ST_ZM,Xm=()=>2*L.ty+ST_XM;
+  function stateL(){
+    L.touchF=Math.abs(L.tx-ST_FACE)<=.03&&L.ty<L.R0-.1;
+    L.touchO=Math.abs(L.ty-L.R0)<=.03&&L.tx<=36;
+  }
+  function moveL(tx,ty){
+    tx=Math.round(Math.max(-30,Math.min(90,tx))*100)/100;ty=Math.round(Math.max(0,Math.min(40,ty))*100)/100;
+    if(tx<ST_FACE-.001&&ty<L.R0-.001){if(L.tx>=ST_FACE-.001&&L.py>=L.R0-.001&&false){}
+      if(L.tx>=ST_FACE-.001){tx=ST_FACE;if(!L.hit){L.hit=1;toast('刀尖撞到端面了!别往里推,这是对刀,不是车削',1500);setTimeout(()=>L.hit=0,1800)}}
+      else{ty=L.R0;if(!L.hit){L.hit=1;toast('刀尖碰到外圆了,不能再往里进',1400);setTimeout(()=>L.hit=0,1800)}}}
+    L.tx=tx;L.ty=ty;gTool.off=[tx,ty,0];stateL();V.dirty=true;readL();checkL();
+  }
+  function readL(){
+    const el=$('#stRead');if(!el)return;
+    const zw=L.zOff==null?null:Zm()-L.zOff,xw=L.xOff==null?null:Xm()-L.xOff;
+    el.innerHTML=`机床 Z <b>${f2(Zm())}</b>　X <b>${f2(Xm())}</b>(直径)<br>工件 Z <b>${zw==null?'未设':f2(zw)}</b>　X <b>${xw==null?'未设':f2(xw)}</b>`;
+    const sz=$('#stZ'),sx=$('#stX');if(sz&&document.activeElement!==sz)sz.value=L.tx;if(sx&&document.activeElement!==sx)sx.value=2*L.ty;
+  }
+  const SL=[
+   {zh:'主轴转动,把刀尖移到工件右端面,刚碰到就停。(用滑条大致移动,再用 ±0.1、±0.01 按钮微调)',en:'With the spindle turning, bring the tip to the end face and stop the moment it touches. Move roughly with the slider, then fine-tune with the buttons.',why:'真实操作是刀碰到端面后车出一圈很浅的光面,看到光面刚好出现就是碰到了。',chk:()=>L.touchF},
+   {zh:'点「设 Z0」:告诉机床,这个位置就是工件的 Z0(端面)。',en:'Tap "Set Z0" to tell the machine this position is the workpiece Z0 (the end face).',why:'输入后,界面上的「工件 Z」会变成 0.00,以后编程里 Z0 就在这个端面。',btn:'stSetZ',chk:()=>L.zOff!=null},
+   {zh:'刀向右退出,再向左移到工件上方(Z 比端面更左),从上往下靠近外圆,刚碰到就停(车一小刀)。',en:'Back out to the right, move left over the bar, then approach the OD from above and stop the moment it touches (a light cut).',why:'沿 Z 移动时要保证刀尖在工件外面;靠近外圆时用微调按钮。',chk:()=>L.touchO},
+   {zh:'X 不能动!只向右退出到工件外,停主轴,点「卡尺量直径」。',en:'Do NOT move X. Retreat to the right out of the bar, stop the spindle and tap "Measure diameter".',why:'退出时 X 一动,刚才碰外圆的位置就丢了。',btn:'stMeas',chk:()=>L.measured},
+   {zh:'点「设 X」:把量到的直径输入 X 刀补。',en:'Tap "Set X" to enter the measured diameter as the X offset.',why:'做完以后,刀尖在外圆时,「工件 X」就等于你量到的直径。',btn:'stSetX',chk:()=>L.xOff!=null}
+  ];
+  function checkL(){
+    if(L.tab!==1)return;const s=SL[L.s];if(!s||s.btn)return;
+    if(s.chk()){L.s++;toast('✔ 完成这一步',900);panelL()}
+  }
+  function panelL(){
+    const done=L.s>=SL.length,s=SL[Math.min(L.s,SL.length-1)];
+    say(done?'对刀完成!现在刀尖位置和工件坐标对上了。去看铣床怎么对刀。':s.zh+(s.why||''),done?'Tool setting done. Tip position now matches workpiece coordinates. Next: the mill.':s.en);
+    const list=SL.map((x,i)=>`<div class="labstep ${i<L.s?'ok':i===L.s?'cur':''}"><b>${i<L.s?'✔':i+1}</b><span>${x.zh}</span></div>`).join('');
+    let b='';if(!done&&s.btn){const lab={stSetZ:'📍 设 Z0',stMeas:'📏 卡尺量直径',stSetX:'⌨ 设 X = '+f2(L.R0*2)}[s.btn];b=`<div class="btnrow"><button class="btn" id="${s.btn}">${lab}</button></div>`}
+    $('#labPanel').innerHTML=`<div class="labbox">${list}${!done&&s.why?`<p class="lab-why">💡 ${s.why}</p>`:''}${b}${L.measured?`<p class="lab-tip">卡尺量得直径 = ${f2(L.R0*2)} mm</p>`:''}${done?'<div class="btnrow"><button class="btn" id="lbGo2">去看铣床寻边 ›</button></div>':''}</div>`;
+    const btns=(ax,l)=>`<div class="btnrow" style="flex-wrap:nowrap;margin-top:4px"><span style="flex:0 0 22px;align-self:center;color:var(--mut)">${l}</span>${[['−1',-1],['−0.1',-.1],['−0.01',-.01],['+0.01',.01],['+0.1',.1],['+1',1]].map(a=>`<button class="btn sec" data-mv="${ax}${a[1]}" style="flex:1;min-width:0;padding:7px 1px;font-size:12px">${a[0]}</button>`).join('')}</div>`;
+    $('#labCtl').innerHTML=`<div class="labread" id="stRead" style="line-height:1.6"></div><div class="labin" style="margin-top:4px;align-items:center"><span style="width:22px;color:var(--mut)">Z</span><input id="stZ" type="range" min="-30" max="90" step="0.01" value="${L.tx}" style="flex:1"></div><div class="labin" style="margin-top:2px;align-items:center"><span style="width:22px;color:var(--mut)">X</span><input id="stX" type="range" min="0" max="80" step="0.01" value="${2*L.ty}" style="flex:1"></div>${btns('Z','Z')}${btns('X','X')}`;
+    $('#stZ').oninput=e=>moveL(+e.target.value,L.ty);$('#stX').oninput=e=>moveL(L.tx,+e.target.value/2);
+    readL();
+  }
+  /* ② 铣床 */
+  const M_=L.mill;
+  function millUpd(){
+    const g=0-(M_.xs+5);let ofs=g>.05?1.6:(g>0?0:3.8);M_.ofs=ofs;M_.state=g>.05?'wobble':(g>0?'center':'kick');
+    gMillTop.off=[M_.xs,0,0];gMillTip.off=[M_.xs+ofs,0,0];V.dirty=true;
+    if(M_.state==='kick'&&!M_.seenKick){M_.seenKick=true;M_.kickX=M_.xs;toast('跳开了!就是现在,边缘在测头侧面',1600);if(M_.s===0){M_.s=1;panelM()}}
+    const el=$('#stRead');if(el)el.innerHTML=`机床 X <b>${f2(M_.xs+310.5)}</b>　测头 <b>${{wobble:'偏心转动(离边还远)',center:'同心了(快到边)',kick:'跳开!(到边了)'}[M_.state]}</b>`;
+    const sx=$('#stX2');if(sx&&document.activeElement!==sx)sx.value=M_.xs;
+  }
+  function moveM(x){x=Math.round(Math.max(-40,Math.min(10,x))*100)/100;if(M_.seenKick&&x>M_.kickX+3){x=M_.kickX+3;toast('冲过头了,往回退一点,再重来',1300)}M_.xs=x;millUpd()}
+  const SM=[
+   {zh:'主轴低速转动,把寻边器慢慢靠向工件左边缘,看到测头"跳开"就立刻停。',en:'Run the spindle slowly and bring the edge finder towards the left edge. Stop the moment the probe kicks sideways.',why:'靠近时,测头先偏心转动,快到边时变成同心,一碰到边就突然跳开。最后用 ±0.01 慢慢走。',chk:()=>M_.seenKick},
+   {zh:'选择题:跳开时,工件边缘在主轴中心的哪边、多远?',en:'Quiz: at the kick, where is the edge relative to the spindle centre?',quiz:{o:['右边 5 mm(寻边器半径)','左边 5 mm','正好在中心'],ok:0,exp:'寻边器从左边来,边缘在测头的右侧面,离主轴中心 5 mm。'},chk:()=>M_.qdone.a},
+   {zh:'选择题:要把 X0 设在工件左边缘上,应该把当前机床 X 加上还是减去 5?',en:'Quiz: to place X0 on the left edge, do you add or subtract 5 from the current machine X?',quiz:{o:['加 5','减 5','不用加减'],ok:0,exp:'边缘在中心右边 5 mm,所以边缘的机床坐标 = 当前 X + 5。'},chk:()=>M_.qdone.b},
+   {zh:'点「设 X0」。',en:'Tap "Set X0".',btn:'smSet',why:'设好后,X0 在工件左边缘。寻边器直径 10 mm 是 +5 的由来。',chk:()=>M_.set}
+  ];
+  function panelM(){
+    const done=M_.s>=SM.length,s=SM[Math.min(M_.s,SM.length-1)];
+    say(done?'寻边完成!X0 已经设在工件左边缘。去做复习题。':s.zh+(s.why||''),done?'Edge finding done. X0 is now on the left edge. Try the review questions.':s.en);
+    const list=SM.map((x,i)=>`<div class="labstep ${i<M_.s?'ok':i===M_.s?'cur':''}"><b>${i<M_.s?'✔':i+1}</b><span>${x.zh}</span></div>`).join('');
+    const q=(!done&&s.quiz)?`<div class="labq" style="flex-direction:column">${s.quiz.o.map((o,i)=>`<button class="btn sec" data-ma="${i}" style="text-align:left">${o}</button>`).join('')}</div>`:'';
+    const b=(!done&&s.btn)?`<div class="btnrow"><button class="btn" id="smSet">📍 设 X0</button></div>`:'';
+    $('#labPanel').innerHTML=`<div class="labbox">${list}${!done&&!s.quiz&&s.why?`<p class="lab-why">💡 ${s.why}</p>`:''}${q}${b}${M_.set?`<p class="lab-ok">X0 = 机床 ${f2(M_.kickX+310.5+5)}(= 跳开时的 ${f2(M_.kickX+310.5)} + 5)</p>`:''}${done?'<div class="btnrow"><button class="btn" id="lbGo3">去做复习题 ›</button></div>':''}</div>`;
+    $('#labCtl').innerHTML=`<div class="labread" id="stRead" style="line-height:1.6"></div><div class="labin" style="margin-top:4px;align-items:center"><span style="width:22px;color:var(--mut)">X</span><input id="stX2" type="range" min="-40" max="10" step="0.01" value="${M_.xs}" style="flex:1"></div><div class="btnrow" style="flex-wrap:nowrap;margin-top:4px">${[['−1',-1],['−0.1',-.1],['−0.01',-.01],['+0.01',.01],['+0.1',.1],['+1',1]].map(a=>`<button class="btn sec" data-mx="${a[1]}" style="flex:1;min-width:0;padding:7px 1px;font-size:12px">${a[0]}</button>`).join('')}</div>`;
+    $('#stX2').oninput=e=>moveM(+e.target.value);millUpd();
+  }
+  /* ③ 复习题 */
+  function newQ(){
+    if(!L.order.length||L.qi>=L.order.length){L.order=ST_QZ.map((_,i)=>i).sort(()=>Math.random()-.5);L.qi=0}
+    L.q=Object.assign({},ST_QZ[L.order[L.qi++]],{pick:-1});panelQ();
+  }
+  function panelQ(){
+    const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
+    const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">复习题 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x}<div class="lab-en2" style="margin-top:6px">${q.xe}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  function answerQ(i){
+    const q=L.q;if(q.pick>=0)return;q.pick=i;if(i===q.ok){L.qOk++;sndOk&&sndOk();if(L.qOk===3&&!prog.set){labSave('set');toast('🎉 对刀实验室完成!菜单里会打勾',2000)}}
+    say(q.x,q.xe);panelQ();
+  }
+  function setTab(t){
+    L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.lt===t));
+    if(t===1){L.tx=70;L.ty=30;L.zOff=null;L.xOff=null;L.s=0;L.measured=false;sceneL();stateL();panelL()}
+    if(t===2){M_.xs=-30;M_.s=0;M_.seenKick=false;M_.set=false;M_.qdone={};sceneM();panelM()}
+    if(t===3){L.qOk=0;newQ()}
+    V.dirty=true;
+  }
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+    if(d.lt){setTab(+d.lt);return}
+    if(d.mv){const ax=d.mv[0],v=parseFloat(d.mv.slice(1));if(ax==='Z')moveL(L.tx+v,L.ty);else moveL(L.tx,L.ty+v/2);return}
+    if(d.mx){moveM(M_.xs+ +d.mx);return}
+    if(d.ma!==undefined){const s=SM[M_.s];if(s&&s.quiz){if(+d.ma===s.quiz.ok){const k=M_.s===1?'a':'b';M_.qdone[k]=1;M_.s++;toast('✔ 答对了',1000);say(s.quiz.exp,'');panelM();$('#labPanel').insertAdjacentHTML('afterbegin',`<p class="lab-ok">✔ ${s.quiz.exp}</p>`)}else toast('再想想:测头半径是多少?',1400)}return}
+    if(d.qo!==undefined){answerQ(+d.qo);return}
+    switch(b.id){
+      case 'lvReset':V.view(L.tab===1?{yaw:.35,pitch:.22,dist:210,tx:5,ty:8,tz:0}:{yaw:.2,pitch:.4,dist:150,tx:20,ty:-5,tz:0},400);break;
+      case 'stSetZ':if(!L.touchF){toast('刀尖还没碰到端面',1300);break}L.zOff=Zm();L.s++;panelL();readL();toast('Z0 已设',900);break;
+      case 'stMeas':if(L.tx<ST_FACE+2){toast('先沿 Z 向右退出到工件外(X 不要动)',1600);break}L.measured=true;L.s++;panelL();readL();break;
+      case 'stSetX':{const xm0=2*L.R0+ST_XM;L.xOff=xm0-2*L.R0;L.s++;panelL();readL();toast('X 已设 = '+f2(L.R0*2),1200);break}
+      case 'smSet':M_.set=true;M_.s++;panelM();break;
+      case 'lbGo2':setTab(2);break;
+      case 'lbGo3':setTab(3);break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  setTimeout(()=>{V.start();setTab(1)},30);
+  window.__st={L,V,setTab,moveL,moveM,SL,SM};
+}
+
+return {showCaliper,showTools,showMicrometer,showDial,showSetting,labProg};
 })();
 
 boot();
