@@ -64,3 +64,12 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 
 先读 HANDOFF.md,然后回复「已读完,当前版本是 A(GitHub 线上版),等你的要求」。
 ```
+
+
+## 3D 实验室总览(菜单 ☰ →「🔬 3D 实验室与工具」= `LABMOD.showHub()`)
+全部在 `index.html` 的 `LABMOD` 模块内,共用 `makeV3`(软件 3D)、`MB`(网格构建)、`digitsQ`(七段数字),进度存 `localStorage.cnc_lab`。
+- 量具:游标卡尺 `showCaliper`(cal)、千分尺 `showMicrometer`(mic)、百分表与找正 `showDial`(dial)
+- 刀具:刀具选择 `showTools`(tool)
+- 操作:对刀 `showSetting`(set,车床碰端面/外圆 + 铣床寻边器)、装夹 `showClamp`(clamp,三爪卡盘/虎钳)
+- 工具(无 3D):切削参数 `showCutting`(cut)、公差与图纸 `showTol`(tol)
+新增实验室:写 `showXxx()`,用 `modal()`、`#ovCard` 事件委托,通关时 `labSave('key')`,并把 key 加进 `hubDone()`/`showHub()` 的列表。

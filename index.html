@@ -3323,15 +3323,11 @@ function showMenu(){
    <h2 style="margin-top:10px">${curMachine==='mill'?'三轴铣床 课程':'数控车床 课程'}</h2>
    <p class="sub">${curMachine==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'} · 完成 ${nd}/${lst.length}</p>${rows}
    <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
-   <div class="btnrow"><button class="btn sec" id="mLab">🔬 3D 实验室:游标卡尺 ${LABMOD.labProg().cal?"✔":""}</button></div>
-   <div class="btnrow"><button class="btn sec" id="mLab2">🔬 3D 实验室:刀具选择 ${LABMOD.labProg().tool?"✔":""}</button></div>
-   <div class="btnrow"><button class="btn sec" id="mLab3">🔬 3D 实验室:千分尺 ${LABMOD.labProg().mic?"✔":""}</button></div>
-   <div class="btnrow"><button class="btn sec" id="mLab4">🔬 3D 实验室:百分表与找正 ${LABMOD.labProg().dial?"✔":""}</button></div>
-   <div class="btnrow"><button class="btn sec" id="mLab5">🔬 3D 实验室:对刀 ${LABMOD.labProg().set?"✔":""}</button></div>
+   <div class="btnrow"><button class="btn sec" id="mHub">🔬 3D 实验室与工具 <span style="color:var(--mut);font-size:12px">${LABMOD.hubDone()}/8</span></button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mLab').onclick=()=>LABMOD.showCaliper(); $('#mLab2').onclick=()=>LABMOD.showTools(); $('#mLab3').onclick=()=>LABMOD.showMicrometer(); $('#mLab4').onclick=()=>LABMOD.showDial(); $('#mLab5').onclick=()=>LABMOD.showSetting(); $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $('#mHub').onclick=()=>LABMOD.showHub();
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -4586,7 +4582,289 @@ function showSetting(){
   window.__st={L,V,setTab,moveL,moveM,SL,SM};
 }
 
-return {showCaliper,showTools,showMicrometer,showDial,showSetting,labProg};
+/* ================= 3D 实验室 · 装夹(三爪卡盘 / 平口虎钳) ================= */
+const CK_PARTS=[
+ {n:1,zh:'卡盘体',en:'Chuck body',say:'装在主轴上随主轴转动的圆盘。里面有螺旋盘,用卡盘扳手转动,三个卡爪会同时向中心靠拢或张开,所以叫三爪自定心卡盘。',sen:'The disc mounted on the spindle. Inside is a scroll plate: turning it with the chuck key moves all three jaws in or out together, which is why it is called a self-centring three-jaw chuck.',p:[-14,34,34],g:0},
+ {n:2,zh:'卡爪',en:'Jaws',say:'直接夹住工件的三块爪。硬爪耐磨,但会压伤表面;夹已加工好的表面要换软爪或垫铜皮。夹持长度越长越稳。',sen:'The three blocks that grip the part. Hard jaws are durable but mark the surface. For finished surfaces use soft jaws or copper shims. A longer grip is steadier.',p:[8,26,0],g:0},
+ {n:3,zh:'卡盘扳手孔',en:'Chuck key socket',say:'用扳手插进这个孔转动来夹紧或松开。重要安全规则:开机前必须把扳手拿掉,不然会像炮弹一样飞出去。',sen:'Insert the key here to tighten or loosen. Critical safety rule: remove the key before starting the spindle, or it can be thrown out like a projectile.',p:[0,-40,0],g:0},
+ {n:4,zh:'工件(棒料)',en:'Workpiece (bar)',say:'露出卡爪的长度叫伸出长度。伸出越长越容易被刀顶弯、振动。一般伸出不超过直径的 3 倍;更长要用尾座顶尖顶住。',sen:'The length beyond the jaws is the stick-out. The longer it is, the more it bends and chatters. Keep it within about 3× diameter; beyond that support it with a tailstock centre.',p:[70,0,16],g:1}
+];
+const VS_PARTS=[
+ {n:1,zh:'固定钳口',en:'Fixed jaw',say:'固定在钳身上的钳口,是工件的基准面。装虎钳时要先用百分表把它找平行于 X 轴。',sen:'The jaw fixed to the body, the reference face for the part. When mounting the vise, indicate it parallel to the X axis first.',p:[-30,10,0],g:0},
+ {n:2,zh:'活动钳口',en:'Moving jaw',say:'用丝杠推动的钳口。夹紧时用手把力度拧到合适,不要加加力杆,否则会压变形工件和钳口。',sen:'The jaw driven by the screw. Tighten by hand to a sensible force; do not use a cheater bar, which distorts both the part and the vise.',p:[30,10,0],g:2},
+ {n:3,zh:'垫铁',en:'Parallels',say:'垫在工件下面的精密平行块。让工件底面抬高并保持水平,同时让铣刀、钻头穿透时不会碰到钳体。夹紧后要用铜锤轻敲工件,让它贴紧垫铁。',sen:'Precision blocks under the part. They hold the part up and level, and give clearance when milling or drilling through. After clamping, tap the part down with a soft hammer so it seats on the parallels.',p:[0,-6,16],g:0},
+ {n:4,zh:'工件',en:'Workpiece',say:'露出钳口的高度叫露出量。铣削的下刀深度不能超过露出量,否则会铣到钳口。夹持的深度越深越稳。',sen:'The part sticks up above the jaws by the protrusion. The depth of cut must not exceed it or the cutter hits the jaws. A deeper grip is steadier.',p:[0,24,16],g:1}
+];
+const CL_QZ=[
+ {zh:'开动机床前,卡盘扳手应该怎么处理?',en:'What must you do with the chuck key before starting the spindle?',o:['留在卡盘上,方便下次用','必须拿掉,放回原处','扳手没关系,只要夹紧了就行'],ok:1,x:'扳手留在卡盘上,主轴一转就会被甩出去,非常危险。养成习惯:扳手一离手立刻拿走。',xe:'A key left in the chuck is thrown out when the spindle turns. Always take it out and put it away the moment you let go.'},
+ {zh:'车直径 30 mm 的棒料,不用顶尖时,伸出长度一般最多多少?',en:'Turning a Ø30 bar without a centre. About how far may it stick out at most?',o:['约 90 mm(3 倍直径)','约 200 mm','越长越好'],ok:0,x:'一般伸出不超过 3 倍直径。再长刚性不够,会被刀顶弯、振动、车成锥度。更长的要用尾座顶尖顶住。',xe:'Roughly 3× the diameter at most. Beyond that it bends, chatters and turns tapered. Longer parts need a tailstock centre.'},
+ {zh:'要夹一个已经精加工好的表面,又怕夹伤,应该怎么办?',en:'You must grip a finished surface without marking it. What do you do?',o:['用最大力夹紧','换软爪,或垫铜皮、铝皮','用卡盘扳手敲紧'],ok:1,x:'软爪可以镗成和工件一样的形状,既夹得牢又不压伤。也可以在硬爪和工件之间垫一层铜皮或铝皮。',xe:'Soft jaws can be bored to match the part: a firm grip without marking. Copper or aluminium shim between hard jaws and the part also works.'},
+ {zh:'平口虎钳夹工件,下面垫垫铁的目的是什么?',en:'Why put parallels under a workpiece in a vise?',o:['只是为了好看','让工件底面抬高、保持水平,也让刀具有退让空间','让工件更容易松动'],ok:1,x:'垫铁把工件托高并保持水平,铣通孔时刀具不会碰到钳体。夹紧后轻敲工件,让它贴紧垫铁。',xe:'Parallels lift the part and keep it level, and give the cutter clearance for through cuts. Tap the part down after clamping so it seats.'},
+ {zh:'工件厚 40 mm,在虎钳里露出 35 mm,只夹 5 mm。铣削时会怎样?',en:'A 40 mm thick part sticks out 35 mm and is gripped only 5 mm. What happens when milling?',o:['没问题,露出多方便加工','夹得太浅,切削力会把工件顶出来或振动,很危险','只是效率低一点'],ok:1,x:'夹持太浅,工件会松动、振动甚至被切削力拔出来。夹持深度要够(至少 10 mm,最好一半以上),必要时换更薄的垫铁或换夹具。',xe:'A shallow grip lets the part vibrate or be pulled out by cutting forces. Grip enough depth (at least 10 mm, ideally half or more), or use lower parallels or another fixture.'},
+ {zh:'铣削深度 10 mm,工件在虎钳里露出 8 mm,可以吗?',en:'You want a 10 mm deep cut, but the part sticks up only 8 mm above the jaws. OK?',o:['可以','不可以,刀会铣到钳口','只要转速高就可以'],ok:1,x:'下刀深度不能超过露出量,否则刀具会铣到钳口,损坏刀具和虎钳。要么垫高工件,要么分层。',xe:'The depth of cut must not exceed the protrusion, or the cutter hits the jaws. Raise the part on parallels or take it in a different setup.'}
+];
+function ckChuck(D,Lo,centre){
+  const M=MB(),R=D/2;
+  M.cyl('x',-15,0,0,46,30,[110,118,130],44);
+  M.cyl('x',-1,0,0,46,2,[90,98,110],44);
+  for(let i=0;i<3;i++){const a=i*2.0944+.5,s=Math.sin(a),c=Math.cos(a),r0=R+4;
+    const x0=-6,x1=16;
+    const p=(dx,dy,dz)=>{return [x0,0,0]};
+    const bx=(rr)=>[rr*s,rr*c];
+    // 卡爪:沿径向的长方块(近似),厚 10,宽 14
+    const cy=(R+8)*c,cz=(R+8)*s;M.box(x0,cy-7,cz-7,x1,cy+7,cz+7,[76,82,94]);
+    M.box(x0,cy-4.5,cz-4.5,x1+.1,cy+4.5,cz+4.5,[96,102,114]);}
+  M.cyl('x',-20,-40,0,3,8,[30,34,40],10);
+  const g=M.done();return g;
+}
+function ckBar(D,L,centre,defl){
+  const M=MB(),R=D/2,N=14;
+  for(let i=0;i<N;i++){const x0=-20+(L+20)*i/N,x1=-20+(L+20)*(i+1)/N,xm=(x0+x1)/2,t=Math.max(0,xm)/L;
+    const dy=-defl*(centre?0.05:1)*t*t*(3-t)/2;
+    M.cyl('x',xm,dy,0,R,x1-x0+.4,[178,186,196],32)}
+  M.cyl('x',L+.1,-defl*(centre?.05:1),0,R*.98,.2,[214,220,228],32);
+  if(centre)M.cyl('x',L+14,-defl*.05,0,Math.max(3,R*.25),28,[224,70,60],14);
+  const g=M.done();return g;
+}
+function vsBase(){
+  const M=MB();M.box(-54,-20,-30,54,-12,30,[86,94,108]);M.box(-54,-12,-30,-26,22,30,[74,82,98]);M.box(-26.5,-12,-24,-26,18,24,[120,128,140]);M.box(-54,-12,-30,54,-9,30,[60,66,80]);M.cyl('x',54,0,0,0.1,1,[0,0,0],4);return M.done();
+}
+function vsMove(){const M=MB();M.box(26,-12,-30,54,22,30,[74,82,98]);M.box(26,-12,-24,26.5,18,24,[120,128,140]);M.cyl('x',74,3,0,4,40,[150,158,170],14);M.cyl('x',96,3,12,3,24,[40,44,52],10);return M.done()}
+function vsWork(h){
+  const M=MB(),T=40;
+  M.box(-26,-12,-18,26,-9,18,[216,176,70]);                    // 垫铁(金色)示意
+  M.box(-26,-9,-20,26,-9+T,20,[188,196,206]);                  // 工件厚 40
+  const g=M.done();g.off=[0,0,0];return g;
+}
+function showClamp(){
+  const prog=labProg();
+  const L={tab:1,D:30,len:80,centre:false,h:20,sel:-1,seen:{c:{},v:{}},q:null,qOk:0,qi:0,order:[],say:{zh:'',en:''}};
+  modal(`<h2>🔬 3D 实验室 · 装夹 <small style="font-size:13px;color:var(--mut)">Workholding</small></h2>
+   <div class="labtabs"><button data-lt="1" class="on">① 三爪卡盘</button><button data-lt="2">② 平口虎钳</button><button data-lt="3">③ 选择题</button></div>
+   <canvas id="labCv" style="width:100%;height:250px;border-radius:12px;background:#121821;display:block;margin-top:8px"></canvas>
+   <div class="btnrow" style="margin-top:6px;flex-wrap:nowrap"><button class="btn sec" id="lvReset" style="flex:1;padding:8px 4px;font-size:13px">⟲ 复位视角</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  const cv=$('#labCv'),V=makeV3(cv);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  const ratio=()=>L.len/L.D,defl=()=>0.05*Math.pow(ratio(),3)*(L.D/30);
+  function build(ms){
+    if(L.tab===1){V.groups=[ckChuck(L.D,L.len,L.centre),ckBar(L.D,L.len,L.centre,defl())];V.hs=CK_PARTS.map((h,i)=>({n:h.n,p:h.p,g:h.g,done:false}));V.view({yaw:.7,pitch:.3,dist:Math.max(230,L.len*1.5+120),tx:L.len/2-5,ty:-4,tz:0},ms||0)}
+    else if(L.tab===2){const gb=vsBase(),gm=vsMove(),gw=vsWork(L.h);gw.off=[0,L.h-31,0];V.groups=[gb,gw,gm];V.hs=VS_PARTS.map(h=>({n:h.n,p:h.p,g:h.g,done:false}));V.view({yaw:.5,pitch:.35,dist:190,tx:0,ty:4,tz:0},ms||0)}
+    else{V.hs=[]}
+    V.slideG=-1;V.sel=L.sel;V.dirty=true;
+  }
+  function stat(){
+    if(L.tab===1){const r=ratio(),ok=r<=3.01?['g','🟢 安全',`伸出 ${L.len} mm,是直径的 ${r.toFixed(1)} 倍。刚性够,可以放心车。`]:L.centre?(r<=10?['g','🟢 顶尖支撑',`伸出 ${r.toFixed(1)} 倍直径,但用尾座顶尖顶住了,变形很小。`]:['r','🔴 太长',`即使有顶尖,${r.toFixed(1)} 倍直径也太长,中间要加中心架。`]):r<=4?['y','🟡 要小心',`伸出 ${r.toFixed(1)} 倍直径,会有一点弯曲,要小切深小进给,或者用顶尖。`]:['r','🔴 危险',`伸出 ${r.toFixed(1)} 倍直径,会被刀顶弯、振动、车成锥度。请用尾座顶尖。`];
+      return `<p class="${{g:'lab-ok',y:'',r:'lab-bad'}[ok[0]]}"><b>${ok[1]}</b> ${ok[2]}</p>`}
+    const g=40-L.h;const o=g>=20?['g','🟢 夹得稳',`夹持深度 ${g} mm,露出 ${L.h} mm。铣削深度要小于露出量。`]:g>=10?['y','🟡 偏浅',`夹持深度 ${g} mm,有点浅,切削力大会振动。尽量夹深一点。`]:['r','🔴 太浅',`夹持深度只有 ${g} mm,工件会被切削力顶出来,很危险。`];
+    return `<p class="${{g:'lab-ok',y:'',r:'lab-bad'}[o[0]]}"><b>${o[1]}</b> ${o[2]}</p>`;
+  }
+  function panel(){
+    const list=L.tab===1?CK_PARTS:VS_PARTS,k=L.tab===1?'c':'v',h=L.sel>=0?list[L.sel]:null,n=Object.keys(L.seen[k]).length;
+    if(h)say(h.say,h.sen);else say(L.tab===1?'拖动滑条改变工件伸出的长度,看红绿灯提示。点黄色圆点认识卡盘。':'拖动滑条改变工件露出钳口的高度,看红绿灯提示。点黄色圆点认识虎钳。','Drag the slider to change the stick-out / protrusion and watch the traffic light. Tap the dots to learn the parts.');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/4</b> ${n===4?'✔':''}</div>${stat()}${h?`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`:`<p class="lab-en2">${L.say.en}</p>`}</div>`;
+    if(L.tab===1)$('#labCtl').innerHTML=`<div class="labin" style="margin-top:6px;align-items:center"><span style="width:62px;color:var(--mut);font-size:13px">伸出 ${L.len}</span><input id="ckLen" type="range" min="20" max="240" step="1" value="${L.len}" style="flex:1"></div><div class="labq" style="margin-top:6px">${[20,30,40].map(d=>`<button class="btn sec${L.D===d?' on':''}" data-d="${d}">Ø${d}</button>`).join('')}<button class="btn sec${L.centre?' on':''}" data-ct="1">${L.centre?'已用顶尖':'加尾座顶尖'}</button></div>`;
+    else $('#labCtl').innerHTML=`<div class="labin" style="margin-top:6px;align-items:center"><span style="width:76px;color:var(--mut);font-size:13px">露出 ${L.h}</span><input id="vsH" type="range" min="0" max="38" step="1" value="${L.h}" style="flex:1"></div>`;
+    const a=$('#ckLen');if(a)a.oninput=e=>{L.len=+e.target.value;build(0);$('#labPanel .labbox').firstElementChild.nextElementSibling.outerHTML=stat();a.previousElementSibling.textContent='伸出 '+L.len};
+    const b=$('#vsH');if(b)b.oninput=e=>{L.h=+e.target.value;build(0);$('#labPanel .labbox').firstElementChild.nextElementSibling.outerHTML=stat();b.previousElementSibling.textContent='露出 '+L.h};
+    if(n===4&&!prog.clampSeen)labSave('clampSeen');
+  }
+  V.onTap=i=>{if(L.tab>2)return;const k=L.tab===1?'c':'v';L.sel=i;L.seen[k][i]=1;V.sel=i;V.dirty=true;panel();speakCur('zh')};
+  function newQ(){if(!L.order.length||L.qi>=L.order.length){L.order=CL_QZ.map((_,i)=>i).sort(()=>Math.random()-.5);L.qi=0}L.q=Object.assign({},CL_QZ[L.order[L.qi++]],{pick:-1});panelQ()}
+  function panelQ(){
+    const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
+    const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">装夹练习 · 答对 <b>${L.qOk}/4</b> ${L.qOk>=4?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x}<div class="lab-en2" style="margin-top:6px">${q.xe}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  function setTab(t){
+    L.tab=t;L.sel=-1;V.sel=-1;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.lt===t));
+    if(t===3){L.qOk=0;build(300);newQ()}else{build(400);panel()}
+  }
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+    if(d.lt){setTab(+d.lt);return}
+    if(d.d){L.D=+d.d;build(0);panel();return}
+    if(d.ct){L.centre=!L.centre;build(0);panel();return}
+    if(d.qo!==undefined){const q=L.q;if(q.pick>=0)return;q.pick=+d.qo;if(q.pick===q.ok){L.qOk++;sndOk&&sndOk();if(L.qOk===4&&!prog.clamp){labSave('clamp');toast('🎉 装夹实验室完成!菜单里会打勾',2000)}}say(q.x,q.xe);panelQ();return}
+    switch(b.id){
+      case 'lvReset':build(400);break;
+      case 'lbNext':newQ();break;
+      case 'labPause':togglePause();break;
+      case 'labEn':speakCur('en');break;
+      case 'labZh':speakCur('zh');break;
+    }
+  };
+  setTimeout(()=>{V.start();setTab(1)},30);
+  window.__ck={L,V,setTab,build};
+}
+
+/* ================= 切削参数小工具 + 公差与图纸 ================= */
+const CP_MAT=[
+ {k:'P',zh:'碳钢/合金钢(P)',en:'Steel (P)',c:[120,200],h:[20,40],t:[.03,.06],f:1},
+ {k:'M',zh:'不锈钢(M)',en:'Stainless (M)',c:[80,150],h:[10,20],t:[.02,.05],f:.9},
+ {k:'K',zh:'铸铁(K)',en:'Cast iron (K)',c:[80,150],h:[15,25],t:[.04,.08],f:1.1},
+ {k:'N',zh:'铝合金(N)',en:'Aluminium (N)',c:[300,800],h:[60,150],t:[.06,.12],f:1.4},
+ {k:'S',zh:'钛/耐热合金(S)',en:'Titanium/superalloy (S)',c:[40,80],h:[10,25],t:[.02,.04],f:.7}
+];
+function cpCalc(o){
+  const m=CP_MAT.find(x=>x.k===o.mat),tool=o.tool==='hss'?'h':'c',[v0,v1]=m[tool],vc=Math.max(v0,Math.min(v1,o.vc!=null?o.vc:(v0+v1)/2));
+  const n=Math.round(1000*vc/(Math.PI*o.D)),out={m,vc,v0,v1,n};
+  if(o.proc==='turn'){const r=o.r,rough=o.stage==='rough',fr=rough?[.25*r,.5*r]:[.1*r,.2*r];out.f0=fr[0];out.f1=fr[1];out.f=o.f!=null?o.f:(fr[0]+fr[1])/2;out.F=out.f*n;out.Rt=out.f*out.f/(8*r)*1000}
+  else{const k=Math.sqrt(o.D/10)*(o.tool==='hss'?.8:1)*m.f/(m.f||1),[a,b]=m.t,fz0=a*Math.sqrt(o.D/10)*(o.tool==='hss'?.8:1),fz1=b*Math.sqrt(o.D/10)*(o.tool==='hss'?.8:1);out.f0=fz0;out.f1=fz1;out.f=o.f!=null?o.f:(fz0+fz1)/2;out.F=out.f*o.z*n}
+  return out;
+}
+function showCutting(){
+  const prog=labProg();
+  const L={proc:'turn',mat:'P',tool:'carb',D:30,r:.8,stage:'rough',z:4,vcPos:.5,fPos:.5,tab:1,q:null,qOk:0,say:{zh:'',en:''}};
+  modal(`<h2>🧮 切削参数小工具 <small style="font-size:13px;color:var(--mut)">Speeds & feeds</small></h2>
+   <div class="labtabs"><button data-ct="1" class="on">① 计算</button><button data-ct="2">② 怎么选</button><button data-ct="3">③ 练习</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  const f1=v=>(Math.round(v*10)/10).toFixed(1),f3=v=>(Math.round(v*1000)/1000).toFixed(3);
+  const seg=(key,arr)=>`<div class="labq" style="margin-top:6px;flex-wrap:wrap">${arr.map(a=>`<button class="btn sec${L[key]===a[0]?' on':''}" data-k="${key}" data-v="${a[0]}" style="flex:1 0 20%;font-size:13px;padding:8px 2px">${a[1]}</button>`).join('')}</div>`;
+  function tab1(){
+    const m=CP_MAT.find(x=>x.k===L.mat),tk=L.tool==='hss'?'h':'c',[v0,v1]=m[tk],vc=v0+(v1-v0)*L.vcPos;
+    const o=cpCalc({proc:L.proc,mat:L.mat,tool:L.tool,D:L.D,r:L.r,stage:L.stage,z:L.z,vc});
+    const f=o.f0+(o.f1-o.f0)*L.fPos;const oo=cpCalc({proc:L.proc,mat:L.mat,tool:L.tool,D:L.D,r:L.r,stage:L.stage,z:L.z,vc,f});
+    const turn=L.proc==='turn';
+    $('#labCtl').innerHTML=seg('proc',[['turn','车削'],['mill','铣削']])+seg('mat',CP_MAT.map(x=>[x.k,x.zh.replace(/\(.*/,'')]))+seg('tool',[['carb','硬质合金'],['hss','高速钢']])+
+      (turn?seg('stage',[['rough','粗车'],['fin','精车']])+seg('r',[[.4,'r 0.4'],[.8,'r 0.8'],[1.2,'r 1.2']]):seg('z',[[2,'2 刃'],[3,'3 刃'],[4,'4 刃'],[6,'6 刃']]))+
+      `<div class="labin" style="margin-top:8px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'工件直径':'刀具直径'} ${L.D}</span><input id="cpD" type="range" min="${turn?10:3}" max="${turn?120:30}" step="1" value="${L.D}" style="flex:1"></div>`+
+      `<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">Vc ${Math.round(vc)}</span><input id="cpV" type="range" min="0" max="100" value="${Math.round(L.vcPos*100)}" style="flex:1"></div>`+
+      `<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'f':'fz'} ${f3(oo.f)}</span><input id="cpF" type="range" min="0" max="100" value="${Math.round(L.fPos*100)}" style="flex:1"></div>`;
+    const code=turn?`G97 S${oo.n} M03<br>G95 F${f3(oo.f)}　<span style="color:var(--mut)">(或 G96 S${Math.round(vc)} 恒线速度)</span>`:`S${oo.n} M03<br>G94 F${Math.round(oo.F)}`;
+    say(`转速 S = 1000 × Vc ÷ (π × D) = 1000 × ${Math.round(vc)} ÷ (3.14 × ${L.D}) ≈ ${oo.n} 转/分。`+(turn?`进给 f = ${f3(oo.f)} 毫米每转,每分钟进给 ${Math.round(oo.F)} 毫米。`:`进给 F = fz × 刃数 × S = ${f3(oo.f)} × ${L.z} × ${oo.n} ≈ ${Math.round(oo.F)} 毫米每分钟。`),`Spindle speed S = 1000 × Vc / (π × D) = ${oo.n} rpm.`+(turn?` Feed f = ${f3(oo.f)} mm/rev.`:` Feed F = fz × flutes × S = ${Math.round(oo.F)} mm/min.`));
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="lab-why"><b>${m.zh}</b> · ${L.tool==='hss'?'高速钢':'硬质合金'}:推荐 Vc <b>${v0}~${v1}</b> m/min<br>${turn?'进给 f':'每齿进给 fz'} 推荐 <b>${f3(oo.f0)}~${f3(oo.f1)}</b> ${turn?'mm/r':'mm/齿'}</div>
+     <h3 style="margin-top:10px">转速 S = <b style="color:#ffd54a">${oo.n}</b> r/min</h3><div class="lab-en">S = 1000·Vc / (π·D)</div>
+     <h3>${turn?'进给':'进给 F'} = <b style="color:#ffd54a">${turn?f3(oo.f)+' mm/r':Math.round(oo.F)+' mm/min'}</b></h3><div class="lab-en">${turn?'F = f × S ≈ '+Math.round(oo.F)+' mm/min':'F = fz × z × S'}</div>
+     ${turn?`<p class="lab-tip">理论残留高度 Rt ≈ f²/(8r) = ${(oo.Rt).toFixed(1)} μm</p>`:''}
+     <div class="lab-why" style="margin-top:8px"><b>程序里这样写:</b><br>${code}</div>
+     <p class="lab-tip">这些是起步参考值(来自常见经验范围),实际要根据机床刚性、刀具厂家手册和切削声音、切屑调整。</p></div>`;
+    $('#cpD').oninput=e=>{L.D=+e.target.value;tab1()};$('#cpV').oninput=e=>{L.vcPos=+e.target.value/100;tab1()};$('#cpF').oninput=e=>{L.fPos=+e.target.value/100;tab1()};
+  }
+  const RULES=[
+   ['Vc(切削速度)','刀刃相对工件表面的速度,单位 m/min。主要由工件材料和刀具材料决定。速度太高刀会过热磨损很快,太低效率低、容易产生积屑瘤。','The speed of the edge relative to the workpiece surface in m/min. Set mainly by the work and tool materials. Too high burns the tool; too low wastes time and builds up edge.'],
+   ['S(主轴转速)','机床上设置的是转速 S,不是 Vc。直径越小转速越高,所以小钻头、小铣刀要转得很快;大工件转速要低。','The machine takes spindle speed S, not Vc. A smaller diameter needs a higher speed, so small drills and cutters spin fast and large parts slowly.'],
+   ['f / F(进给)','车削用每转进给 f(mm/r),铣削用每齿进给 fz(mm/齿)。进给太小会让刀在表面磨蹭,加工硬化、磨损快;太大会崩刃、让表面变粗。','Turning uses feed per revolution f (mm/rev); milling uses feed per tooth fz. Too low rubs and work-hardens; too high chips the edge and roughens the surface.'],
+   ['ap / ae(切深/切宽)','粗加工尽量大切深、中等进给,让刀具寿命和效率平衡;精加工用小切深,把尺寸和表面做好。','For roughing use a large depth and moderate feed; for finishing use a small depth to hit size and surface.'],
+   ['G96 与 G97','G97 是固定转速 S;G96 是恒线速度 S 表示 Vc,随直径变化机床自动调转速,车端面和锥面更均匀。用 G96 一定要先用 G50 限制最高转速。','G97 is constant rpm; G96 is constant surface speed: S means Vc and the machine changes rpm with diameter, giving an even finish on faces and tapers. Always set a maximum with G50 first.'],
+   ['G95 与 G94','G95 是每转进给(mm/r,车床常用);G94 是每分钟进给(mm/min,铣床常用)。','G95 is feed per revolution (lathe); G94 is feed per minute (mill).']
+  ];
+  function tab2(){
+    $('#labCtl').innerHTML='';say(RULES.map(r=>r[0]+':'+r[1]).join(''),RULES.map(r=>r[0]+': '+r[2]).join(' '));
+    $('#labPanel').innerHTML=`<div class="labbox">${RULES.map(r=>`<h3>${r[0]}</h3><p>${r[1]}</p><p class="lab-en2">${r[2]}</p>`).join('')}</div>`;
+  }
+  function newQ(){
+    const D=[10,16,20,25,30,40,50,60,80][Math.floor(Math.random()*9)],V=[60,80,100,120,150,200,300][Math.floor(Math.random()*7)];
+    L.q={D,V,n:1000*V/(Math.PI*D),done:false};panelQ();
+  }
+  function panelQ(){
+    const q=L.q;$('#labCtl').innerHTML='';say(q.done?q.exp:`直径 ${q.D} mm,切削速度 ${q.V} m/min,主轴转速 S 应该设多少?`,`Diameter ${q.D} mm, cutting speed ${q.V} m/min. What spindle speed?`);
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">练习 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p>直径 <b>${q.D}</b> mm,切削速度 <b>${q.V}</b> m/min。主轴转速 S 应设多少 r/min?(误差 5% 内算对)</p><p class="lab-en2">${L.say.en}</p>
+     <div class="labin"><input id="labAns" inputmode="numeric" placeholder="例如 1200" autocomplete="off"><button class="btn" id="cqCheck">检查</button></div>
+     ${q.done?`<p class="${q.ok?'lab-ok':'lab-bad'}">${q.ok?'✔ 答对了!':'✘ 不对'}</p><div class="lab-why">${q.exp}</div><div class="btnrow"><button class="btn" id="cqNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  function checkQ(){
+    const q=L.q;if(q.done)return;const v=parseFloat(($('#labAns').value||'').trim());if(!isFinite(v)){toast('先输入一个数字',1200);return}
+    q.ok=Math.abs(v-q.n)/q.n<=.05;q.done=true;if(q.ok){L.qOk++;sndOk&&sndOk();if(L.qOk===3&&!prog.cut){labSave('cut');toast('🎉 切削参数完成!菜单里会打勾',2000)}}
+    q.exp=`S = 1000 × ${q.V} ÷ (π × ${q.D}) ≈ ${Math.round(q.n)} r/min。`;panelQ();
+  }
+  function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.ct===t));if(t===1)tab1();if(t===2)tab2();if(t===3){L.qOk=0;newQ()}}
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.ct){setTab(+d.ct);return}
+    if(d.k){const v=isNaN(+d.v)?d.v:+d.v;L[d.k]=v;if(d.k==='proc'){L.D=v==='turn'?30:10;L.z=4}tab1();return}
+    switch(b.id){case 'cqCheck':checkQ();break;case 'cqNext':newQ();break;case 'labPause':togglePause();break;case 'labEn':speakCur('en');break;case 'labZh':speakCur('zh');break}
+  };
+  setTab(1);
+  window.__cp={L,tab1,cpCalc};
+}
+/* ---- 公差与图纸 ---- */
+const TOL_SH={f7:[-20,-41],g6:[-7,-20],h6:[0,-13],h7:[0,-21],k6:[15,2],m6:[21,8],p6:[35,22]};
+const TOL_HO={H7:[21,0],H8:[33,0],H9:[52,0]};
+const TOL_SAY={f7:'滑动配合,间隙较大,用于转动灵活的地方',g6:'精密滑动,间隙很小,用于要求定位又能滑动的轴',h6:'基准轴,公差带上限就是基本尺寸',h7:'基准轴(公差略宽)',k6:'过渡配合,可能有微小间隙也可能有微小过盈,定位精度高',m6:'过渡到过盈偏紧,用于要轻轻敲入的配合',p6:'过盈配合,要压入,装上就不会松'};
+const TOL_QZ=[
+ {zh:'Ø20 H7/g6 的配合,属于哪一类?',en:'What kind of fit is Ø20 H7/g6?',o:['间隙配合','过渡配合','过盈配合'],ok:0,x:'孔 H7 是 +21~0 µm,轴 g6 是 -7~-20 µm。孔永远比轴大,所以始终有间隙。',xe:'Hole H7 is +21…0 µm and shaft g6 is −7…−20 µm. The hole is always larger, so there is always clearance.'},
+ {zh:'Ø20 H7/p6 的配合,属于哪一类?',en:'What kind of fit is Ø20 H7/p6?',o:['间隙配合','过渡配合','过盈配合'],ok:2,x:'轴 p6 是 +35~+22 µm,孔 H7 最大 +21 µm,轴永远比孔大,装配必须压入。',xe:'Shaft p6 is +35…+22 µm and the hole is at most +21 µm, so the shaft is always larger: a press fit.'},
+ {zh:'图纸上写 Ø20 ±0.02,那么合格的直径范围是?',en:'A drawing says Ø20 ±0.02. What is the acceptable diameter range?',o:['19.98 ~ 20.02','19.98 ~ 20.00','20.00 ~ 20.02'],ok:0,x:'±0.02 表示上下各 0.02,所以 20 − 0.02 到 20 + 0.02,总公差带 0.04。',xe:'±0.02 means 0.02 either side: 19.98 to 20.02, a total band of 0.04.'},
+ {zh:'表面粗糙度 Ra 0.8 和 Ra 3.2 相比,哪个表面更光滑?',en:'Which surface is smoother: Ra 0.8 or Ra 3.2?',o:['Ra 0.8','Ra 3.2','一样'],ok:0,x:'Ra 数字越小,表面越光滑。Ra 3.2 是一般粗车,Ra 1.6 是精车,Ra 0.8 以下通常要精车+磨削或抛光。',xe:'A smaller Ra means a smoother surface. Ra 3.2 is typical rough turning, 1.6 finish turning, 0.8 and below usually needs grinding or polishing.'},
+ {zh:'图纸上有一个圆圈带一条斜线的符号◎,表示什么公差?',en:'A drawing shows the symbol ◎ with a feature. What does it control?',o:['同轴度(两个圆柱的轴线要重合)','平面度','垂直度'],ok:0,x:'◎ 是同轴度,控制两个圆柱的中心线偏差。车床上一次装夹车出的内外圆同轴度最好。',xe:'◎ is concentricity/coaxiality: how well two cylinder axes coincide. Turning both in one setup gives the best result.'}
+];
+function showTol(){
+  const prog=labProg();
+  const L={tab:1,ho:'H7',sh:'g6',q:null,qOk:0,qi:0,order:[],say:{zh:'',en:''}};
+  modal(`<h2>📐 公差与图纸 <small style="font-size:13px;color:var(--mut)">Tolerances & drawings</small></h2>
+   <div class="labtabs"><button data-tt="1" class="on">① 公差配合</button><button data-tt="2">② 粗糙度/符号</button><button data-tt="3">③ 练习</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  const sgn=v=>(v>0?'+':'')+v;
+  function band(h,s){
+    const lo=-50,hi=70,pct=v=>((v-lo)/(hi-lo)*100);
+    const bar=(a,b,col,y,lab)=>`<div style="position:absolute;left:${pct(Math.min(a,b))}%;width:${Math.max(1.2,Math.abs(pct(a)-pct(b)))}%;top:${y}px;height:22px;background:${col};border-radius:4px;font-size:11px;line-height:22px;text-align:center;color:#fff;overflow:hidden">${lab}</div>`;
+    return `<div style="position:relative;height:86px;margin:10px 0 4px;background:#0f1822;border-radius:10px"><div style="position:absolute;left:${pct(0)}%;top:0;bottom:0;border-left:2px dashed #7d8aa0"></div><div style="position:absolute;left:${pct(0)}%;top:62px;font-size:11px;color:#9fb4cc;transform:translateX(-50%)">基本尺寸 Ø20</div>${bar(h[0],h[1],'#3b82f6',8,'孔 '+L.ho)}${bar(s[0],s[1],'#f59e0b',36,'轴 '+L.sh)}</div><div class="lab-tip" style="display:flex;justify-content:space-between"><span>−50 µm</span><span>0</span><span>+70 µm</span></div>`;
+  }
+  function tab1(){
+    const h=TOL_HO[L.ho],s=TOL_SH[L.sh],maxC=h[0]-s[1],minC=h[1]-s[0];
+    const type=minC>=0?'间隙配合(永远有缝隙,能转动/滑动)':maxC<=0?'过盈配合(轴永远比孔大,要压入)':'过渡配合(可能有微小间隙,也可能有微小过盈)';
+    const t2=minC>=0?'Clearance fit':maxC<=0?'Interference fit':'Transition fit';
+    $('#labCtl').innerHTML=`<p class="lab-tip" style="margin-top:6px">下面是公称尺寸 Ø18~30 mm 的标准公差(Ø20)。单位 µm(0.001 mm)。</p><div class="labq" style="flex-wrap:wrap">${Object.keys(TOL_HO).map(k=>`<button class="btn sec${L.ho===k?' on':''}" data-ho="${k}">孔 ${k}</button>`).join('')}</div><div class="labq" style="margin-top:6px;flex-wrap:wrap">${Object.keys(TOL_SH).map(k=>`<button class="btn sec${L.sh===k?' on':''}" data-sh="${k}" style="flex:1 0 20%">轴 ${k}</button>`).join('')}</div>`;
+    say(`Ø20 ${L.ho}/${L.sh}:孔 ${sgn(h[0])} 到 ${sgn(h[1])} 微米,轴 ${sgn(s[0])} 到 ${sgn(s[1])} 微米。${type}。最大间隙 ${maxC} 微米,最小间隙 ${minC} 微米。${TOL_SAY[L.sh]}。`,`Ø20 ${L.ho}/${L.sh}: ${t2}. Max clearance ${maxC} µm, min clearance ${minC} µm.`);
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>Ø20 ${L.ho}/${L.sh}</h3>${band(h,s)}<p><b>${type}</b></p><p>孔:${sgn(h[1])} ~ ${sgn(h[0])} µm → Ø${(20+h[1]/1000).toFixed(3)} ~ Ø${(20+h[0]/1000).toFixed(3)}<br>轴:${sgn(s[1])} ~ ${sgn(s[0])} µm → Ø${(20+s[1]/1000).toFixed(3)} ~ Ø${(20+s[0]/1000).toFixed(3)}</p><p class="lab-why">最大间隙 = 孔最大 − 轴最小 = ${maxC} µm;最小间隙 = 孔最小 − 轴最大 = ${minC} µm${minC<0?'(负数表示过盈)':''}。<br>${TOL_SAY[L.sh]}。</p><p class="lab-en2">${L.say.en}</p><p class="lab-tip">H = 孔的基本偏差,下偏差为 0;h = 轴的基本偏差,上偏差为 0。数字 6、7、8 是公差等级,数字越大公差越宽越容易加工。</p></div>`;
+  }
+  const SURF=[
+   ['Ra 6.3','粗车、粗铣。看得见明显刀纹,用于不重要的表面。','Rough turning or milling; visible tool marks; non-critical surfaces.'],
+   ['Ra 3.2','一般粗加工,最常见的默认粗糙度。','Typical machined finish; the common default.'],
+   ['Ra 1.6','精车、精铣。表面细腻,用于配合面。','Finish turning or milling; fine surface for mating faces.'],
+   ['Ra 0.8','精车好刀具或磨削,用于滑动配合、密封面。','Fine finish or grinding; sliding fits and sealing faces.'],
+   ['Ra 0.4','磨削或抛光,用于轴承位、高精度配合。','Ground or polished; bearing seats and precision fits.']
+  ];
+  const GDT=[
+   ['⌀ 圆度 / ◎ 同轴度','圆度:一个截面要接近真圆;同轴度:两个圆柱的轴线要重合。在车床上一次装夹车出的内外圆同轴度最好。','Roundness: a section must be nearly a true circle. Coaxiality: two cylinder axes coincide. Turning both in one setup is best.'],
+   ['∥ 平行度 / ⊥ 垂直度','平行度:两个面或线要平行;垂直度:要成 90°。铣床把基准面贴紧虎钳固定钳口,有助于保证。','Parallelism and perpendicularity of faces or lines. Seating the datum against the fixed jaw helps both.'],
+   ['↗ 圆跳动','工件绕基准轴转一圈,百分表读数的变化量不能超过规定值。用百分表直接检查。','Dial indicator variation over one turn about the datum axis must not exceed the limit. Check it directly with a dial indicator.'],
+   ['A、B(基准符号)','图纸上方框里的字母是基准。尺寸和位置公差都是相对基准来测的,所以加工和检验要先找到基准面。','Boxed letters are datums. Size and position tolerances are measured from them, so find the datum surfaces first.']
+  ];
+  function tab2(){
+    $('#labCtl').innerHTML='';say('粗糙度 Ra 数字越小越光滑。'+SURF.map(r=>r[0]+':'+r[1]).join(''),'Smaller Ra means a smoother surface.');
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>表面粗糙度 Ra(µm)</h3>${SURF.map(r=>`<p><b>${r[0]}</b> ${r[1]}<br><span class="lab-en2" style="display:block">${r[2]}</span></p>`).join('')}<h3 style="margin-top:12px">常见形位公差</h3>${GDT.map(r=>`<p><b>${r[0]}</b><br>${r[1]}<br><span class="lab-en2" style="display:block">${r[2]}</span></p>`).join('')}</div>`;
+  }
+  function newQ(){if(!L.order.length||L.qi>=L.order.length){L.order=TOL_QZ.map((_,i)=>i).sort(()=>Math.random()-.5);L.qi=0}L.q=Object.assign({},TOL_QZ[L.order[L.qi++]],{pick:-1});panelQ()}
+  function panelQ(){
+    const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
+    const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">公差练习 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x}<div class="lab-en2" style="margin-top:6px">${q.xe}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.tt===t));if(t===1)tab1();if(t===2)tab2();if(t===3){L.qOk=0;newQ()}}
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+    if(d.tt){setTab(+d.tt);return}
+    if(d.ho){L.ho=d.ho;tab1();return}if(d.sh){L.sh=d.sh;tab1();return}
+    if(d.qo!==undefined){const q=L.q;if(q.pick>=0)return;q.pick=+d.qo;if(q.pick===q.ok){L.qOk++;sndOk&&sndOk();if(L.qOk===3&&!prog.tol){labSave('tol');toast('🎉 公差与图纸完成!菜单里会打勾',2000)}}say(q.x,q.xe);panelQ();return}
+    switch(b.id){case 'lbNext':newQ();break;case 'labPause':togglePause();break;case 'labEn':speakCur('en');break;case 'labZh':speakCur('zh');break}
+  };
+  setTab(1);
+  window.__tl2={L,tab1,setTab};
+}
+
+
+function hubDone(){const p=labProg();return ['cal','tool','mic','dial','set','clamp','cut','tol'].filter(k=>p[k]).length}
+function showHub(){
+  const p=labProg();
+  const G=[['量具 Gauges',[['cal','游标卡尺','showCaliper','3D'],['mic','千分尺','showMicrometer','3D'],['dial','百分表与找正','showDial','3D']]],
+           ['刀具 Cutting tools',[['tool','刀具选择','showTools','3D']]],
+           ['操作 Setup',[['set','对刀(车床/铣床)','showSetting','3D'],['clamp','装夹(卡盘/虎钳)','showClamp','3D']]],
+           ['工具 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐']]]];
+  const F={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol};
+  modal(`<h2>🔬 3D 实验室与工具</h2><p class="sub">动手学习:每个实验室有「认识 / 动手 / 练习」,完成后打勾。</p>`+G.map(g=>`<h3 style="margin:12px 0 4px">${g[0]}</h3>`+g[1].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join('')).join(''));
+  $('#ovCard').onclick=e=>{const b=e.target.closest('button[data-lab]');if(b)F[b.dataset.lab]()};
+}
+return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showHub,hubDone,labProg};
 })();
 
 boot();
