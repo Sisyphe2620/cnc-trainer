@@ -1681,12 +1681,12 @@ function camBasis(){
   let rx=-fz,ry=0,rz=fx;const rl=Math.hypot(rx,rz);rx/=rl;rz/=rl;
   CB.fx=fx;CB.fy=fy;CB.fz=fz;CB.rx=rx;CB.ry=ry;CB.rz=rz;
   CB.ux=ry*fz-rz*fy;CB.uy=rz*fx-rx*fz;CB.uz=rx*fy-ry*fx;
-  CB.f=(R3.h/2)/Math.tan(0.36);  // 垂直视角约 41°
+  CB.f=(220*R3.rs/2)/Math.tan(0.36);  // 垂直视角约 41°
 }
 function proj(x,y,z){ // 返回屏幕(CSS 像素)坐标,供标签/小图标用
   const dx=x-CB.px,dy=y-CB.py,dz=z-CB.pz;
   const xc=dx*CB.rx+dy*CB.ry+dz*CB.rz, yc=dx*CB.ux+dy*CB.uy+dz*CB.uz, zc=dx*CB.fx+dy*CB.fy+dz*CB.fz;
-  const k=CB.f/zc/R3.rs; return [W/2+xc*k,H/2-yc*k,zc];
+  const k=CB.f/zc/R3.rs; return [W/2+xc*k,H/2+(H-220)/2-yc*k,zc];
 }
 /* ---- 几何生成 ---- */
 const mkTri=(a,b,c,na,nb,nc,col,spc,ga,gb,gc)=>({a,b,c,na,nb,nc,col,spc:spc||0,ga,gb,gc});
@@ -1764,7 +1764,7 @@ function shadeV(P,N,spc,ga){
   if(zc<4){SV.x=NaN;return}
   const k=CB.f/zc;
   SV.x=R3.w/2+(dx*CB.rx+dy*CB.ry+dz*CB.rz)*k;
-  SV.y=R3.h/2-(dx*CB.ux+dy*CB.uy+dz*CB.uz)*k;
+  SV.y=R3.h/2+(H-220)*R3.rs/2-(dx*CB.ux+dy*CB.uy+dz*CB.uz)*k;
 }
 function projTri(t){
   shadeV(t.a,t.na,t.spc,t.ga);const x0=SV.x,y0=SV.y,z0=1/SV.z,i0=SV.i,s0=SV.s;if(x0!==x0)return null;
@@ -3320,7 +3320,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-17 · 画面可拉高';
+const BUILD='12-17 · 画面拉高不放大';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
