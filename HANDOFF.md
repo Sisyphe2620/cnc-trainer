@@ -71,5 +71,7 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 - 量具:游标卡尺 `showCaliper`(cal)、千分尺 `showMicrometer`(mic)、百分表与找正 `showDial`(dial)
 - 刀具:刀具选择 `showTools`(tool)
 - 操作:对刀 `showSetting`(set,车床碰端面/外圆 + 铣床寻边器)、装夹 `showClamp`(clamp,三爪卡盘/虎钳)
-- 工具(无 3D):切削参数 `showCutting`(cut)、公差与图纸 `showTol`(tol)
+- 工具(无 3D):切削参数 `showCutting`(cut)、公差与图纸 `showTol`(tol)、如何看图纸 `showDrawing`(draw,SVG 零件图+8 个引线标注+读图步骤+练习)
+- 热点标注:`makeV3` 用引线+数字(标签排在画面上/下两行,锚点小圆点),不再用圆点遮挡模型
+- 游标卡尺「放大刻度」:2D 矢量正视图 `#calMag`(`mg`/`magDraw`),主尺 1 mm/格、游标 50 格=49 mm,与 `L.open` 同步,单指平移+双指缩放;「读数提示」才高亮对齐线
 新增实验室:写 `showXxx()`,用 `modal()`、`#ovCard` 事件委托,通关时 `labSave('key')`,并把 key 加进 `hubDone()`/`showHub()` 的列表。
