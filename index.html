@@ -4773,18 +4773,42 @@ const CL_QZ=[
  {zh:'铣削深度 10 mm,工件在虎钳里露出 8 mm,可以吗?',en:'You want a 10 mm deep cut, but the part sticks up only 8 mm above the jaws. OK?',o:['可以','不可以,刀会铣到钳口','只要转速高就可以'],ok:1,x:'下刀深度不能超过露出量,否则刀具会铣到钳口,损坏刀具和虎钳。要么垫高工件,要么分层。',xe:'The depth of cut must not exceed the protrusion, or the cutter hits the jaws. Raise the part on parallels or take it in a different setup.'}
 ];
 function ckChuck(D,Lo,centre){
-  const M=MB(),R=D/2;
-  M.cyl('x',-15,0,0,46,30,[110,118,130],44);
-  M.cyl('x',-1,0,0,46,2,[90,98,110],44);
-  for(let i=0;i<3;i++){const a=i*2.0944+.5,s=Math.sin(a),c=Math.cos(a),r0=R+4;
-    const x0=-6,x1=16;
-    const p=(dx,dy,dz)=>{return [x0,0,0]};
-    const bx=(rr)=>[rr*s,rr*c];
-    // 卡爪:沿径向的长方块(近似),厚 10,宽 14
-    const cy=(R+8)*c,cz=(R+8)*s;M.box(x0,cy-7,cz-7,x1,cy+7,cz+7,[76,82,94]);
-    M.box(x0,cy-4.5,cz-4.5,x1+.1,cy+4.5,cz+4.5,[96,102,114]);}
-  M.cyl('x',-20,-40,0,3,8,[30,34,40],10);
-  const g=M.done();return g;
+  const M=MB(),R=D/2,BODY=[152,160,172],BODY2=[118,126,140],LITE=[206,213,222],DK=[26,30,38],JM=[72,78,92],JH=[168,176,188],JH2=[104,112,126];
+  const rbox=(a,x0,x1,r0,r1,w,col)=>{const ca=Math.cos(a),sa=Math.sin(a),P=(r,o,x)=>[x,r*ca-o*sa,r*sa+o*ca];
+    M.quad(P(r0,-w,x1),P(r1,-w,x1),P(r1,w,x1),P(r0,w,x1),col);M.quad(P(r0,-w,x0),P(r1,-w,x0),P(r1,w,x0),P(r0,w,x0),col);
+    M.quad(P(r1,-w,x0),P(r1,w,x0),P(r1,w,x1),P(r1,-w,x1),col);M.quad(P(r0,-w,x0),P(r0,w,x0),P(r0,w,x1),P(r0,-w,x1),col);
+    M.quad(P(r0,w,x0),P(r1,w,x0),P(r1,w,x1),P(r0,w,x1),col);M.quad(P(r0,-w,x0),P(r1,-w,x0),P(r1,-w,x1),P(r0,-w,x1),col)};
+  const ringX=(x,r0,r1,col,seg)=>{seg=seg||48;for(let i=0;i<seg;i++){const t0=i/seg*Math.PI*2,t1=(i+1)/seg*Math.PI*2;
+    M.quad([x,r0*Math.cos(t0),r0*Math.sin(t0)],[x,r1*Math.cos(t0),r1*Math.sin(t0)],[x,r1*Math.cos(t1),r1*Math.sin(t1)],[x,r0*Math.cos(t1),r0*Math.sin(t1)],col)}};
+  // 卡盘体:后台阶 + 主体 + 前缘倒角(多级圆柱近似)
+  M.cyl('x',-34,0,0,41,5,BODY2,48);                 // 后部法兰(与主轴连接)
+  M.cyl('x',-16.5,0,0,46,27,BODY,64);               // 主体
+  M.cyl('x',-2.4,0,0,45.2,1.6,BODY,64);M.cyl('x',-1,0,0,44.1,2,LITE,64);M.cyl('x',-.4,0,0,43.2,.8,LITE,64);  // 前缘倒角
+  M.cyl('x',-20.5,0,0,46.35,.9,DK,64);M.cyl('x',-9,0,0,46.35,.9,DK,64);                    // 外圆槽线
+  // 前端面:浅色面 + 同心刻线 + 中心孔
+  M.cyl('x',.05,0,0,43,.1,[196,203,213],64);
+  ringX(.12,35.6,36.2,[140,148,160],64);ringX(.12,23.6,24.1,[140,148,160],56);
+  M.cyl('x',.15,0,0,19.2,.12,[132,140,152],40);M.cyl('x',.22,0,0,17.4,.12,DK,40);      // 中心孔(通孔)
+  M.cyl('x',-12,0,0,17.4,24,[14,18,24],40);
+  for(let i=0;i<3;i++){
+    const a=i*2.0944+.5,am=a+Math.PI/3,ca=Math.cos(am),sa=Math.sin(am);
+    // 导槽(卡爪滑槽)
+    rbox(a,0,.3,16,43,6.9,DK);rbox(a,0,.5,16,43,5.4,[44,50,62]);
+    // 主卡爪(基体)
+    rbox(a,-.2,9,Math.max(R-6,20),44,6.6,JM);rbox(a,5,9.4,Math.max(R-6,20),44.2,6.8,[84,90,104]);
+    // 卡爪螺栓(两颗)和卡爪号
+    [Math.max(R+6,30),Math.max(R+6,30)+11].forEach((rr,k)=>{if(rr<43){rbox(a,9.3,10.3,rr-1.9,rr+1.9,1.9,LITE);rbox(a,10.3,10.5,rr-.9,rr+.9,.9,[120,128,140])}});
+    // 硬爪:台阶夹持面(像参考图那样一级一级的)
+    rbox(a,0,18,R+3,R+17,5.6,JH2);
+    for(let k=0;k<6;k++){const x0=1+k*2.7;rbox(a,x0,x0+1.5,R-.6,R+3.2,5.6,k%2?JH:LITE)}
+    rbox(a,0,18.3,R+16.6,R+17.2,5.4,LITE);                                         // 外端倒角面
+    rbox(a,17.6,18.4,R-.6,R+17,5.6,[212,218,226]);                                  // 顶面
+    // 扳手孔(圆周上,在两爪之间):方孔 + 外圈
+    rbox(am,-20.5,-12.5,45.6,46.5,5.2,[190,198,210]);rbox(am,-19,-14,46.3,46.9,3.3,DK);
+    // 端面固定螺钉
+    M.cyl('x',.2,38*Math.cos(am),38*Math.sin(am),2.6,.2,[150,158,170],14);M.cyl('x',.28,38*Math.cos(am),38*Math.sin(am),1.6,.2,DK,10);
+  }
+  return M.done();
 }
 function ckBar(D,L,centre,defl){
   const M=MB(),R=D/2,N=14;
@@ -4819,7 +4843,7 @@ function showClamp(){
   function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
   const ratio=()=>L.len/L.D,defl=()=>0.05*Math.pow(ratio(),3)*(L.D/30);
   function build(ms){
-    if(L.tab===1){V.groups=[ckChuck(L.D,L.len,L.centre),ckBar(L.D,L.len,L.centre,defl())];V.hs=CK_PARTS.map((h,i)=>({n:h.n,p:h.p,g:h.g,done:false}));V.view({yaw:.7,pitch:.3,dist:Math.max(230,L.len*1.5+120),tx:L.len/2-5,ty:-4,tz:0},ms||0)}
+    if(L.tab===1){V.groups=[ckChuck(L.D,L.len,L.centre),ckBar(L.D,L.len,L.centre,defl())];{const R=L.D/2;V.hs=CK_PARTS.map((h,i)=>({n:h.n,p:h.n===2?[9,(R+10)*Math.cos(.5),(R+10)*Math.sin(.5)]:h.n===3?[-16,46.9*Math.cos(.5+Math.PI+Math.PI/3-Math.PI),46.9*Math.sin(.5+Math.PI/3)]:h.p,g:h.g,done:false}))}V.view({yaw:.7,pitch:.3,dist:Math.max(230,L.len*1.5+120),tx:L.len/2-5,ty:-4,tz:0},ms||0)}
     else if(L.tab===2){const gb=vsBase(),gm=vsMove(),gw=vsWork(L.h);gw.off=[0,L.h-31,0];V.groups=[gb,gw,gm];V.hs=VS_PARTS.map(h=>({n:h.n,p:h.p,g:h.g,done:false}));V.view({yaw:.5,pitch:.35,dist:190,tx:0,ty:4,tz:0},ms||0)}
     else{V.hs=[]}
     V.slideG=-1;V.sel=L.sel;V.dirty=true;
