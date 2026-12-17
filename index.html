@@ -25,6 +25,8 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #hintBtn{border:1px solid var(--amber);background:transparent;color:var(--amber);border-radius:10px;padding:6px 9px;font-size:12px}
 #view{position:relative;margin:0 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0e13;height:222px}
 #view canvas{display:block;touch-action:none;cursor:grab}
+#vResize{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;align-items:flex-end;justify-content:center;touch-action:none;cursor:ns-resize;z-index:5;background:linear-gradient(transparent,rgba(10,14,19,.55))}
+#vResize i{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.55);margin-bottom:5px}
 #caliperBtn{position:absolute;right:6px;top:6px;border:1px solid var(--line);background:rgba(22,28,37,.92);border-radius:9px;padding:6px 9px;font-size:12px;display:none}
 #caliperBtn small{color:var(--mut);margin-left:3px}
 #camHint{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;font-size:10.5px;color:#9fb2c6;pointer-events:none;background:rgba(8,12,18,.6);padding:2px 8px;border-radius:8px;transition:opacity .6s}
@@ -230,7 +232,7 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
       <button id="hintBtn">💡 提示</button>
     </div>
     <div id="goals"><div class="gc"><span id="gCur"></span><button id="gTog">清单 ▾</button></div><div id="gList"></div></div>
-    <div id="view" data-t="view"><canvas id="cv"></canvas><div id="camHint">👆 拖动旋转 · 双指缩放</div><button id="lblBtn" aria-label="显示或隐藏文字说明">🏷 标签</button><button id="camReset" aria-label="复位视角">⟲ 复位视角</button>
+    <div id="view" data-t="view"><canvas id="cv"></canvas><div id="vResize" aria-label="拖动调整画面高度"><i></i></div><div id="camHint">👆 拖动旋转 · 双指缩放</div><button id="lblBtn" aria-label="显示或隐藏文字说明">🏷 标签</button><button id="camReset" aria-label="复位视角">⟲ 复位视角</button>
       <button id="caliperBtn" data-id="caliper">📏 卡尺<small>Caliper</small></button></div>
   </div>
   <section id="screen" data-t="screen"></section>
@@ -3318,7 +3320,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-17 · 平口虎钳v2';
+const BUILD='12-17 · 画面可拉高';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
@@ -3437,6 +3439,16 @@ $('#voiceBtn').onclick=()=>{voiceOn=!voiceOn;$('#voiceBtn').textContent=voiceOn?
 $('#menuBtn').onclick=showMenu;
 $('#vocabBtn').onclick=showVocab;
 window.addEventListener('resize',()=>{resizeCv();placeCoach()});
+(function(){
+  const bar=$('#vResize'),vw=$('#view'),MINH=220;let sy=0,sh=0,on=false;
+  const maxH=()=>Math.max(MINH,Math.min(560,Math.round(innerHeight*.62)));
+  function setH(h,save){H=Math.max(MINH,Math.min(maxH(),Math.round(h)));vw.style.height=(H+2)+'px';resizeCv();placeCoach();if(save){try{localStorage.setItem('cnc_viewH',H)}catch(e){}}}
+  bar.addEventListener('pointerdown',e=>{on=true;sy=e.clientY;sh=H;bar.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()});
+  bar.addEventListener('pointermove',e=>{if(on)setH(sh+e.clientY-sy,false)});
+  const end=e=>{if(on){on=false;setH(H,true)}};
+  bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+  try{const v=+localStorage.getItem('cnc_viewH');if(v>MINH)setH(v,false)}catch(e){}
+})();
 window.addEventListener('scroll',placeCoach,{passive:true});
 if(!('speechSynthesis' in window)){$('#voiceBtn').style.display='none'}
 
