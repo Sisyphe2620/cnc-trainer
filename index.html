@@ -132,6 +132,7 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 .btn.red{background:#d33a3d;color:#fff}
 .btnrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btnrow .btn{flex:1;min-width:110px}
+.cprow.hl{outline:2px solid #ffb020;outline-offset:2px;border-radius:10px;background:rgba(255,176,32,.08)}
 .acc{margin-top:8px}.acch{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg,#e8eef6);border-radius:12px;padding:12px 12px;font-size:16px;font-weight:700;text-align:left}
 .acc.open .acch{background:var(--amber);color:#201400;border-color:var(--amber)}
 .acch span:first-child{flex:1}.accn{font-size:12px;font-weight:600;opacity:.8}.acch i{font-style:normal;font-size:14px}
@@ -4881,7 +4882,7 @@ function cpCalc(o){
 }
 function showCutting(){
   const prog=labProg();
-  const L={proc:'turn',mat:'P',tool:'carb',D:30,r:.8,stage:'rough',z:4,vcPos:.5,fPos:.5,tab:1,q:null,qOk:0,say:{zh:'',en:''}};
+  const L={proc:'turn',mat:'P',tool:'carb',D:30,r:.8,stage:'rough',z:4,vcPos:.5,fPos:.5,tab:1,q:null,qOk:0,gs:prog.cutGuide?null:0,say:{zh:'',en:''}};
   modal(`<h2>🧮 切削参数小工具 <small style="font-size:13px;color:var(--mut)">Speeds & feeds</small></h2>
    <div class="labtabs"><button data-ct="1" class="on">① 计算</button><button data-ct="2">② 怎么选</button><button data-ct="3">③ 练习</button></div>
    <div id="labCtl"></div><div id="labPanel"></div>
@@ -4890,25 +4891,45 @@ function showCutting(){
   function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
   const f1=v=>(Math.round(v*10)/10).toFixed(1),f3=v=>(Math.round(v*1000)/1000).toFixed(3);
   const seg=(key,arr)=>`<div class="labq" style="margin-top:6px;flex-wrap:wrap">${arr.map(a=>`<button class="btn sec${L[key]===a[0]?' on':''}" data-k="${key}" data-v="${a[0]}" style="flex:1 0 20%;font-size:13px;padding:8px 2px">${a[1]}</button>`).join('')}</div>`;
+  const CG=[
+   {row:null,t:'这一页是干什么用的?',zh:'机床加工时,你必须告诉它两个数:<b>主轴转多快(转速 S)</b>和<b>刀走多快(进给 F)</b>。设得太快刀会烧、崩;太慢效率低、表面差。这一页根据你的工件和刀具,帮你算出一组<b>起步用的参考值</b>,可以直接抄进程序里。<br>先记住四个词:<b>Vc</b> 切削速度(刀刃划过工件表面的速度,m/min)、<b>S</b> 主轴转速(r/min)、<b>f</b> 每转进给、<b>F</b> 每分钟进给。',en:'When you machine you must tell the machine two numbers: how fast the spindle turns (S) and how fast the tool feeds (F). Too fast burns or chips the tool; too slow wastes time and leaves a poor finish. This page works out a starting set of values from your part and tool. Four words to remember: Vc cutting speed, S spindle speed, f feed per revolution, F feed per minute.',do:''},
+   {row:'proc',t:'第 1 步:选加工方式',zh:'<b>车削</b>:工件转、刀不转(车床)。<b>铣削</b>:刀转、工件不动(铣床)。两种方式算进给的办法不一样。',en:'Turning: the work spins, the tool does not (lathe). Milling: the tool spins, the work stays still (mill). The feed is worked out differently for each.',do:'试一试:点一下「铣削」,看下面出现了什么变化,再点回「车削」。'},
+   {row:'mat',t:'第 2 步:选工件材料',zh:'材料越硬、越难切,转速就要越低。P 是普通钢,M 不锈钢,K 铸铁,N 铝合金,S 钛合金。铝最好切,可以转得很快;钛合金最难,要慢。',en:'The harder the material is to cut, the lower the speed. P is steel, M stainless, K cast iron, N aluminium, S titanium. Aluminium cuts easily and can run fast; titanium needs slow speeds.',do:'试一试:点「N」铝,再点「S」钛,留意下面「推荐 Vc」范围怎么变。'},
+   {row:'tool',t:'第 3 步:选刀具材料',zh:'<b>硬质合金</b>耐热、耐磨,可以转得快,是现在车间里最常用的。<b>高速钢</b>便宜、韧性好,但不耐热,转速要低很多。',en:'Carbide resists heat and wear and can run fast; it is the shop standard. High-speed steel is cheap and tough but cannot take the heat, so run it much slower.',do:'试一试:切换到「高速钢」,看推荐 Vc 是不是变小了。'},
+   {row:'tooling',t:'第 4 步:粗加工还是精加工',zh:'车削里:<b>粗车</b>的目标是快速去掉材料,进给可以大;<b>精车</b>的目标是尺寸和表面光,进给要小。<b>r</b> 是刀尖圆弧半径(刀片上写的 0.4、0.8、1.2),r 越大表面越光,但切削力也越大。铣削里选的是<b>刀具刃数</b>:刃越多,进给越大。',en:'In turning, roughing removes material quickly with a larger feed; finishing uses a small feed for size and surface. r is the nose radius of the insert (0.4, 0.8, 1.2): a larger r gives a smoother surface but more cutting force. In milling you choose the number of flutes: more flutes allow a faster feed.',do:'试一试:在「粗车」和「精车」之间切换,留意推荐的进给范围。'},
+   {row:'D',t:'第 5 步:设直径',zh:'车削填<b>工件直径</b>,铣削填<b>刀具直径</b>。同样的切削速度,直径越小转速要越高,所以小钻头、小铣刀转得飞快,大工件转得慢。',en:'Turning uses the workpiece diameter; milling uses the cutter diameter. For the same cutting speed, a smaller diameter needs a higher rpm, so small drills and cutters spin fast and big parts slowly.',do:'试一试:拖动「直径」滑块,看转速 S 是怎么随直径变的。'},
+   {row:'V',t:'第 6 步:切削速度 Vc',zh:'这条滑块在推荐范围里选一个位置。<b>第一次加工建议放在中间</b>;声音尖叫、刀片发红就往左调小;切屑太碎、效率低可以稍微往右。',en:'This slider picks a point in the recommended range. For a first cut leave it in the middle: if it screams or the insert glows, go lower; if chips are tiny and the job is slow, go a little higher.',do:'试一试:拖一下 Vc 滑块,看转速 S 跟着变。'},
+   {row:'F',t:'第 7 步:进给',zh:'进给滑块也在推荐范围里选。<b>新手宁可偏小也别偏大</b>:偏小只是慢一点,偏大会崩刀、让表面变粗。',en:'The feed slider also picks a point within the recommended range. As a beginner lean small: too small only costs time, too large chips the tool and roughens the surface.',do:'试一试:拖动进给滑块,看下面的 F 怎么变。'},
+   {row:'res',t:'第 8 步:读结果、写进程序',zh:'下面黄色的数字就是结果:<b>转速 S</b>(r/min)和<b>进给</b>。最下面「程序里这样写」可以直接抄:车床写 <code>G97 S… M03</code> 和 <code>G95 F…</code>,铣床写 <code>S… M03</code> 和 <code>G94 F…</code>。这些只是<b>起步参考值</b>,真正加工时还要听声音、看切屑再微调。',en:'The yellow numbers are the result: spindle speed S and feed. The box at the bottom shows how to write them into the program. They are starting values only: listen to the cut and watch the chips, then fine-tune.',do:''},
+   {row:null,t:'引导完成!',zh:'你已经知道每个控件是做什么的了。接下来可以:点上面的「② 怎么选」读一读每个名词的意思;然后去「③ 练习」做 3 道题。随时可以点「📖 新手引导」再来一遍。',en:'You now know what every control does. Next, read the glossary in "How to choose", then try the practice questions. Tap the guide button any time to run through it again.',do:''}
+  ];
+  const guideCard=()=>{
+    if(L.gs==null)return `<div class="btnrow" style="margin:6px 0"><button class="btn sec" data-gs="start" style="flex:1">📖 新手引导:一项一项教我</button></div>`;
+    const g=CG[L.gs],last=L.gs===CG.length-1;
+    return `<div class="labbox" style="border:1px solid #ffb020;margin:6px 0;padding:10px;border-radius:12px"><div class="labprog">新手引导 · ${L.gs+1}/${CG.length} <a data-gs="exit" style="float:right;color:var(--mut);text-decoration:underline">退出引导</a></div><h3>${g.t}</h3><p>${g.zh}</p><p class="lab-en2">${g.en}</p>${g.do?`<p class="lab-tip">👉 ${g.do}</p>`:''}<div class="btnrow">${L.gs>0?'<button class="btn sec" data-gs="prev">‹ 上一步</button>':''}<button class="btn" data-gs="${last?'done':'next'}">${last?'完成 ✔':'下一步 ›'}</button></div></div>`;
+  };
+  const cgRow=(n,h)=>`<div class="cprow${L.gs!=null&&CG[L.gs].row===n?' hl':''}">${h}</div>`;
   function tab1(){
     const m=CP_MAT.find(x=>x.k===L.mat),tk=L.tool==='hss'?'h':'c',[v0,v1]=m[tk],vc=v0+(v1-v0)*L.vcPos;
     const o=cpCalc({proc:L.proc,mat:L.mat,tool:L.tool,D:L.D,r:L.r,stage:L.stage,z:L.z,vc});
     const f=o.f0+(o.f1-o.f0)*L.fPos;const oo=cpCalc({proc:L.proc,mat:L.mat,tool:L.tool,D:L.D,r:L.r,stage:L.stage,z:L.z,vc,f});
     const turn=L.proc==='turn';
-    $('#labCtl').innerHTML=seg('proc',[['turn','车削'],['mill','铣削']])+seg('mat',CP_MAT.map(x=>[x.k,x.zh.replace(/\(.*/,'')]))+seg('tool',[['carb','硬质合金'],['hss','高速钢']])+
-      (turn?seg('stage',[['rough','粗车'],['fin','精车']])+seg('r',[[.4,'r 0.4'],[.8,'r 0.8'],[1.2,'r 1.2']]):seg('z',[[2,'2 刃'],[3,'3 刃'],[4,'4 刃'],[6,'6 刃']]))+
-      `<div class="labin" style="margin-top:8px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'工件直径':'刀具直径'} ${L.D}</span><input id="cpD" type="range" min="${turn?10:3}" max="${turn?120:30}" step="1" value="${L.D}" style="flex:1"></div>`+
-      `<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">Vc ${Math.round(vc)}</span><input id="cpV" type="range" min="0" max="100" value="${Math.round(L.vcPos*100)}" style="flex:1"></div>`+
-      `<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'f':'fz'} ${f3(oo.f)}</span><input id="cpF" type="range" min="0" max="100" value="${Math.round(L.fPos*100)}" style="flex:1"></div>`;
+    $('#labCtl').innerHTML=guideCard()+cgRow('proc',seg('proc',[['turn','车削'],['mill','铣削']]))+cgRow('mat',seg('mat',CP_MAT.map(x=>[x.k,x.zh.replace(/\(.*/,'')])))+cgRow('tool',seg('tool',[['carb','硬质合金'],['hss','高速钢']]))+
+      cgRow('tooling',(turn?seg('stage',[['rough','粗车'],['fin','精车']])+seg('r',[[.4,'r 0.4'],[.8,'r 0.8'],[1.2,'r 1.2']]):seg('z',[[2,'2 刃'],[3,'3 刃'],[4,'4 刃'],[6,'6 刃']])))+
+      cgRow('D',`<div class="labin" style="margin-top:8px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'工件直径':'刀具直径'} ${L.D}</span><input id="cpD" type="range" min="${turn?10:3}" max="${turn?120:30}" step="1" value="${L.D}" style="flex:1"></div>`)+
+      cgRow('V',`<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">Vc ${Math.round(vc)}</span><input id="cpV" type="range" min="0" max="100" value="${Math.round(L.vcPos*100)}" style="flex:1"></div>`)+
+      cgRow('F',`<div class="labin" style="margin-top:4px;align-items:center"><span style="width:92px;color:var(--mut);font-size:13px">${turn?'f':'fz'} ${f3(oo.f)}</span><input id="cpF" type="range" min="0" max="100" value="${Math.round(L.fPos*100)}" style="flex:1"></div>`);
     const code=turn?`G97 S${oo.n} M03<br>G95 F${f3(oo.f)}　<span style="color:var(--mut)">(或 G96 S${Math.round(vc)} 恒线速度)</span>`:`S${oo.n} M03<br>G94 F${Math.round(oo.F)}`;
     say(`转速 S = 1000 × Vc ÷ (π × D) = 1000 × ${Math.round(vc)} ÷ (3.14 × ${L.D}) ≈ ${oo.n} 转/分。`+(turn?`进给 f = ${f3(oo.f)} 毫米每转,每分钟进给 ${Math.round(oo.F)} 毫米。`:`进给 F = fz × 刃数 × S = ${f3(oo.f)} × ${L.z} × ${oo.n} ≈ ${Math.round(oo.F)} 毫米每分钟。`),`Spindle speed S = 1000 × Vc / (π × D) = ${oo.n} rpm.`+(turn?` Feed f = ${f3(oo.f)} mm/rev.`:` Feed F = fz × flutes × S = ${Math.round(oo.F)} mm/min.`));
-    $('#labPanel').innerHTML=`<div class="labbox"><div class="lab-why"><b>${m.zh}</b> · ${L.tool==='hss'?'高速钢':'硬质合金'}:推荐 Vc <b>${v0}~${v1}</b> m/min<br>${turn?'进给 f':'每齿进给 fz'} 推荐 <b>${f3(oo.f0)}~${f3(oo.f1)}</b> ${turn?'mm/r':'mm/齿'}</div>
+    $('#labPanel').innerHTML=`<div class="labbox cprow${L.gs!=null&&CG[L.gs].row==='res'?' hl':''}"><div class="lab-why"><b>${m.zh}</b> · ${L.tool==='hss'?'高速钢':'硬质合金'}:推荐 Vc <b>${v0}~${v1}</b> m/min<br>${turn?'进给 f':'每齿进给 fz'} 推荐 <b>${f3(oo.f0)}~${f3(oo.f1)}</b> ${turn?'mm/r':'mm/齿'}</div>
      <h3 style="margin-top:10px">转速 S = <b style="color:#ffd54a">${oo.n}</b> r/min</h3><div class="lab-en">S = 1000·Vc / (π·D)</div>
      <h3>${turn?'进给':'进给 F'} = <b style="color:#ffd54a">${turn?f3(oo.f)+' mm/r':Math.round(oo.F)+' mm/min'}</b></h3><div class="lab-en">${turn?'F = f × S ≈ '+Math.round(oo.F)+' mm/min':'F = fz × z × S'}</div>
      ${turn?`<p class="lab-tip">理论残留高度 Rt ≈ f²/(8r) = ${(oo.Rt).toFixed(1)} μm</p>`:''}
      <div class="lab-why" style="margin-top:8px"><b>程序里这样写:</b><br>${code}</div>
      <p class="lab-tip">这些是起步参考值(来自常见经验范围),实际要根据机床刚性、刀具厂家手册和切削声音、切屑调整。</p></div>`;
+    if(L.gs!=null)say(CG[L.gs].zh.replace(/<[^>]+>/g,''),CG[L.gs].en);
     $('#cpD').oninput=e=>{L.D=+e.target.value;tab1()};$('#cpV').oninput=e=>{L.vcPos=+e.target.value/100;tab1()};$('#cpF').oninput=e=>{L.fPos=+e.target.value/100;tab1()};
+    if(L.gs!=null){const h=document.querySelector('.cprow.hl');if(h&&h.scrollIntoView)h.scrollIntoView({block:'nearest'})}
   }
   const RULES=[
    ['Vc(切削速度)','刀刃相对工件表面的速度,单位 m/min。主要由工件材料和刀具材料决定。速度太高刀会过热磨损很快,太低效率低、容易产生积屑瘤。','The speed of the edge relative to the workpiece surface in m/min. Set mainly by the work and tool materials. Too high burns the tool; too low wastes time and builds up edge.'],
@@ -4939,8 +4960,9 @@ function showCutting(){
   }
   function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.ct===t));if(t===1)tab1();if(t===2)tab2();if(t===3){L.qOk=0;newQ()}}
   $('#ovCard').onclick=e=>{
-    const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    const b=e.target.closest('button,[data-gs]');if(!b)return;const d=b.dataset;
     if(d.ct){setTab(+d.ct);return}
+    if(d.gs){if(d.gs==='start')L.gs=0;else if(d.gs==='exit')L.gs=null;else if(d.gs==='next')L.gs++;else if(d.gs==='prev')L.gs--;else if(d.gs==='done'){L.gs=null;if(!prog.cutGuide){labSave('cutGuide');prog.cutGuide=true}toast('✔ 引导完成',1400)}tab1();return}
     if(d.k){const v=isNaN(+d.v)?d.v:+d.v;L[d.k]=v;if(d.k==='proc'){L.D=v==='turn'?30:10;L.z=4}tab1();return}
     switch(b.id){case 'cqCheck':checkQ();break;case 'cqNext':newQ();break;case 'labPause':togglePause();break;case 'labEn':speakCur('en');break;case 'labZh':speakCur('zh');break}
   };
