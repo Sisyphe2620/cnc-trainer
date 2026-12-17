@@ -3318,7 +3318,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-17 · 三爪卡盘v2';
+const BUILD='12-17 · 尾座顶尖v2';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
@@ -4817,8 +4817,36 @@ function ckBar(D,L,centre,defl){
     const dy=-defl*(centre?0.05:1)*t*t*(3-t)/2;
     M.cyl('x',xm,dy,0,R,x1-x0+.4,[178,186,196],32)}
   M.cyl('x',L+.1,-defl*(centre?.05:1),0,R*.98,.2,[214,220,228],32);
-  if(centre)M.cyl('x',L+14,-defl*.05,0,Math.max(3,R*.25),28,[224,70,60],14);
+  if(centre){M.cyl('x',L+.2,-defl*.05,0,Math.min(3.2,R*.3),.3,[16,18,22],20)}   // 端面中心孔
   const g=M.done();return g;
+}
+function ckTail(L,D,defl){
+  const M=MB(),dy=-defl*.05,ST=[190,198,210],ST2=[142,150,164],CAST=[56,100,150],CAST2=[44,82,126],DK=[24,28,36],X0=L;
+  const cone=(x0,x1,r0,r1,col,seg)=>{seg=seg||28;for(let i=0;i<seg;i++){const t0=i/seg*Math.PI*2,t1=(i+1)/seg*Math.PI*2;
+    M.quad([x0,dy+r0*Math.cos(t0),r0*Math.sin(t0)],[x1,dy+r1*Math.cos(t0),r1*Math.sin(t0)],[x1,dy+r1*Math.cos(t1),r1*Math.sin(t1)],[x0,dy+r0*Math.cos(t1),r0*Math.sin(t1)],col)}};
+  // 活动顶尖:60° 锥尖(伸进工件中心孔)+ 倒角 + 本体(带轴承环槽)
+  cone(X0-3.2,X0+9,0,6.9,[236,240,246],28);                      // 锥尖
+  cone(X0+9,X0+11.5,6.9,10.2,ST,28);                             // 过渡倒角
+  M.cyl('x',X0+19,dy,0,10.2,15,ST,32);
+  M.cyl('x',X0+21,dy,0,10.7,.9,DK,32);M.cyl('x',X0+25,dy,0,10.7,.9,DK,32);   // 轴承环槽
+  cone(X0+26.5,X0+34,10.2,14,ST2,32);                            // 莫氏锥柄
+  // 尾座套筒(带刻度环)
+  M.cyl('x',X0+52,dy,0,17,36,[170,178,190],40);
+  for(let k=0;k<7;k++)M.cyl('x',X0+37+k*4.8,dy,0,17.2,.5,DK,40);   // 刻度线
+  M.cyl('x',X0+71,dy,0,19,4,ST2,40);                              // 套筒端盖
+  // 尾座体:前壁、铸件、导轨底座
+  M.box(X0+68,dy-42,-27,X0+118,dy+22,27,CAST);
+  M.box(X0+68,dy-42,-27,X0+70,dy+22,27,CAST2);
+  M.box(X0+60,dy-62,-36,X0+128,dy-42,36,[48,58,74]);              // 底座(导轨面)
+  M.box(X0+60,dy-62,-36,X0+128,dy-60,36,[24,28,36]);
+  M.box(X0+84,dy+22,-12,X0+108,dy+27,12,CAST2);                    // 顶部加强
+  // 套筒锁紧手柄
+  M.cyl('z',X0+78,dy+4,30,2.8,18,ST,12);M.cyl('z',X0+78,dy+4,41,5,6,[214,60,50],16);
+  // 后端手轮 + 摇把
+  M.cyl('x',X0+122,dy,0,5,8,ST2,16);
+  M.cyl('x',X0+127.5,dy,0,22,4,[36,42,54],40);M.cyl('x',X0+130.5,dy,0,6,3,ST,20);
+  M.cyl('x',X0+132,dy+16,0,2.4,8,ST,10);M.cyl('x',X0+138,dy+16,0,3.6,6,[214,60,50],14);
+  return M.done();
 }
 function vsBase(){
   const M=MB();M.box(-54,-20,-30,54,-12,30,[86,94,108]);M.box(-54,-12,-30,-26,22,30,[74,82,98]);M.box(-26.5,-12,-24,-26,18,24,[120,128,140]);M.box(-54,-12,-30,54,-9,30,[60,66,80]);M.cyl('x',54,0,0,0.1,1,[0,0,0],4);return M.done();
@@ -4844,7 +4872,7 @@ function showClamp(){
   function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
   const ratio=()=>L.len/L.D,defl=()=>0.05*Math.pow(ratio(),3)*(L.D/30);
   function build(ms){
-    if(L.tab===1){V.groups=[ckChuck(L.D,L.len,L.centre),ckBar(L.D,L.len,L.centre,defl())];{const R=L.D/2;V.hs=CK_PARTS.map((h,i)=>({n:h.n,p:h.n===2?[9,(R+10)*Math.cos(.5),(R+10)*Math.sin(.5)]:h.n===3?[-16,46.9*Math.cos(.5+Math.PI+Math.PI/3-Math.PI),46.9*Math.sin(.5+Math.PI/3)]:h.p,g:h.g,done:false}))}V.view({yaw:.7,pitch:.3,dist:Math.max(230,L.len*1.5+120),tx:L.len/2-5,ty:-4,tz:0},ms||0)}
+    if(L.tab===1){V.groups=[ckChuck(L.D,L.len,L.centre),ckBar(L.D,L.len,L.centre,defl())];if(L.centre)V.groups.push(ckTail(L.len,L.D,defl()));{const R=L.D/2;V.hs=CK_PARTS.map((h,i)=>({n:h.n,p:h.n===2?[9,(R+10)*Math.cos(.5),(R+10)*Math.sin(.5)]:h.n===3?[-16,46.9*Math.cos(.5+Math.PI+Math.PI/3-Math.PI),46.9*Math.sin(.5+Math.PI/3)]:h.p,g:h.g,done:false}))}V.view({yaw:.7,pitch:.3,dist:Math.max(230,L.len*1.5+120)+(L.centre?150:0),tx:L.len/2-5+(L.centre?62:0),ty:-4,tz:0},ms||0)}
     else if(L.tab===2){const gb=vsBase(),gm=vsMove(),gw=vsWork(L.h);gw.off=[0,L.h-31,0];V.groups=[gb,gw,gm];V.hs=VS_PARTS.map(h=>({n:h.n,p:h.p,g:h.g,done:false}));V.view({yaw:.5,pitch:.35,dist:190,tx:0,ty:4,tz:0},ms||0)}
     else{V.hs=[]}
     V.slideG=-1;V.sel=L.sel;V.dirty=true;
