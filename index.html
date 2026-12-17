@@ -3323,7 +3323,7 @@ function showMenu(){
    <h2 style="margin-top:10px">${curMachine==='mill'?'三轴铣床 课程':'数控车床 课程'}</h2>
    <p class="sub">${curMachine==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'} · 完成 ${nd}/${lst.length}</p>${rows}
    <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
-   <div class="btnrow"><button class="btn sec" id="mHub">🔬 3D 实验室与工具 <span style="color:var(--mut);font-size:12px">${LABMOD.hubDone()}/9</span></button></div>
+   <div class="btnrow"><button class="btn sec" id="mHub">🔬 3D 实验室与工具 <span style="color:var(--mut);font-size:12px">${LABMOD.hubDone()}/10</span></button></div>
    <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
   $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
@@ -5098,18 +5098,142 @@ function showDrawing(){
   window.__dr={L,setTab,tab1};
 }
 
-function hubDone(){const p=labProg();return ['cal','tool','mic','dial','set','clamp','cut','tol','draw'].filter(k=>p[k]).length}
+/* ================= 进阶工艺:孔/槽/螺纹 · 刀补与误差修正 · 工艺安排 · 图纸到程序 ================= */
+const AV_OPS=[
+ {k:'drill',zh:'车床钻孔',en:'Drilling on the lathe',
+  tool:'中心钻 → 麻花钻(装在尾座或刀架上),钻头中心必须对准工件中心(X0)。',
+  pts:['先车平端面,再用中心钻点一个小坑,钻头才不会偏。','钻头只能沿 Z 轴进给,X 固定在 0。深孔要「啄钻」:钻一点退出来排屑,可用 G74。','钻尖有一个锥角,孔的有效深度要加上钻尖长度(约 0.3 倍直径)。','转速比车外圆低,大直径钻头转速更低;一定要加切削液。'],
+  code:['T0303 (Ø10 钻头)','G00 X0 Z5','M03 S700','G74 R0.5','G74 Z-30. Q3000 F0.1 (每啄 3 mm)','G00 Z50'],
+  warn:'钻头没对中会把孔钻大、钻头折断;排屑不好也会折断。',
+  sen:'Centre-drill first, then drill along Z only with X fixed at 0. Peck on deep holes (G74) to clear chips, and add the drill point length to the depth.',
+  q:{zh:'车床上用钻头钻孔时,X 应该是多少?',en:'When drilling on a lathe, what should X be?',o:['X0(对准中心)','X10','X 随便'],ok:0,x:'钻头必须在工件中心线上,所以 X0。'}},
+ {k:'bore',zh:'车内孔(镗孔)',en:'Boring',
+  tool:'镗刀(内孔车刀),装在刀架上,刀杆越短越粗越稳。',
+  pts:['先钻出底孔,再用镗刀把孔车到尺寸。孔要比镗刀杆大得多,才能进得去、排得出屑。','刀杆悬伸越长越容易「让刀」(弯),孔会变成喇叭口;悬伸长度最好不超过直径的 4 倍。','退刀时 X 要先往中心方向退(小于孔径),再沿 Z 退出,否则会划伤孔壁。','看不见刀尖,切削参数要比外圆保守;切削液冲屑很重要。'],
+  code:['T0404 (镗刀)','G00 X100 Z50','M03 S900','G00 X19 Z2 (底孔 Ø20,刀在孔里)','G01 X22 F0.1 (先到孔径)','G01 Z-25','G01 X20 (向中心退)','G00 Z2','G00 X100 Z50'],
+  warn:'孔小刀杆细时容易让刀,孔会变成喇叭口;退刀方向要小心。',
+  sen:'Drill a pilot hole, then bore to size with a short, stiff boring bar. Overhang causes deflection and a tapered hole. Retract toward the centre first, then out along Z.',
+  q:{zh:'镗刀的刀杆悬伸太长,最可能的后果是?',en:'A boring bar with too much overhang most likely causes?',o:['孔变成喇叭口、精度差','车得更快','没有影响'],ok:0,x:'悬伸越长刀杆越容易弯曲(让刀),孔会变成锥形或喇叭口。'}},
+ {k:'groove',zh:'切槽',en:'Grooving',
+  tool:'切槽刀(刀片宽 2~4 mm),刀刃与中心线垂直,装得不能高也不能低。',
+  pts:['切槽只沿 X 方向切,不要一边切一边走 Z,否则刀片会折断。','槽比刀宽时分几刀,每刀错开 0.5 mm 左右;槽底可以用 G04 停留 1 秒修光。','进给要小(约 0.05~0.1 mm/r),转速比车外圆低,排屑要好。','螺纹前常切一个「退刀槽」,给螺纹刀留出退刀的空间。'],
+  code:['T0505 (3 mm 切槽刀)','G00 X36 Z-22','M03 S500','G01 X24 F0.05 (切到槽底)','G04 X1.0 (停 1 秒)','G00 X36','G00 X100 Z50'],
+  warn:'切槽刀又薄又脆,进给太大或有振动,刀片马上断。',
+  sen:'Plunge only in X. If the groove is wider than the tool, step over about 0.5 mm. Use a light feed (0.05 to 0.1 mm/rev) and dwell at the bottom. A relief groove is often cut before a thread.',
+  q:{zh:'切槽时刀具应该怎么走?',en:'How should a grooving tool move while cutting?',o:['只沿 X 径向切入','边切入边沿 Z 走','随便'],ok:0,x:'槽刀只能径向(X 方向)切入,边切边走 Z 会折断刀片。'}},
+ {k:'thread',zh:'车螺纹',en:'Threading',
+  tool:'螺纹刀(60° 刀尖),刀尖必须对准中心线并与工件垂直。',
+  pts:['先把外圆车到螺纹大径(比公称直径略小一点),再车螺纹。M20×2.5:螺距 2.5 mm,牙深约 0.65×螺距≈1.62 mm,小径约 Ø16.75。','主轴每转一圈,刀沿 Z 前进一个螺距,所以 F 直接写螺距,必须用「每转进给」。','分很多刀,每刀切深递减;G92 每刀写一行,G76 一条指令自动分层。','转速要低(400~800),起点要在工件外留 3~5 mm 的切入距离,让主轴和进给同步。'],
+  code:['T0606 (螺纹刀)','G00 X100 Z50','M03 S500','G00 X22 Z3 (起点)','G92 X19.1 Z-22 F2.5','X18.5','X17.9','X17.4','X17.0','X16.8','X16.75 (到底)','G00 X100 Z50'],
+  warn:'没有留切入距离、转速太高,螺距会乱牙;每刀切太深容易崩刀。',
+  sen:'Turn the diameter to the major size first. F is the pitch in mm/rev. Cut in many passes of decreasing depth (G92 one line per pass, or G76 automatically). Keep speed low and start 3 to 5 mm before the part.',
+  q:{zh:'车螺纹时 F 后面写什么?',en:'In threading, what does F specify?',o:['螺距(每转进给一个螺距)','每分钟进给','切深'],ok:0,x:'螺纹 F = 螺距,主轴转一圈刀沿 Z 走一个螺距。'}}
+];
+const AV_PROC=[
+ {t:'零件:Ø30 的阶梯轴(带退刀槽和螺纹)',s:['夹持毛坯,伸出适当长度','车端面','粗车外圆','精车外圆并倒角','切退刀槽','车螺纹','去毛刺、检验'],r:['先装夹,再加工。','先车端面,定出 Z0。','先粗后精:粗车去掉大部分余量。','精车外圆到尺寸并倒角,螺纹要在精车后车。','退刀槽在螺纹之前切出。','螺纹放在最后的切削工序。','最后去毛刺和检验。']},
+ {t:'零件:端面带一个 Ø22 孔',s:['夹持毛坯','车端面','钻中心孔','钻底孔','粗镗孔','精镗孔','孔口倒角、检验'],r:['先装夹。','先车端面。','先点中心孔,钻头才不会偏。','先钻出底孔,镗刀才进得去。','先粗后精。','精镗到尺寸。','最后倒角和检验。']}
+];
+function showAdv(){
+  const prog=labProg();
+  const L={tab:1,op:0,seen:{},opq:{},wq:null,wOk:0,pi:0,pstep:0,pdone:{},dstep:0,say:{zh:'',en:''}};
+  modal(`<h2>🛠 进阶工艺 <small style="font-size:13px;color:var(--mut)">Advanced processes</small></h2>
+   <div class="labtabs" style="flex-wrap:wrap"><button data-at="1" class="on">① 孔·槽·螺纹</button><button data-at="2">② 补偿与误差</button><button data-at="3">③ 工艺安排</button><button data-at="4">④ 图纸到程序</button></div>
+   <div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  const code=a=>`<pre style="background:#0f1822;border-radius:10px;padding:10px;font-size:13px;line-height:1.55;overflow:auto;margin:8px 0;color:#9ff0c0">${a.join('\n')}</pre>`;
+  function checkDone(){
+    const a=Object.keys(L.seen).length===4&&AV_OPS.every(o=>L.opq[o.k]===1),b=L.wOk>=3,c=L.pdone[0]&&L.pdone[1],d=L.dstep>=5;
+    if(a&&b&&c&&d&&!prog.adv){labSave('adv');toast('🎉 进阶工艺全部完成!菜单里会打勾',2200)}
+  }
+  /* ① */
+  function tab1(){
+    const o=AV_OPS[L.op];L.seen[L.op]=1;
+    say(o.zh+'。'+o.tool+o.pts.join('')+o.warn,o.sen);
+    $('#labCtl').innerHTML=`<div class="labq" style="flex-wrap:wrap">${AV_OPS.map((x,i)=>`<button class="btn sec${i===L.op?' on':''}" data-op="${i}">${x.zh}</button>`).join('')}</div>`;
+    const qd=L.opq[o.k];
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>${o.zh}</h3><div class="lab-en">${o.en}</div><p>🔧 <b>刀具:</b>${o.tool}</p>${o.pts.map(p=>`<p>• ${p}</p>`).join('')}<p class="lab-why">程序示例(Fanuc 风格,尺寸只作示范):</p>${code(o.code)}<p class="lab-bad">⚠ ${o.warn}</p><p class="lab-en2">${o.sen}</p>
+     <h3 style="margin-top:12px">小测验</h3><p><b>${o.q.zh}</b></p><p class="lab-en2">${o.q.en}</p>${o.q.o.map((t,i)=>{let c='btn sec';if(qd!==undefined){if(i===o.q.ok)c='btn lab-gok';else if(qd===-i-1)c='btn lab-gbad'}return `<button class="${c}" data-oq="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${qd===1?'disabled':''}>${'ABC'[i]}. ${t}</button>`}).join('')}${qd===1?`<p class="lab-ok">✔ ${o.q.x}</p>`:''}</div>`;
+  }
+  /* ② */
+  function newW(){
+    const id=Math.random()<.5,t=id?[22,25,28,32][Math.floor(Math.random()*4)]:[20,25,30,35][Math.floor(Math.random()*4)],e=(1+Math.floor(Math.random()*8))*.01,old=[0,.02,-.03,.05,-.01][Math.floor(Math.random()*5)];
+    const meas=Math.round((id?t-e:t+e)*100)/100;
+    L.wq={id,t,meas,old,done:false,ok:false};panelW();
+  }
+  function panelW(){
+    const q=L.wq,ans=Math.round((q.old+(q.t-q.meas))*1000)/1000;
+    say(q.done?`新的磨损补偿 = ${q.old} + (${q.t} − ${q.meas}) = ${ans}`:`${q.id?'内孔':'外圆'}目标 ${q.t},量出来 ${q.meas.toFixed(2)},现在的 X 磨损补偿是 ${q.old}。新的应该填多少?`,`Target ${q.t}, measured ${q.meas.toFixed(2)}, current X wear ${q.old}. What is the new wear value?`);
+    $('#labCtl').innerHTML='';
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>刀补与磨损补偿</h3>
+     <p>• <b>几何补偿</b>:对刀时得到,告诉机床这把刀的位置。<br>• <b>磨损补偿</b>:加工后根据测量结果做的<b>小修正</b>(每次只改几丝,1 丝 = 0.01 mm)。<br>• 公式:<b>新磨损值 = 旧磨损值 + (目标尺寸 − 实测尺寸)</b>。X 按<b>直径</b>输入,外圆、内孔都一样。</p>
+     <p class="lab-en2">New wear = old wear + (target − measured). X is entered as a diameter.</p>
+     <p class="lab-why">误差原因:刀具磨损、工件热胀、让刀、对刀误差、测量误差(手捏出汗、用力不一样)。尺寸大了能修,<b>车小了就报废了</b>,所以精车先留 0.02~0.05 mm,试切一刀再量。</p>
+     <div class="labprog">练习 · 答对 <b>${L.wOk}/3</b> ${L.wOk>=3?'🎉':''}</div>
+     <p><b>${q.id?'内孔':'外圆'}目标 Ø${q.t}.00,实测 Ø${q.meas.toFixed(2)},现有 X 磨损补偿 ${q.old}。</b>新的 X 磨损补偿应填多少?</p>
+     <div class="labin"><input id="avAns" inputmode="decimal" placeholder="例如 -0.04" autocomplete="off" ${q.done?'disabled':''}><button class="btn" id="avChk" ${q.done?'disabled':''}>检查</button></div>
+     ${q.done?`<p class="${q.ok?'lab-ok':'lab-bad'}">${q.ok?'✔ 答对了!':'✘ 不对。'}新值 = ${q.old} + (${q.t} − ${q.meas.toFixed(2)}) = <b>${ans}</b>。${q.id?'孔小了,要往外多切,所以补偿是正的。':'外圆大了,刀要多进,所以补偿是负的。'}</p><div class="btnrow"><button class="btn" id="avNext">下一题 ›</button></div>`:''}</div>`;
+  }
+  /* ③ */
+  function tab3(){
+    const P=AV_PROC[L.pi],d=L.pdone[L.pi],st=L.pstep;
+    L.shuf=L.shuf&&L.shufFor===L.pi?L.shuf:P.s.map((_,i)=>i).sort(()=>Math.random()-.5);L.shufFor=L.pi;
+    say(d?'顺序全对!':'按正确的加工顺序,依次点下面的工序。',d?'All in the right order!':'Tap the operations in the correct order.');
+    $('#labCtl').innerHTML=`<div class="labq">${AV_PROC.map((x,i)=>`<button class="btn sec${i===L.pi?' on':''}" data-pi="${i}">零件 ${i+1}</button>`).join('')}</div>`;
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>${P.t}</h3><p class="lab-tip">原则:<b>先粗后精</b>、先基准后其他、孔先钻再镗、退刀槽在螺纹前、最后去毛刺检验。</p>
+     <div class="labprog">已排好 <b>${st}/${P.s.length}</b></div>
+     ${P.s.slice(0,st).map((x,i)=>`<div class="labstep ok"><b>✔</b><span>${x}<br><small style="color:var(--mut)">${P.r[i]}</small></span></div>`).join('')}
+     ${d?'':`<p style="margin-top:8px"><b>下一步是哪一个?</b></p>`+L.shuf.filter(i=>i>=st).map(i=>`<button class="btn sec" data-ps="${i}" style="display:block;width:100%;text-align:left;margin-top:6px">${P.s[i]}</button>`).join('')}
+     ${L.pwrong?`<p class="lab-bad">✘ 不是现在:${L.pwrong}</p>`:''}${d?'<p class="lab-ok">✔ 顺序全对!</p>':''}</div>`;
+  }
+  /* ④ */
+  const DS=[
+   ['① 分析图纸','阶梯轴:Ø40 粗段 35 mm,Ø30 h7 细段 25 mm(Ra1.6),右端 C1.5 倒角,台阶处 R2。材料 1045 钢,毛坯用 Ø40 棒料。','Read the drawing: Ø40 × 35, Ø30 h7 × 25 (Ra 1.6), C1.5 chamfer, R2 at the step, 1045 steel, Ø40 bar stock.'],
+   ['② 定工艺顺序','夹持棒料 → 车端面(Z0)→ 粗车 Ø30 段(留 0.5 mm 余量)→ 精车(倒角 + 外圆 + R2 圆角)→ 检验、修正 → 去毛刺。Ø40 段不用车。','Clamp, face, rough the Ø30 section leaving 0.5 mm, finish with chamfer and fillet, inspect and correct, deburr.'],
+   ['③ 选刀具','粗车、精车都可用 80° 菱形刀片外圆刀(T0101);车 R2 圆角要刀尖圆弧半径比 2 小,如 R0.4。','One 80° diamond insert OD tool (T0101) for rough and finish; the nose radius must be smaller than the R2 fillet.'],
+   ['④ 定切削参数','粗车:Vc 120 m/min,Ø40 → S≈950(取 1000),F0.2,切深 2~1.5 mm。精车:Vc 150 m/min,Ø30 → S≈1600(取 1500),F0.1,余量 0.5 mm 分两刀。','Rough: Vc 120, S about 1000, F 0.2. Finish: Vc 150, S about 1500, F 0.1, with 0.5 mm stock left.'],
+   ['⑤ 写程序','见下面的程序示例。尺寸 Ø30 h7 取中间值 29.99。','See the program below. Aim for the middle of the h7 band: 29.99.'],
+   ['⑥ 模拟、检验与修正','先单段、空运行、看有没有撞刀;首件精车留 0.02 再量,按「补偿与误差」那页的公式改磨损补偿,再车到尺寸;最后检验 Ø30 h7、长度 25、Ra1.6。','Dry-run in single block, then cut a trial, measure, adjust wear with the formula, and re-cut. Finally inspect size, length and roughness.']
+  ];
+  const DPROG=['O0100 (SHAFT)','G21 G99 G40','T0101','G00 X100 Z50','M03 S1000','G00 X42 Z0','G01 X-1 F0.1 (车端面)','G00 X42 Z2','G90 X36 Z-25 F0.2 (粗车 Ø36)','X33','X31 (留 0.5 余量)','M03 S1500','G00 X27 Z2','G01 Z0 F0.1','G01 X29.99 Z-1.5 (C1.5 倒角)','G01 Z-23 (Ø30 外圆)','G03 X33.99 Z-25 R2 (R2 圆角)','G01 X42','G00 X100 Z50','M05','M30'];
+  function tab4(){
+    const s=DS[L.dstep];L.dstep=Math.max(L.dstep,0);
+    say(s[0]+'。'+s[1],s[2]);$('#labCtl').innerHTML='';
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">从图纸到成品 · 第 ${L.dstep+1}/${DS.length} 步</div><h3>${s[0]}</h3><p>${s[1]}</p><p class="lab-en2">${s[2]}</p>${L.dstep===4?code(DPROG)+'<p class="lab-tip">这是示例程序,可以回到车床模拟里自己输入试一试。</p>':''}
+     <div class="btnrow">${L.dstep>0?'<button class="btn sec" id="avPrev">‹ 上一步</button>':''}${L.dstep<DS.length-1?'<button class="btn" id="avNx">下一步 ›</button>':'<button class="btn" id="avFin">完成 ✔</button>'}</div></div>`;
+  }
+  function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.at===t));L.pwrong='';if(t===1)tab1();if(t===2){if(!L.wq)newW();else panelW()}if(t===3)tab3();if(t===4)tab4()}
+  $('#ovCard').onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+    if(d.at){setTab(+d.at);return}
+    if(d.op!==undefined){L.op=+d.op;tab1();return}
+    if(d.oq!==undefined){const o=AV_OPS[L.op];if(+d.oq===o.q.ok){L.opq[o.k]=1;sndOk&&sndOk();say(o.q.x,'');checkDone()}else L.opq[o.k]=-(+d.oq)-1;tab1();return}
+    if(d.pi!==undefined){L.pi=+d.pi;L.pstep=L.pdone[L.pi]?AV_PROC[L.pi].s.length:0;L.pwrong='';tab3();return}
+    if(d.ps!==undefined){const P=AV_PROC[L.pi],i=+d.ps;if(i===L.pstep){L.pstep++;L.pwrong='';if(L.pstep===P.s.length){L.pdone[L.pi]=1;sndOk&&sndOk();checkDone()}}else L.pwrong=P.r[L.pstep]?('现在该做的是「'+P.s[L.pstep]+'」。'+P.r[L.pstep]):'';tab3();return}
+    switch(b.id){
+      case 'avChk':{const q=L.wq,v=parseFloat(($('#avAns').value||'').trim().replace(',','.'));if(!isFinite(v)){toast('先输入一个数字',1200);return}const ans=q.old+(q.t-q.meas);q.done=true;q.ok=Math.abs(v-ans)<.0051;if(q.ok){L.wOk++;sndOk&&sndOk();checkDone()}panelW();break}
+      case 'avNext':newW();break;
+      case 'avNx':L.dstep++;tab4();break;case 'avPrev':L.dstep--;tab4();break;
+      case 'avFin':L.dstep=5;checkDone();toast('✔ 这一步完成',1200);break;
+      case 'labPause':togglePause();break;case 'labEn':speakCur('en');break;case 'labZh':speakCur('zh');break}
+  };
+  setTab(1);
+  window.__av={L,setTab,checkDone};
+}
+
+function hubDone(){const p=labProg();return ['cal','tool','mic','dial','set','clamp','cut','tol','draw','adv'].filter(k=>p[k]).length}
 function showHub(){
   const p=labProg();
   const G=[['量具 Gauges',[['cal','游标卡尺','showCaliper','3D'],['mic','千分尺','showMicrometer','3D'],['dial','百分表与找正','showDial','3D']]],
            ['刀具 Cutting tools',[['tool','刀具选择','showTools','3D']]],
            ['操作 Setup',[['set','对刀(车床/铣床)','showSetting','3D'],['clamp','装夹(卡盘/虎钳)','showClamp','3D']]],
-           ['工具 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄']]]];
-  const F={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing};
+           ['工具 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
+  const F={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv};
   modal(`<h2>🔬 3D 实验室与工具</h2><p class="sub">动手学习:每个实验室有「认识 / 动手 / 练习」,完成后打勾。</p>`+G.map(g=>`<h3 style="margin:12px 0 4px">${g[0]}</h3>`+g[1].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join('')).join(''));
   $('#ovCard').onclick=e=>{const b=e.target.closest('button[data-lab]');if(b)F[b.dataset.lab]()};
 }
-return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showHub,hubDone,labProg};
+return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv,showHub,hubDone,labProg};
 })();
 
 boot();
