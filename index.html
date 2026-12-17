@@ -123,6 +123,7 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 .ov{position:fixed;inset:0;z-index:90;background:rgba(5,8,12,.82);display:none;align-items:center;justify-content:center;padding:14px;overflow-y:auto}
 .ov.show{display:flex}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(100%,420px);max-height:92vh;overflow-y:auto}
+.card .mb{position:sticky;top:0;float:right;z-index:10;height:40px;margin:-6px 0 0 8px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#26323f;color:#fff;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .card .mx{position:sticky;top:0;float:right;z-index:10;width:40px;height:40px;margin:-6px -6px 0 8px;border-radius:50%;border:1px solid var(--line);background:#26323f;color:#fff;font-size:20px;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .card h2{margin:0 0 4px;font-size:18px}
 .card p{color:#c6d1dd;font-size:14px;line-height:1.55;margin:6px 0}
@@ -545,7 +546,9 @@ let toastT=0;
 function toast(t,ms){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>el.style.display='none',ms||2200)}
 function modal(html){
   const cid=html.includes('id="mClose"')?'mClose':(html.includes('id="vpClose"')?'vpClose':null);
-  $('#ovCard').innerHTML='<button class="mx" id="mX" aria-label="关闭">✕</button>'+html;
+  const isMenu=html.includes('data-acc="');
+  $('#ovCard').innerHTML='<button class="mx" id="mX" aria-label="关闭">✕</button>'+(isMenu?'':'<button class="mb" id="mBk" aria-label="返回上一页">‹ 返回</button>')+html;
+  if(!isMenu)$('#mBk').onclick=()=>{try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}try{pauseUi(false)}catch(e){}try{if(typeof stopAnim==='function')stopAnim()}catch(e){}closeModal();showMenu()};
   $('#mX').onclick=cid?()=>{const b=document.getElementById(cid); if(b) b.click()}:()=>{try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}try{pauseUi(false)}catch(e){}closeModal()};
   $('#ov').classList.add('show'); $('#ovCard').scrollTop=0;
 }
