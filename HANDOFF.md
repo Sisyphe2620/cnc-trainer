@@ -76,3 +76,7 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 - 热点标注:`makeV3` 用引线+数字(标签排在画面上/下两行,锚点小圆点),不再用圆点遮挡模型
 - 游标卡尺「放大刻度」:2D 矢量正视图 `#calMag`(`mg`/`magDraw`),主尺 1 mm/格、游标 50 格=49 mm,与 `L.open` 同步,单指平移+双指缩放;「读数提示」才高亮对齐线
 新增实验室:写 `showXxx()`,用 `modal()`、`#ovCard` 事件委托,通关时 `labSave('key')`,并把 key 加进 `hubDone()`/`showHub()` 的列表。
+
+
+## 课程表(showMenu)
+6 个大类从上到下排列:车床课程、铣床课程、量具、刀具、操作、工具与工艺;一次只展开一个,点另一个会收拢前一个,记住上次展开的(localStorage `cnc_menu`)。车床/铣床展开时会切换机床。实验室入口来自 `LABMOD.groups()`,新增实验室只需加进 `LAB_GROUPS` 和 `LAB_FN`。

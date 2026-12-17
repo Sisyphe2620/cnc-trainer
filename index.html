@@ -132,6 +132,10 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 .btn.red{background:#d33a3d;color:#fff}
 .btnrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btnrow .btn{flex:1;min-width:110px}
+.acc{margin-top:8px}.acch{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg,#e8eef6);border-radius:12px;padding:12px 12px;font-size:16px;font-weight:700;text-align:left}
+.acc.open .acch{background:var(--amber);color:#201400;border-color:var(--amber)}
+.acch span:first-child{flex:1}.accn{font-size:12px;font-weight:600;opacity:.8}.acch i{font-style:normal;font-size:14px}
+.accb{padding:2px 0 4px}
 .lv{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;background:var(--card2)}
 .lv h3{margin:0;font-size:15px}
 .lv h3 em{font-style:normal;color:var(--green);font-size:12px;margin-left:6px}
@@ -3309,25 +3313,39 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-function showMenu(){
+let menuOpen=null;
+function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
   coach.style.display='none';lastCoachSig='';
-  const lst=COURSE[curMachine], nd=lst.filter(l=>doneLv[l.key]).length;
-  const rows=lst.map((L,i)=>{
+  if(open===undefined){try{open=localStorage.getItem('cnc_menu')||null}catch(e){}
+    if(!open||(open==='lathe'||open==='mill')&&open!==curMachine)open=curMachine}
+  if(open==='none')open=null;
+  if(open==='lathe'||open==='mill'){if(open!==curMachine)setMachine(open)}
+  menuOpen=open;try{localStorage.setItem('cnc_menu',open||'none')}catch(e){}
+  const p=LABMOD.labProg();
+  const lessonRows=m=>COURSE[m].map(L=>{
     const done=doneLv[L.key];
     const btns=L.kind==='theory'?`<button class="btn" data-go="${L.key}" data-md="guide">开始学习</button>`:
       `<button class="btn" data-go="${L.key}" data-md="guide">跟我学</button><button class="btn sec" data-go="${L.key}" data-md="free">自己练</button>`;
     return `<div class="lv"><h3><span class="kd">${KIND_ICON[L.kind]}</span> ${L.title}${done?'<em>✔ 已完成</em>':''}</h3><p>${L.intro}</p><div class="btnrow">${btns}</div></div>`;
   }).join('');
-  modal(`<div class="seg big"><button data-mach="lathe" class="${curMachine==='lathe'?'on':''}">🔧 车床 Lathe</button><button data-mach="mill" class="${curMachine==='mill'?'on':''}">🔧 铣床 Mill</button></div>
-   <h2 style="margin-top:10px">${curMachine==='mill'?'三轴铣床 课程':'数控车床 课程'}</h2>
-   <p class="sub">${curMachine==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'} · 完成 ${nd}/${lst.length}</p>${rows}
-   <p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>
-   <div class="btnrow"><button class="btn sec" id="mHub">🔬 3D 实验室与工具 <span style="color:var(--mut);font-size:12px">${LABMOD.hubDone()}/10</span></button></div>
-   <div class="btnrow"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
+  const sec=(id,title,cnt,body)=>`<div class="acc${open===id?' open':''}"><button class="acch" data-acc="${id}"><span>${title}</span><span class="accn">${cnt}</span><i>${open===id?'▾':'▸'}</i></button>${open===id?`<div class="accb">${body}</div>`:''}</div>`;
+  let html='';
+  for(const m of ['lathe','mill']){
+    const lst=COURSE[m],nd=lst.filter(l=>doneLv[l.key]).length;
+    html+=sec(m,m==='lathe'?'🔧 车床 Lathe 课程':'🔧 铣床 Mill 课程',nd+'/'+lst.length,
+      `<p class="sub">${m==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'}</p>${lessonRows(m)}<p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>`);
+  }
+  for(const g of LABMOD.groups()){
+    const n=g[2].filter(i=>p[i[0]]).length;
+    html+=sec(g[0],g[1],n+'/'+g[2].length,g[2].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join(''));
+  }
+  modal(`<h2 style="margin-bottom:26px">📚 课程与实验室</h2>${html}
+   <div class="btnrow" style="margin-top:12px"><button class="btn sec" id="mVoc">📖 词汇本</button><button class="btn sec" id="mVoice">🎙 选择声音</button><button class="btn sec" id="mXd">📐 X 为什么是直径</button>${LV&&LV.steps?'<button class="btn sec" id="mBack">返回当前课</button>':''}</div>`);
   $$('#ovCard [data-go]').forEach(b=>b.onclick=()=>startLevel(b.dataset.go,b.dataset.md));
-  $$('#ovCard [data-mach]').forEach(b=>b.onclick=()=>{ if(b.dataset.mach!==curMachine){setMachine(b.dataset.mach)} showMenu(); });
-  $('#mHub').onclick=()=>LABMOD.showHub();
+  $$('#ovCard [data-lab]').forEach(b=>b.onclick=()=>LABMOD.run(b.dataset.lab));
+  $('#mVoc').onclick=()=>showVocab(); $('#mXd').onclick=showXDia; $('#mVoice').onclick=showVoicePicker; if($('#mBack')) $('#mBack').onclick=()=>{closeModal();lastCoachSig='';if(G.mode==='guide')enterStep()};
+  $$('#ovCard [data-acc]').forEach(b=>b.onclick=()=>{const id=b.dataset.acc;showMenu(menuOpen===id?'none':id);const el=$('#ovCard [data-acc="'+id+'"]');if(el&&menuOpen===id)el.scrollIntoView({block:'start'})});
 }
 $('#machBtn').onclick=()=>{ setMachine(curMachine==='mill'?'lathe':'mill'); showMenu(); };
 
@@ -5233,7 +5251,12 @@ function showHub(){
   modal(`<h2>🔬 3D 实验室与工具</h2><p class="sub">动手学习:每个实验室有「认识 / 动手 / 练习」,完成后打勾。</p>`+G.map(g=>`<h3 style="margin:12px 0 4px">${g[0]}</h3>`+g[1].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join('')).join(''));
   $('#ovCard').onclick=e=>{const b=e.target.closest('button[data-lab]');if(b)F[b.dataset.lab]()};
 }
-return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv,showHub,hubDone,labProg};
+const LAB_GROUPS=[['gauge','📏 量具 Gauges',[['cal','游标卡尺','showCaliper','3D'],['mic','千分尺','showMicrometer','3D'],['dial','百分表与找正','showDial','3D']]],
+ ['tool','🔪 刀具 Cutting tools',[['tool','刀具选择','showTools','3D']]],
+ ['setup','🧰 操作 Setup',[['set','对刀(车床/铣床)','showSetting','3D'],['clamp','装夹(卡盘/虎钳)','showClamp','3D']]],
+ ['calc','🧮 工具与工艺 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
+const LAB_FN={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv};
+return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv,showHub,hubDone,labProg,groups:()=>LAB_GROUPS,run:n=>LAB_FN[n]()};
 })();
 
 boot();
