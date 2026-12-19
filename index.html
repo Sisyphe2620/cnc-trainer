@@ -3320,7 +3320,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-18 · 对刀卡盘v2';
+const BUILD='12-19 · 程序单';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
@@ -5085,7 +5085,7 @@ function showCutting(){
   }
   function panelQ(){
     const q=L.q;$('#labCtl').innerHTML='';say(q.done?q.exp:`直径 ${q.D} mm,切削速度 ${q.V} m/min,主轴转速 S 应该设多少?`,`Diameter ${q.D} mm, cutting speed ${q.V} m/min. What spindle speed?`);
-    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">练习 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p>直径 <b>${q.D}</b> mm,切削速度 <b>${q.V}</b> m/min。主轴转速 S 应设多少 r/min?(误差 5% 内算对)</p><p class="lab-en2">${L.say.en}</p>
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">练习 · 答对 <b>${Math.min(3,L.qOk)}/3</b> ${L.qOk>=3?'🎉':''}</div><p>直径 <b>${q.D}</b> mm,切削速度 <b>${q.V}</b> m/min。主轴转速 S 应设多少 r/min?(误差 5% 内算对)</p><p class="lab-en2">${L.say.en}</p>
      <div class="labin"><input id="labAns" inputmode="numeric" placeholder="例如 1200" autocomplete="off"><button class="btn" id="cqCheck">检查</button></div>
      ${q.done?`<p class="${q.ok?'lab-ok':'lab-bad'}">${q.ok?'✔ 答对了!':'✘ 不对'}</p><div class="lab-why">${q.exp}</div><div class="btnrow"><button class="btn" id="cqNext">下一题 ›</button></div>`:''}</div>`;
   }
@@ -5160,7 +5160,7 @@ function showTol(){
   function panelQ(){
     const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
     const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
-    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">公差练习 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x}<div class="lab-en2" style="margin-top:6px">${q.xe}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">公差练习 · 答对 <b>${Math.min(3,L.qOk)}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对,正确答案是 '+'ABC'[q.ok]+'。'}</p><div class="lab-why">${q.x}<div class="lab-en2" style="margin-top:6px">${q.xe}</div></div><div class="btnrow"><button class="btn" id="lbNext">下一题 ›</button></div>`:''}</div>`;
   }
   function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.tt===t));if(t===1)tab1();if(t===2)tab2();if(t===3){L.qOk=0;newQ()}}
   $('#ovCard').onclick=e=>{
@@ -5259,7 +5259,7 @@ function showDrawing(){
   function panelQ(){
     svg();const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
     const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
-    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">读图练习 · 答对 <b>${L.qOk}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对。'}${q.x}</p><div class="btnrow"><button class="btn" id="drQn">下一题 ›</button></div>`:''}</div>`;
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">读图练习 · 答对 <b>${Math.min(3,L.qOk)}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了!':'✘ 不对。'}${q.x}</p><div class="btnrow"><button class="btn" id="drQn">下一题 ›</button></div>`:''}</div>`;
   }
   function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.dt===t));if(t===1)tab1();if(t===2){L.st=0;tab2()}if(t===3){L.qOk=0;newQ()}}
   $('#ovCard').onclick=e=>{
@@ -5398,23 +5398,187 @@ function showAdv(){
   window.__av={L,setTab,checkDone};
 }
 
-function hubDone(){const p=labProg();return ['cal','tool','mic','dial','set','clamp','cut','tol','draw','adv'].filter(k=>p[k]).length}
+/* ================= 如何看程序单(加拿大/北美英寸制 setup sheet) ================= */
+const SH_ITEMS=[
+ {n:1,zh:'表头:工单、零件、版本、数量',en:'Header: Job, Part, Rev, Qty',R:[6,36,348,28],P:[352,38],
+  say:'表头。Job # 是这张工单的编号。Part # 和 Rev 要和图纸完全一致,Rev 是图纸版本(A、B、C……)。版本对不上就是废品,因为改版以后尺寸可能全变了。Qty 是要做的数量。',
+  sen:'The header. The job number identifies this order. The part number and revision must match the drawing exactly. A wrong revision means scrap, because dimensions may have changed. Qty is how many parts to make.'},
+ {n:2,zh:'材料和毛坯',en:'Material and stock',R:[6,64,348,28],P:[352,66],
+  say:'材料是 6061-T6 铝合金,毛坯 3.00 × 2.00 × 0.75 英寸。先核对手上的料是不是这个材料、这个尺寸。材料决定刀具、转速和进给;毛坯比成品大一圈,就是留给你加工的余量。',
+  sen:'The material is 6061-T6 aluminum and the stock is 3.00 by 2.00 by 0.75 inches. Check that the material in your hand matches. Material decides the tools, speeds and feeds. The stock is slightly bigger than the finished part to leave material to cut.'},
+ {n:3,zh:'单位、机床、程序号、周期时间',en:'Units, machine, program, cycle time',R:[6,92,348,28],P:[352,94],
+  say:'Units 是 INCH,英寸制,对应程序里的 G20;公制是 G21。机床是 Haas VF-2,加拿大很多车间用 Haas。程序号 O1042,就是要调出来的程序。Cycle time 是每件预计 14 分 30 秒,用来估整批要多久,也能帮你发现运行是不是不正常。',
+  sen:'Units are inch, which is G20 in the program. Metric is G21. The machine is a Haas VF-2. The program number is O1042, the program you call up. Cycle time is the expected 14 minutes 30 seconds per part. It helps you plan the batch and notice when a run looks wrong.'},
+ {n:4,zh:'装夹',en:'Fixturing',R:[6,124,204,82],P:[204,126],
+  say:'装夹图。6 英寸平口虎钳,下面垫 0.500 英寸的垫铁,工件高出钳口 0.40 英寸。这个高度要照着做:露得太多会振动,露得太少刀会碰到钳口。钻通孔时,垫铁要让开钻头的路。夹紧后轻敲工件,让它坐实在垫铁上。',
+  sen:'The fixturing sketch. A 6 inch vise, 0.500 inch parallels underneath, and the stock sticks up 0.40 inch above the jaws. Follow that height. Too much sticks out and it chatters. Too little and the tool hits the jaws. For through holes, keep the parallels clear of the drill path. Tap the part down so it sits on the parallels.'},
+ {n:5,zh:'工件坐标系 G54',en:'Work offset G54',R:[214,124,140,82],P:[348,126],
+  say:'Work offset 是工件坐标系,这里用 G54。X0 Y0 在工件的左前角,Z0 在毛坯的上表面。你要用寻边器或探头,把这三个数设进 G54。北美的铣床常用 G54 到 G59,一个夹具一个。小图里的箭头是 X、Y 的正方向。',
+  sen:'The work offset is G54. X0 Y0 is the front left corner and Z0 is the top of the stock. You set these three values into G54 with an edge finder or a probe. North American mills commonly use G54 to G59, one per fixture. The arrows show the positive X and Y directions.'},
+ {n:6,zh:'刀具号 T、刀长补偿 H、刀径补偿 D',en:'Tool T, length offset H, cutter comp D',R:[6,210,184,102],P:[118,217],r:7,
+  say:'T1 是刀具号,在刀库的第几位。描述写明这把刀:1/2 英寸、三刃、硬质合金立铣刀。H1 是刀长补偿,Tool Length Offset,要先量好刀长输进去。D1 是刀径补偿,Cutter Comp,修尺寸时用。H 和 D 的号码通常和刀号一样。钻头、丝锥用分数英寸、字母或编号表示,比如 #7 钻头。',
+  sen:'T1 is the tool number, the pocket in the magazine. The description names the tool: a half inch, three flute carbide end mill. H1 is the tool length offset, which you measure and enter first. D1 is cutter compensation, used for adjusting sizes. H and D usually match the tool number. Drills and taps may use fractions, letters or numbers, like a number 7 drill.'},
+ {n:7,zh:'转速 RPM 和进给 FEED',en:'Spindle speed and feed',R:[190,210,94,102],P:[221,217],r:7,
+  say:'RPM 是主轴转速,每分钟转数。FEED 是进给,北美写 IPM,每分钟多少英寸;公制是毫米每分钟。攻丝有点特别:进给等于转速除以每英寸牙数。600 转、1/4-20 的丝锥,就是 30 IPM。铝件转速高,所以立铣刀用 6000 转。',
+  sen:'RPM is spindle speed in revolutions per minute. Feed is in IPM, inches per minute. Metric uses millimeters per minute. Tapping is special: feed equals RPM divided by threads per inch. At 600 RPM with a 1/4-20 tap, that is 30 IPM. Aluminum runs fast, so the end mill runs at 6000.'},
+ {n:8,zh:'最深位置 Z MIN',en:'Depth: Z MIN',R:[284,210,70,102],P:[340,217],r:7,
+  say:'Z MIN 是刀尖最低下到哪里,负数就是在 Z0 以下。钻孔的深度要算上钻尖,所以通孔写 -0.900,比板厚 0.75 深一些,保证钻穿。深度写错会撞到夹具,上机前一定要对一遍。',
+  sen:'Z min is the lowest point the tool tip reaches. A negative number is below Z zero. Drill depth must include the drill point, so the through hole is minus 0.900, deeper than the 0.75 plate, to break through. A wrong depth crashes into the fixture, so check it before you run.'},
+ {n:9,zh:'备注与检验要求',en:'Notes and inspection',R:[6,316,348,88],P:[348,318],
+  say:'备注区写特别要求:检查图纸版本、去毛刺、首件检验。First article 就是第一件做完先量,合格才做后面的。第一次运行用单段,快速倍率调到 25%。有些厂把这些写在另一张 traveler 上,先看清楚。',
+  sen:'The notes list special requirements: check the revision, deburr, and first article inspection. First article means you measure the first part and only run the rest if it passes. Run the first time in single block with rapid at 25 percent. Some shops put this on a separate traveler, so read it.'}
+];
+const SH_STEPS=[
+ {zh:'核对工单',en:'Check the job',i:0,t:'拿到单子,先看 Job #、Part #、Rev,和图纸、工艺卡对一遍。',e:'Match the job number, part number and revision with the drawing and traveler.',w:'Rev 不对就停下来问主管。用旧版图纸做,整批都可能报废。',we:'If the revision is wrong, stop and ask your supervisor.'},
+ {zh:'核对材料和毛坯',en:'Check the material and stock',i:1,t:'看手里的料是不是 6061-T6,尺寸是不是 3.00 × 2.00 × 0.75 英寸。',e:'Confirm the material is 6061-T6 and the stock measures 3.00 by 2.00 by 0.75 inches.',w:'用卡尺量一下毛坯。料错了,转速、进给就全不对。',we:'Measure the stock with a caliper. The wrong material means wrong speeds and feeds.'},
+ {zh:'确认单位和程序',en:'Confirm units and program',i:2,t:'单位是 INCH,程序是 O1042,机床是 Haas VF-2。确认机床里调出来的是 O1042。',e:'Units are inch, the program is O1042, the machine is a Haas VF-2. Confirm O1042 is loaded.',w:'英寸程序用公制跑会差 25.4 倍,马上撞机。看程序开头有没有 G20。',we:'Running an inch program in metric is off by 25.4 times, and it crashes. Look for G20 at the top.'},
+ {zh:'按图装夹',en:'Set up the fixture',i:3,t:'按装夹图夹好:6 英寸虎钳,0.500 垫铁,工件高出钳口 0.40 英寸。',e:'Clamp as drawn: 6 inch vise, 0.500 parallels, stock 0.40 inch above the jaws.',w:'钻通孔前,看垫铁会不会挡住钻头。夹好后轻敲让工件坐实。',we:'Check the parallels will not block the drill. Tap the part down so it seats.'},
+ {zh:'设置 G54',en:'Set G54',i:4,t:'用寻边器找 X0 Y0(左前角),碰上表面设 Z0,三个数输进 G54。',e:'Find X0 Y0 at the front left corner with an edge finder, touch the top for Z0, and enter all three into G54.',w:'这就是对刀课里学的寻边。做完后,把刀移到 X0 Y0 看看位置对不对。',we:'This is the edge finding you practiced. Afterwards, move to X0 Y0 and check it looks right.'},
+ {zh:'装刀并设刀长',en:'Load tools and set length',i:5,t:'按 T1 到 T4 把刀装进刀库,量好每把刀的长度,输进 H1 到 H4。',e:'Load T1 to T4 into the magazine, measure each tool length, and enter it into H1 to H4.',w:'刀号装错,等于用钻头去铣平面。装完再核对一遍描述。',we:'A wrong tool in a pocket is a crash waiting to happen. Re-read each description.'},
+ {zh:'检查转速、进给、深度',en:'Check speeds, feeds, depth',i:6,t:'看每把刀的 RPM、FEED、Z MIN,和程序里的 S、F、Z 对一遍,特别是钻孔深度。',e:'Compare RPM, feed and Z min on the sheet with S, F and Z in the program, especially drill depth.',w:'攻丝 F 要等于转速除以每英寸牙数。深度写错就撞夹具。',we:'Tap feed must equal RPM divided by threads per inch. A wrong depth hits the fixture.'},
+ {zh:'首件试切',en:'Run the first article',i:8,t:'单段运行,快速倍率 25%,手放在进给保持上。第一件做完,量好再批量做。',e:'Run in single block with rapid at 25 percent, hand on feed hold. Measure the first part before running the batch.',w:'发现问题马上按 Feed Hold。尺寸偏了就改刀补,不要直接改程序。',we:'Hit feed hold at anything odd. If sizes are off, adjust offsets rather than the program.'}
+];
+const SH_TERMS=[
+ ['Setup sheet','程序单 / 装夹单','把装夹、刀具、坐标、转速进给写在一页纸上'],
+ ['Tool list','刀具清单','每把刀的号码、描述、转速、进给'],
+ ['Job traveler / routing sheet','工艺卡 / 流转卡','跟着这批料走,写每道工序和检验'],
+ ['Op 10 / Op 20','第一道 / 第二道工序','一个零件常分几次装夹,每次是一道工序'],
+ ['Rev (revision)','图纸版本','A、B、C……,对不上要停下问'],
+ ['Work offset (G54)','工件坐标系','工件原点,G54 到 G59'],
+ ['Tool length offset (H)','刀长补偿','每把刀的长度,Z 方向要用'],
+ ['Cutter comp (D)','刀径补偿','修正刀的直径,铣尺寸用'],
+ ['Spindle speed (RPM / S)','主轴转速','每分钟转数'],
+ ['Feed rate (IPM / F)','进给速度','英寸/分钟;公制 mm/min'],
+ ['SFM','表面速度','英尺/分钟,选转速的依据;公制 m/min'],
+ ['Stock / blank','毛坯','加工前的原料'],
+ ['Stick-out','露出量','工件露出钳口(或卡爪)的长度'],
+ ['First article','首件','第一件做完先检验,合格再批量'],
+ ['Thou','千分之一英寸','0.001 in,five thou = 0.005 in'],
+ ['Deburr','去毛刺','break sharp edges 是倒钝锐边']
+];
+const SH_QZ=[
+ {zh:'程序单上 Rev 和图纸的版本对不上,你应该怎么办?',en:'The Rev on the setup sheet does not match the drawing. What do you do?',o:['停下来,问主管或编程员,确认最新版本','差不多,继续做','按旧版图纸做'],ok:0,x:'图纸版本不对,尺寸可能已经改了。继续做可能整批报废,必须先确认。',xe:'The dimensions may have changed. Confirm before running anything.'},
+ {zh:'程序单的 Units 写 INCH,程序里应该是哪个代码?',en:'Units say INCH. Which code goes in the program?',o:['G20','G21','G90'],ok:0,x:'G20 是英寸,G21 是毫米,G90 是绝对坐标。',xe:'G20 is inch, G21 is millimeter, and G90 is absolute mode.'},
+ {zh:'#7 钻头转速 5000 RPM,每转进给 0.005 英寸,F 应该是多少 IPM?',en:'A #7 drill at 5000 RPM with 0.005 in per rev. What feed in IPM?',o:['25','50','5000'],ok:0,x:'进给 = 转速 × 每转进给 = 5000 × 0.005 = 25 IPM。',xe:'Feed equals RPM times feed per revolution: 5000 times 0.005 is 25 IPM.'},
+ {zh:'1/4-20 丝锥转速 600 RPM,攻丝进给应该是多少 IPM?',en:'A 1/4-20 tap at 600 RPM. What feed in IPM?',o:['30','12','120'],ok:0,x:'攻丝进给 = 转速 ÷ 每英寸牙数 = 600 ÷ 20 = 30 IPM,也就是转一圈走一个螺距。',xe:'Tap feed is RPM divided by threads per inch: 600 divided by 20 is 30 IPM, one pitch per turn.'},
+ {zh:'"five thou" 是多少?',en:'How much is "five thou"?',o:['0.005 英寸(约 0.127 mm)','0.05 英寸','0.5 英寸'],ok:0,x:'thou 是千分之一英寸,five thou 就是 0.005 英寸,约 0.127 毫米。',xe:'A thou is 0.001 inch, so five thou is 0.005 inch, about 0.127 millimeter.'},
+ {zh:'进给 72 IPM,大约是多少 mm/min?',en:'A feed of 72 IPM is about how many mm/min?',o:['约 1829','约 2835','约 183'],ok:0,x:'1 英寸 = 25.4 毫米,72 × 25.4 = 1828.8,约 1829 mm/min。',xe:'One inch is 25.4 mm, and 72 times 25.4 is 1828.8, about 1829 mm per minute.'},
+ {zh:'程序单上的 H1 指的是什么?',en:'What does H1 mean on the sheet?',o:['1 号刀的刀长补偿','1 号刀的转速','工件坐标系 1'],ok:0,x:'H 是 Tool Length Offset,刀长补偿。D 才是刀径补偿,G54 是工件坐标系。',xe:'H is the tool length offset. D is cutter comp, and G54 is the work offset.'},
+ {zh:'北美图纸一般用第三角投影,俯视图画在哪里?',en:'North American drawings use third angle projection. Where is the top view?',o:['主视图的上方','主视图的下方','随便放'],ok:0,x:'第三角投影:俯视图在主视图上方,右视图在主视图右边。中国常用第一角,位置相反。',xe:'In third angle projection the top view is above the front view, and the right view is on the right.'},
+ {zh:'首件(First article)是什么意思?',en:'What does first article mean?',o:['第一件做完先检验,合格再做后面的','最后一件要检验','不用检验'],ok:0,x:'首件检验能在整批做完之前发现问题。',xe:'Inspecting the first part catches problems before the whole batch is made.'},
+ {zh:'这张单子的 Z0 设在哪里?',en:'Where is Z0 on this sheet?',o:['毛坯上表面','虎钳底面','钳口上表面'],ok:0,x:'单子写 Z0 = top of stock,所以 Z 对刀要碰毛坯的上表面。',xe:'The sheet says Z0 is top of stock, so you touch off on the top face of the stock.'}
+];
+function shSvg(sel,pick){
+  const T=(x,y,t,o)=>`<text x="${x}" y="${y}" fill="${(o&&o.c)||'#1b1f27'}" font-size="${(o&&o.s)||9}" text-anchor="${(o&&o.a)||'start'}"${o&&o.b?' font-weight="700"':''}>${t}</text>`;
+  const Ln=(x1,y1,x2,y2,c,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c||'#4a5260'}" stroke-width="${w||.8}"/>`;
+  const Rc=(x,y,w,h,f,s,sw)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f||'none'}" stroke="${s||'none'}" stroke-width="${sw||.8}"/>`;
+  const G='#6b7280',B='#4a5260';
+  const cell=(x,y,w,lab,val,o)=>Rc(x,y,w,28,'none',B)+T(x+3,y+8,lab,{s:6.5,c:G})+T(x+3,y+22,val,{s:(o&&o.s)||10,b:1});
+  let g=`<svg viewBox="0 0 360 412" style="width:100%;display:block;background:#101822;border-radius:12px" font-family="Helvetica,Arial,sans-serif">`;
+  g+=Rc(2,2,356,408,'#f3f0e6','#c9c3b0',1);
+  g+=T(8,16,'SETUP SHEET',{s:12,b:1})+T(100,16,'Op 10 of 20',{s:8,c:G})+T(350,14,'Prairie Precision Machining Ltd.',{a:'end',s:7.5,c:G})+T(350,24,'Winnipeg, MB',{a:'end',s:7.5,c:G});
+  g+=cell(6,36,64,'JOB #','24-0187',{s:9})+cell(70,36,112,'PART NAME','MOUNTING BRACKET',{s:9})+cell(182,36,80,'PART #','BRK-1042',{s:9.5})+cell(262,36,36,'REV','B')+cell(298,36,56,'QTY','50');
+  g+=cell(6,64,144,'MATERIAL','6061-T6 ALUMINUM',{s:9})+cell(150,64,204,'STOCK (L x W x H)','3.00 x 2.00 x 0.75 in',{s:9.5});
+  g+=cell(6,92,84,'UNITS','INCH (G20)',{s:9})+cell(90,92,100,'MACHINE','HAAS VF-2',{s:9})+cell(190,92,80,'PROGRAM','O1042',{s:9})+cell(270,92,84,'CYCLE TIME','14:30 / part',{s:9});
+  // 装夹图
+  g+=Rc(6,124,204,82,'none',B)+T(10,133,'FIXTURING',{s:6.5,c:G});
+  g+=Rc(24,190,172,8,'#8a93a3','#4a5260',.7)+Rc(34,156,36,34,'#7d8fa8','#3f4a5c',.8)+Rc(146,156,36,34,'#7d8fa8','#3f4a5c',.8);
+  g+=Rc(76,172,64,18,'#d9b45a','#7a5f1c',.8)+Rc(70,146,76,26,'#c8ced8','#3f4a5c',1)+Rc(70,146,76,3,'#e5e9ef','none',0);
+  g+=Ln(68,146,20,146,'#2b6cb0',.6)+Ln(34,156,20,156,'#2b6cb0',.6)+Ln(24,146,24,156,'#2b6cb0',1)+T(8,142,'0.40 in',{s:7.5,c:'#2b6cb0'});
+  g+=T(10,203,'6 in vise · 0.500 parallels',{s:7.5,c:G});
+  g+=`<circle cx="108" cy="158" r="0" fill="none"/>`+T(86,162,'STOCK',{s:7,c:'#3f4a5c'});
+  // 工件坐标
+  g+=Rc(214,124,140,82,'none',B)+T(218,133,'WORK OFFSET',{s:6.5,c:G})+T(218,156,'G54',{s:17,b:1});
+  g+=Rc(290,144,50,30,'#d8dde6','#3f4a5c',1)+`<circle cx="290" cy="174" r="3" fill="#d03a2f"/>`+Ln(290,174,330,174+0,'#d03a2f',1.2)+Ln(290,174,290,138,'#2f8a4a',1.2)+T(334,178,'X+',{s:7,c:'#d03a2f'})+T(283,137,'Y+',{s:7,c:'#2f8a4a'});
+  g+=T(218,188,'X0 Y0 = front-left corner',{s:7.5})+T(218,199,'Z0 = top of stock',{s:7.5});
+  // 刀具表
+  const cols=[6,28,150,170,190,232,284,354];
+  g+=Rc(6,210,348,14,'#dcd6c2','#4a5260',.8);
+  ['T','DESCRIPTION','H','D','RPM','FEED (IPM)','Z MIN'].forEach((h,i)=>{g+=T(cols[i]+3,220,h,{s:6.5,b:1,c:'#3a414d'})});
+  const rows=[['T1','1/2" 3FL CARBIDE END MILL','H1','D1','6000','72','-0.030'],['T2','3/8" 90° SPOT DRILL','H2','-','4000','16','-0.100'],['T3','#7 (0.201") DRILL, THRU','H3','-','5000','25','-0.900'],['T4','1/4-20 UNC TAP, RIGID','H4','-','600','30','-0.600']];
+  rows.forEach((r,j)=>{const y=224+j*22;g+=Rc(6,y,348,22,'none',B,.6);r.forEach((c,i)=>{g+=T(cols[i]+3,y+14,c,{s:i===1?7.3:8.5,b:i===0||i===6})})});
+  cols.slice(1,7).forEach(x=>{g+=Ln(x,210,x,312,B,.6)});
+  // 备注
+  g+=Rc(6,316,348,88,'none',B)+T(10,326,'NOTES',{s:6.5,c:G});
+  ['1. Verify Rev B against the drawing before running.','2. Deburr all edges, break sharp edges .010 max.','3. Parallels set clear of the drill path.','4. First part: single block, rapid override 25%.','5. First article inspection before running the batch.'].forEach((t,i)=>{g+=T(12,340+i*12,t,{s:8})});
+  g+=T(350,398,'Programmer: J.M.   Date: 2026-12-19',{a:'end',s:6.5,c:G});
+  SH_ITEMS.forEach((h,i)=>{
+    const on=i===sel;
+    if(on)g+=Rc(h.R[0]-1,h.R[1]-1,h.R[2]+2,h.R[3]+2,'rgba(63,209,138,.16)','#1fa86a',2);
+    if(pick)g+=`<g data-h="${i}" style="cursor:pointer"><circle cx="${h.P[0]}" cy="${h.P[1]}" r="${(h.r||9)+(on?1:0)}" fill="${on?'#3fd18a':'#ffb020'}" stroke="#1b1405" stroke-width="1.4"/><text x="${h.P[0]}" y="${h.P[1]+(h.r?3:4)}" text-anchor="middle" font-size="${h.r?9.5:11}" font-weight="700" fill="#1b1405">${h.n}</text></g>`;
+  });
+  return g+'</svg>';
+}
+function showSheet(){
+  const prog=labProg();
+  const L={tab:1,sel:-1,seen:{},st:0,q:null,qOk:0,qi:0,order:[],say:{zh:'',en:''}};
+  modal(`<h2>📋 如何看程序单 <small style="font-size:13px;color:var(--mut)">Reading a setup sheet</small></h2>
+   <p class="lab-tip" style="margin:2px 0 6px">按加拿大、北美车间的习惯:英寸制、英文标注。每家工厂的格式不同,但内容是一样的。</p>
+   <div class="labtabs"><button data-sht="1" class="on">① 认识</button><button data-sht="2">② 上机前 8 步</button><button data-sht="3">③ 术语·单位</button><button data-sht="4">④ 练习</button></div>
+   <div id="shSvg" style="margin-top:8px"></div><div id="labCtl"></div><div id="labPanel"></div>
+   <div class="btnrow" style="flex-wrap:nowrap"><button class="btn sec pbtn" id="labPause" aria-label="暂停/继续朗读" style="flex:0 0 48px;min-width:0;padding-left:0;padding-right:0"><i class="pi pa"></i></button><button class="btn sec" id="labEn" style="flex:1 1 0;min-width:0">🔊 EN</button><button class="btn sec" id="labZh" style="flex:1 1 0;min-width:0">🔊 中文</button></div>`);
+  function say(zh,en){L.say={zh,en}}
+  function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
+  function tab1(){
+    $('#shSvg').innerHTML=shSvg(L.sel,true);$('#shSvg').style.display='';
+    const n=Object.keys(L.seen).length,h=L.sel>=0?SH_ITEMS[L.sel]:null;
+    say(h?h.say:'点图上的数字,一块一块认识程序单。这是一张加拿大风格的英寸制程序单。',h?h.sen:'Tap the numbers on the sheet to learn each block. This is a Canadian style, inch based setup sheet.');
+    $('#labCtl').innerHTML='';
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">已认识 <b>${n}/${SH_ITEMS.length}</b> ${n===SH_ITEMS.length?'✔':''}</div>`+(h?`<h3>${h.n}. ${h.zh}</h3><div class="lab-en">${h.en}</div><p>${h.say}</p><p class="lab-en2">${h.sen}</p>`:`<p>点图上的<b>数字圆点</b>,看每一块写的是什么。</p><p class="lab-en2">Tap a numbered dot to see what each block means.</p>`)+`</div>`;
+  }
+  function tab2(){
+    const s=SH_STEPS[L.st];$('#shSvg').innerHTML=shSvg(s.i,false);$('#shSvg').style.display='';
+    say(s.zh+'。'+s.t+s.w,s.en+'. '+s.e+' '+s.we);$('#labCtl').innerHTML='';
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">第 ${L.st+1}/${SH_STEPS.length} 步 · 拿到单子,上机前要做的事</div><h3>${s.zh}</h3><div class="lab-en">${s.en}</div><p>${s.t}</p><p class="lab-why">⚠ ${s.w}</p><p class="lab-en2">${s.e} ${s.we}</p>
+     <div class="btnrow">${L.st>0?'<button class="btn sec" id="shPrev">‹ 上一步</button>':''}${L.st<SH_STEPS.length-1?'<button class="btn" id="shNext">下一步 ›</button>':'<button class="btn" id="shGo3">看术语和单位 ›</button>'}</div></div>`;
+  }
+  function tab3(){
+    $('#shSvg').innerHTML='';$('#shSvg').style.display='none';
+    say('这一页是程序单上常见的英文词、英寸和毫米的换算,还有北美图纸的投影方式。','This page covers common words on setup sheets, inch and millimeter conversion, and how North American drawings are projected.');$('#labCtl').innerHTML='';
+    $('#labPanel').innerHTML=`<div class="labbox"><h3>常见词 Terms</h3><div style="font-size:13px;line-height:1.5">`+SH_TERMS.map(t=>`<div style="padding:5px 0;border-bottom:1px solid #263243"><b>${t[0]}</b> · ${t[1]}<div class="lab-tip">${t[2]}</div></div>`).join('')+`</div>
+     <h3 style="margin-top:12px">英寸 ⇄ 毫米 Converter</h3><p class="lab-tip">1 in = 25.4 mm。北美常把 1/4 英寸写成 .250,公差写成 ±.005(five thou)。</p>
+     <div style="display:flex;gap:8px;align-items:center;margin:6px 0"><input id="shIn" type="number" inputmode="decimal" step="any" placeholder="in" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #3a4c63;background:#10161d;color:#fff;font-size:16px"><span>in =</span><input id="shMm" type="number" inputmode="decimal" step="any" placeholder="mm" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #3a4c63;background:#10161d;color:#fff;font-size:16px"><span>mm</span></div>
+     <div class="lab-tip" id="shCv">例:0.750 in = 19.05 mm;72 IPM = 1828.8 mm/min;SFM × 0.3048 = m/min。</div>
+     <h3 style="margin-top:12px">第三角投影 Third angle</h3><p>加拿大、美国的图纸用第三角:俯视图在主视图上方,右视图在主视图右边。中国常用第一角,位置是反的。图纸右下角有投影符号,不确定就看符号。</p><p class="lab-en2">North American drawings use third angle projection: the top view is above the front view and the right view is to its right. Check the projection symbol if unsure.</p>
+     <div class="btnrow"><button class="btn" id="shGo4">去练习 ›</button></div></div>`;
+    const a=$('#shIn'),b=$('#shMm');if(a&&b){a.oninput=()=>{const v=parseFloat(a.value);b.value=isNaN(v)?'':(Math.round(v*25.4*1000)/1000)};b.oninput=()=>{const v=parseFloat(b.value);a.value=isNaN(v)?'':(Math.round(v/25.4*10000)/10000)}}
+  }
+  function newQ(){if(!L.order.length||L.qi>=L.order.length){L.order=SH_QZ.map((_,i)=>i).sort(()=>Math.random()-.5);L.qi=0}L.q=Object.assign({},SH_QZ[L.order[L.qi++]],{pick:-1});panelQ()}
+  function panelQ(){
+    $('#shSvg').innerHTML=shSvg(-1,false);$('#shSvg').style.display='';const q=L.q,w=q.pick>=0;$('#labCtl').innerHTML='';if(!w)say(q.zh,q.en);
+    const opts=q.o.map((o,i)=>{let cls='btn sec';if(w){if(i===q.ok)cls='btn lab-gok';else if(i===q.pick)cls='btn lab-gbad'}return `<button class="${cls}" data-qo="${i}" style="text-align:left;display:block;width:100%;margin-top:6px" ${w?'disabled':''}><b>${'ABC'[i]}.</b> ${o}</button>`}).join('');
+    $('#labPanel').innerHTML=`<div class="labbox"><div class="labprog">练习 · 答对 <b>${Math.min(3,L.qOk)}/3</b> ${L.qOk>=3?'🎉':''}</div><p><b>${q.zh}</b></p><p class="lab-en2">${q.en}</p>${opts}${w?`<p class="${q.pick===q.ok?'lab-ok':'lab-bad'}" style="margin-top:8px">${q.pick===q.ok?'✔ 答对了。':'✘ 不对。'}${q.x}</p><p class="lab-en2">${q.xe}</p><div class="btnrow"><button class="btn" id="shQn">下一题 ›</button></div>`:''}</div>`;
+  }
+  function setTab(t){L.tab=t;document.querySelectorAll('.labtabs button').forEach(b=>b.classList.toggle('on',+b.dataset.sht===t));if(t===1)tab1();if(t===2){L.st=0;tab2()}if(t===3)tab3();if(t===4){L.qOk=0;newQ()}}
+  $('#ovCard').onclick=e=>{
+    const hg=e.target.closest('[data-h]');
+    if(hg&&L.tab===1){L.sel=+hg.dataset.h;L.seen[L.sel]=1;tab1();speakCur('zh');if(Object.keys(L.seen).length===SH_ITEMS.length&&!prog.sheetSeen)labSave('sheetSeen');return}
+    const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+    if(d.sht){setTab(+d.sht);return}
+    if(d.qo!==undefined){const q=L.q;if(q.pick>=0)return;q.pick=+d.qo;if(q.pick===q.ok){L.qOk++;sndOk&&sndOk();if(L.qOk===3&&!prog.sheet){labSave('sheet');toast('🎉 看程序单完成!菜单里会打勾',2000)}}say(q.x,q.xe);panelQ();return}
+    switch(b.id){case 'shNext':L.st++;tab2();break;case 'shPrev':L.st--;tab2();break;case 'shGo3':setTab(3);break;case 'shGo4':setTab(4);break;case 'shQn':newQ();break;case 'labPause':togglePause();break;case 'labEn':speakCur('en');break;case 'labZh':speakCur('zh');break}
+  };
+  setTab(1);
+  window.__sh={L,setTab,tab1};
+}
+
+function hubDone(){const p=labProg();return ['cal','tool','mic','dial','set','clamp','cut','tol','draw','sheet','adv'].filter(k=>p[k]).length}
 function showHub(){
   const p=labProg();
   const G=[['量具 Gauges',[['cal','游标卡尺','showCaliper','3D'],['mic','千分尺','showMicrometer','3D'],['dial','百分表与找正','showDial','3D']]],
            ['刀具 Cutting tools',[['tool','刀具选择','showTools','3D']]],
            ['操作 Setup',[['set','对刀(车床/铣床)','showSetting','3D'],['clamp','装夹(卡盘/虎钳)','showClamp','3D']]],
-           ['工具 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
-  const F={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv};
+           ['工具 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['sheet','如何看程序单(加拿大)','showSheet','📋'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
+  const F={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showSheet,showAdv};
   modal(`<h2>🔬 3D 实验室与工具</h2><p class="sub">动手学习:每个实验室有「认识 / 动手 / 练习」,完成后打勾。</p>`+G.map(g=>`<h3 style="margin:12px 0 4px">${g[0]}</h3>`+g[1].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join('')).join(''));
   $('#ovCard').onclick=e=>{const b=e.target.closest('button[data-lab]');if(b)F[b.dataset.lab]()};
 }
 const LAB_GROUPS=[['gauge','📏 量具 Gauges',[['cal','游标卡尺','showCaliper','3D'],['mic','千分尺','showMicrometer','3D'],['dial','百分表与找正','showDial','3D']]],
  ['tool','🔪 刀具 Cutting tools',[['tool','刀具选择','showTools','3D']]],
  ['setup','🧰 操作 Setup',[['set','对刀(车床/铣床)','showSetting','3D'],['clamp','装夹(卡盘/虎钳)','showClamp','3D']]],
- ['calc','🧮 工具与工艺 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
-const LAB_FN={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv};
-return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showAdv,showHub,hubDone,labProg,groups:()=>LAB_GROUPS,run:n=>LAB_FN[n]()};
+ ['calc','🧮 工具与工艺 Tools',[['cut','切削参数小工具','showCutting','🧮'],['tol','公差与图纸','showTol','📐'],['draw','如何看图纸','showDrawing','📄'],['sheet','如何看程序单(加拿大)','showSheet','📋'],['adv','进阶工艺(孔·槽·螺纹·补偿·工艺)','showAdv','🛠']]]];
+const LAB_FN={showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showSheet,showAdv};
+return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,showCutting,showTol,showDrawing,showSheet,showAdv,showHub,hubDone,labProg,groups:()=>LAB_GROUPS,run:n=>LAB_FN[n]()};
 })();
 
 boot();

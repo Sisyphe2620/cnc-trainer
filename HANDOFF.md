@@ -81,3 +81,5 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 ## 课程表(showMenu)
 6 个大类从上到下排列:车床课程、铣床课程、量具、刀具、操作、工具与工艺;一次只展开一个,点另一个会收拢前一个,记住上次展开的(localStorage `cnc_menu`)。车床/铣床展开时会切换机床。实验室入口来自 `LABMOD.groups()`,新增实验室只需加进 `LAB_GROUPS` 和 `LAB_FN`。
 - 切削参数小工具:首次打开自动进入「新手引导」10 步(`CG` 数组,高亮对应控件 `.cprow.hl`),完成后 `cutGuide` 写入 cnc_lab;计算页顶部随时可重新开始。
+
+- 如何看程序单(`showSheet`, key `sheet`/`sheetSeen`):加拿大/北美英寸制 setup sheet(SVG `shSvg`,9 个标注 `SH_ITEMS`),四页:认识 / 上机前 8 步 `SH_STEPS` / 术语·单位(`SH_TERMS`、in⇄mm 换算、第三角投影) / 练习 `SH_QZ`(答对 3 题打勾)。在 LAB_GROUPS 的「工具与工艺」,`hubDone` 现为 11 项。
