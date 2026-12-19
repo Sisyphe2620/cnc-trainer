@@ -3320,7 +3320,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-18 · 寻边器v2';
+const BUILD='12-18 · 对刀卡盘v2';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
@@ -4604,8 +4604,6 @@ function showDial(){
 const ST_FACE=40,ST_ZM=215.37,ST_XM=183.42;
 function stLathe(R0){
   const M=MB();
-  M.cyl('x',-52,0,0,46,24,[110,118,130],44);
-  for(let i=0;i<3;i++){const a=i*2.0944+.5;M.box(-40,Math.sin(a)*34-6,Math.cos(a)*34-6,-30,Math.sin(a)*34+6,Math.cos(a)*34+6,[70,76,88])}
   M.cyl('x',0,0,0,R0,80,[178,186,196],40);
   M.cyl('x',ST_FACE-.02,0,0,R0*.999,.06,[214,220,228],40);
   return M.done();
@@ -4661,7 +4659,8 @@ function showSetting(){
   function say(zh,en){L.say={zh,en}}
   function speakCur(lang){const w=voiceOn;voiceOn=true;if(lang==='en')speakQueue([[L.say.en||'','en-US',.9]]);else speakQueue([[(L.say.zh||'').replace(/<[^>]+>/g,' '),'zh-CN',1]]);voiceOn=w}
   let gTool=stTool(),gMillTop=stFinderTop(),gMillTip=stFinderTip();
-  function sceneL(){V.groups=[stLathe(L.R0),gTool];V.slideG=-1;gTool.off=[L.tx,L.ty,0];V.hs=[];V.overlay=ovL;V.view({yaw:.35,pitch:.22,dist:210,tx:5,ty:8,tz:0},0)}
+  const gChuck=ckChuck(Math.round(L.R0*2*100)/100,40,false);gChuck.off=[-40,0,0];
+  function sceneL(){V.groups=[gChuck,stLathe(L.R0),gTool];V.slideG=-1;gTool.off=[L.tx,L.ty,0];V.hs=[];V.overlay=ovL;V.view({yaw:.35,pitch:.22,dist:300,tx:20,ty:6,tz:0},0)}
   function sceneM(){V.groups=[stBlock(),gMillTop,gMillTip];V.hs=[];V.overlay=ovM;V.view({yaw:.2,pitch:.4,dist:150,tx:20,ty:-5,tz:0},0);millUpd()}
   function ovL(ctx,c,d,proj){
     const s=proj(c,L.tx,L.ty,0),on=L.touchF||L.touchO;ctx.beginPath();ctx.arc(s[0],s[1],(on?8:5)*d,0,7);ctx.fillStyle=on?'#2fbf7a':'rgba(255,80,60,.9)';ctx.fill();
