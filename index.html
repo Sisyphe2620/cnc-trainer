@@ -3320,7 +3320,7 @@ function setMachine(type){
   curMachine=type;try{localStorage.setItem('cnc_mach',type)}catch(e){}
   if(!LV||LV.machine!==type){ LV=null; S=freshState(type); buildPanel(); camSetFor(type); lastScr=''; barCache.pv=-1; mhCache.hv=-1; $('#ttl').innerHTML=(type==='mill'?'CNC 铣床入门教练':'CNC 车床入门教练')+'<small>'+(type==='mill'?'CNC Mill Trainer':'CNC Lathe Trainer')+'</small>'; coach.style.display='none'; lastCoachSig=''; }
 }
-const BUILD='12-17 · 画面拉高不放大';
+const BUILD='12-18 · 寻边器v2';
 let menuOpen=null;
 function showMenu(open){
   if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
@@ -4619,8 +4619,25 @@ function stTool(){
   return M.done();
 }
 function stBlock(){const M=MB();M.box(0,-46,-34,86,0,34,[150,158,170]);M.box(-8,-60,-44,96,-46,44,[70,78,92]);return M.done()}
-function stFinderTop(){const M=MB();M.cyl('y',0,24,0,5,32,[200,206,216],28);M.cyl('y',0,5,0,4.2,6,[170,178,190],24);return M.done()}
-function stFinderTip(){const M=MB();M.cyl('y',0,3.4,0,5,5,[225,160,40],28);return M.done()}
+function stFinderTop(){   // 寻边器上半:柄部(固定不偏)
+  const M=MB(),ST=[206,212,222],ST2=[168,176,190],DK=[70,76,90];
+  M.cyl('y',0,38,0,5,26,ST,32);                              // Ø10 柄
+  for(let y=27;y<50;y+=5.5)M.cyl('y',0,y,0,5.04,.5,[180,188,200],32);   // 磨削纹
+  M.cyl('y',0,25.4,0,4.4,.8,ST2,28);M.cyl('y',0,25.8,0,4.8,.5,ST2,28);  // 底端倒角
+  M.cyl('y',0,51,0,4.4,1,ST2,28);                            // 顶端倒角
+  M.cyl('y',0,24.2,0,6.2,2.2,[120,128,142],32);              // 弹簧座圈(滚花环)
+  for(let k=0;k<12;k++){const a=k/12*Math.PI*2;M.cyl('y',Math.cos(a)*6.2,24.2,Math.sin(a)*6.2,.55,2.2,DK,6)}
+  return M.done()}
+function stFinderTip(){   // 寻边器下半:弹簧 + 金色测头(会偏心/跳开)
+  const M=MB(),GD=[226,168,52],GD2=[168,120,36],DK=[60,52,40],SP=[150,158,170];
+  M.cyl('y',0,.95,0,4.2,.5,GD2,28);M.cyl('y',0,1.5,0,4.7,.7,GD,28);   // 测头底端倒角
+  M.cyl('y',0,.8,0,1.2,.2,DK,12);                                      // 中心点
+  M.cyl('y',0,9.5,0,5,15,GD,32);                                       // Ø10 金色测头
+  for(let y=3;y<15.5;y+=1.1)M.cyl('y',0,y,0,5.07,.45,GD2,32);          // 滚花环
+  M.cyl('y',0,17.4,0,4.6,.8,GD2,28);M.cyl('y',0,18,0,3.6,.6,GD,24);     // 上端收口
+  M.cyl('y',0,21.3,0,1.9,6.5,SP,14);                                   // 弹簧芯
+  for(let y=18.8;y<24.2;y+=1.1)M.cyl('y',0,y,0,2.9,.5,[190,198,210],16);// 弹簧圈
+  return M.done()}
 const ST_QZ=[
  {zh:'为什么对 Z 方向时,要先车一刀端面再碰?',en:'Why face the end of the bar before touching off Z?',o:['端面不平时,零点会不准;车出光面后碰到的才是真正的端面','为了让工件更短','没有特别原因'],ok:0,x:'毛坯端面不平整,刀碰到的只是最高的一点。先车一刀得到平整的面,Z0 才可靠。',xe:'A rough end face is uneven, so the tool only touches its highest point. Face it first, then Z0 is reliable.'},
  {zh:'换了一把新车刀(或者换了刀片),需要重新对刀吗?',en:'You changed to a different tool or insert. Do you need to set it again?',o:['不用,上一把刀的数据还能用','要,每把刀的刀尖位置都不同,各有自己的刀补','只重新对 X,不用对 Z'],ok:1,x:'每把刀的长度、刀尖位置都有差别,必须各自对刀,存在各自的刀补里。换刀片后也要重新对或修正刀补。',xe:'Every tool differs in length and tip position, so each needs its own offset. After an insert change, set it again or correct the offset.'},
