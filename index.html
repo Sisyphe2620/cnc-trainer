@@ -179,7 +179,8 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
 .code{border:1px solid var(--line);border-radius:10px;background:#0b1117;padding:2px 8px;max-height:46vh;overflow-y:auto}
 .cr{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #1d2630}.cr:last-child{border:0}
 .cr code{flex:0 0 46%;font-family:ui-monospace,Menlo,Consolas,monospace;color:#7dffb0;font-size:12px;white-space:pre-wrap;word-break:break-all}
-.cr span{flex:1;font-size:12.5px;color:#c6d1dd;line-height:1.4}
+.program-en{display:block;margin-top:3px;color:#a5d5ff;font:400 13px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.cr span{min-width:0;flex:1;font-size:12.5px;color:#c6d1dd;line-height:1.4}
 .plist{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;margin:2px 0;min-height:88px}
 .plist .pl{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:#b8ffd6;line-height:1.35}
 .plist .pl i{color:#4a8d6c;font-style:normal;margin-right:6px}
@@ -2329,9 +2330,145 @@ const ranOK=()=>S.runDone&&!S.alarm;
 
 /* 程序课(车床/铣床共用): o={key,machine,title,en,intro,goal,code:[[行,说明]...],done,learn,terms,after,init,pre:[steps],sbk}
    sampleFn: 可选, 返回当前应载入的范例(排错课用) */
+const programLineEnglish = new Map([
+  ["程序名(括号里是注释,机器不管)","Program number (comments in parentheses are ignored)"],
+  ["G21 毫米单位;G99 每转进给;G40 取消刀补(开头的“保险”)","G21: mm · G99: feed per rev · G40: cancel nose radius compensation"],
+  ["选 1 号刀、1 号刀补","Select tool 1 and offset 1"],
+  ["快速移到安全位置(离工件远)","Rapid to a safe position clear of the stock"],
+  ["主轴正转,800 转","Start spindle clockwise at 800 rpm"],
+  ["快速到工件前面 2 mm,直径 45(比料大 5)","Rapid to Ø45, 2 mm in front of the face (5 mm over stock diameter)"],
+  ["切入:Z 走到 -1,即车掉 1 mm,每转进 0.15 mm","Feed to Z−1 to remove 1 mm at 0.15 mm/rev"],
+  ["沿端面横向走到中心(X-1 保证车过中心)","Face past the centreline to X−1"],
+  ["快速退出","Rapid retract"],
+  ["回安全位置","Return to a safe position"],
+  ["主轴停","Stop spindle"],
+  ["程序结束,回到开头","End program and rewind"],
+  ["程序名","Program number"],
+  ["公制、每转进给、取消刀补","Metric, feed per rev, compensation off"],
+  ["选刀","Select tool"],
+  ["安全位置","Safe position"],
+  ["主轴转","Start spindle"],
+  ["到工件前面,X42 比料粗","Approach the face at X42, clear of the stock"],
+  ["注释:下面是粗车","Comment: roughing follows"],
+  ["X 到 34(半径方向吃刀 3 mm)","Move to Ø34 for a 3 mm radial depth of cut"],
+  ["车外圆,走 25 mm","Turn the OD for 25 mm"],
+  ["退出","Retract"],
+  ["退回前面","Return in front of the face"],
+  ["注释:精车一刀","Comment: finishing pass"],
+  ["X 到 30","Move to Ø30"],
+  ["车到尺寸,进给更慢,表面更光","Finish to size at a lower feed for a smoother surface"],
+  ["结束","End program"],
+  ["公制、每转进给","Metric, feed per rev"],
+  ["到工件前面","Approach the front face"],
+  ["第一台阶:直径 34(切深 3 mm)","First step: Ø34 (3 mm radial depth)"],
+  ["车 40 mm 长","Turn a 40 mm length"],
+  ["退回","Return"],
+  ["第二台阶:直径 30","Second step: Ø30"],
+  ["车 25 mm 长","Turn a 25 mm length"],
+  ["到倒角起点前方","Approach the chamfer start"],
+  ["走到端面","Move to the end face"],
+  ["倒角:直径+3,Z-1.5,45° 斜线","45° chamfer: increase diameter by 3 mm and move 1.5 mm in −Z"],
+  ["车外圆 Ø30 到 Z-20","Turn Ø30 to Z−20"],
+  ["逆时针圆弧,R2,过渡到 Ø34","Blend into Ø34 with an R2 counterclockwise arc"],
+  ["径向退一点","Retract slightly in X"],
+  ["快速退回","Rapid return"],
+  ["吃刀","Set the depth of cut"],
+  ["车外圆","Turn the outside diameter (OD)"],
+  ["到起点","Move to the start point"],
+  ["循环:X34、Z-30 车一刀,自动退刀回起点","Turn at X34 to Z−30, then retract and return automatically"],
+  ["只改 X:再来一刀,Z 沿用上一行","Repeat at the new X with the same Z"],
+  ["第三刀,到 Ø28","Third pass to Ø28"],
+  ["G00 取消循环,回安全位置","Cancel the cycle and rapid to safety"],
+  ["← 错误 1:开主轴必须给转速 S","← Error 1: missing spindle speed S"],
+  ["← 错误 2:G01 必须有进给速度 F","← Error 2: missing feed rate F for G01"],
+  ["粗车起点","Roughing start"],
+  ["粗车 1:Ø37,长 30","Rough pass 1: Ø37 over 30 mm"],
+  ["粗车 2:Ø34","Rough pass 2: Ø34"],
+  ["粗车 3:前 15 mm 到 Ø31","Rough pass 3: Ø31 over the first 15 mm"],
+  ["精车起点","Finishing start"],
+  ["倒角 2×45°","2 × 45° chamfer"],
+  ["车 Ø30","Turn Ø30"],
+  ["台阶","Cut the shoulder"],
+  ["车 Ø34(已经到尺寸,走一遍光表面)","Finish Ø34 again to smooth the surface"],
+  ["公制、绝对坐标、工件零点 G54、XY 平面","Metric, absolute, G54 work offset, XY plane"],
+  ["换 1 号刀(Ø10 立铣刀)","Load tool 1 (Ø10 end mill)"],
+  ["主轴正转 2000 转","Start spindle clockwise at 2,000 rpm"],
+  ["先抬到安全高度","Raise to clearance height first"],
+  ["快速到工件左前方外面","Rapid beyond the front left corner"],
+  ["下到工件上方 2 mm","Lower to 2 mm above the surface"],
+  ["下刀,铣深 1 mm","Feed down to a depth of 1 mm"],
+  ["向右扫过整个工件","Mill across the full width to the right"],
+  ["向后移 8 mm(刀直径 10,重叠 2 mm)","Step back 8 mm (2 mm overlap with a Ø10 cutter)"],
+  ["向左扫回","Mill back to the left"],
+  ["再向后 8","Step back another 8 mm"],
+  ["向右","Move right"],
+  ["后移","Step back"],
+  ["向左","Move left"],
+  ["最后一道","Final pass"],
+  ["抬刀到安全高度","Retract to clearance height"],
+  ["公制、绝对、G54、XY 平面","Metric, absolute, G54, XY plane"],
+  ["换 1 号刀","Load tool 1"],
+  ["安全高度","Clearance height"],
+  ["到槽起点上方","Position above the slot start"],
+  ["下到上方 2 mm","Lower to 2 mm above the surface"],
+  ["下刀,慢一点(F80)","Plunge at a lower feed (F80)"],
+  ["沿 X 铣槽","Mill the slot along X"],
+  ["抬刀","Retract tool"],
+  ["换刀","Change tool"],
+  ["到凹坑一角的刀心位置","Position the tool centre at a pocket corner"],
+  ["慢速下刀","Plunge slowly"],
+  ["第一道 →","First pass →"],
+  ["后移 5","Step back 5 mm"],
+  ["第二道 ←","Second pass ←"],
+  ["第三道 →","Third pass →"],
+  ["到方框左前角(刀心)","Align tool centre with the front left corner of the path"],
+  ["下刀 4 mm","Plunge 4 mm"],
+  ["沿左边向后","Mill along the left edge toward the back"],
+  ["沿后边向右","Mill right along the back edge"],
+  ["沿右边向前","Mill toward the front along the right edge"],
+  ["沿前边向左,回到起点","Mill left along the front edge to the start"],
+  ["到圆的最右点(圆心 30,30 半径 15)","Move to the rightmost point (centre 30,30, radius 15 mm)"],
+  ["下到上方","Lower to just above the surface"],
+  ["下刀 2 mm","Plunge 2 mm"],
+  ["逆时针整圆:圆心在起点左边 15 mm","Full counterclockwise circle, centre 15 mm left of the start"],
+  ["换 2 号刀(Ø6 钻头)","Load tool 2 (Ø6 drill)"],
+  ["主轴转 1500","Start spindle at 1,500 rpm"],
+  ["钻孔循环:在(15,15)钻到 Z-10,R2 是参考平面,F80","Drill at (15,15) to Z−10, R plane at Z2, feed F80"],
+  ["下一个孔 (45,15)","Next hole (45,15)"],
+  ["下一个孔 (45,45)","Next hole (45,45)"],
+  ["下一个孔 (15,45)","Next hole (15,45)"],
+  ["取消钻孔循环","Cancel drilling cycle"],
+  ["抬到安全高度","Raise to clearance height"],
+  ["下刀","Plunge"],
+  ["铣槽","Mill the slot"],
+  ["绝对位置:方框左前角(刀心)","Absolute position: front left corner of the tool path"],
+  ["切换到增量坐标","Switch to incremental mode"],
+  ["向右再走 30","Move 30 mm right"],
+  ["向后再走 30","Move 30 mm toward the back"],
+  ["向左再走 30","Move 30 mm left"],
+  ["向前再走 30,回到起点","Move 30 mm toward the front to close the square"],
+  ["切回绝对坐标","Restore absolute mode"],
+  ["抬刀(绝对)","Retract in absolute mode"],
+  ["到工件左边外面","Move clear of the left edge"],
+  ["← 错误 1:F2OO 里的字母 O 不是数字 0","← Error 1: F2OO uses letters O instead of zeros"],
+  ["← 错误 2:前面忘了 M03 S2000(开主轴)","← Error 2: M03 S2000 was missing before cutting"],
+  ["1 号刀:立铣刀","Tool 1: end mill"],
+  ["凹坑起点(刀心)","Pocket start (tool centre)"],
+  ["第一道","First pass"],
+  ["第二道","Second pass"],
+  ["第三道","Third pass"],
+  ["换刀前先停主轴","Stop spindle before changing tools"],
+  ["换 2 号刀:Ø6 钻头","Load tool 2: Ø6 drill"],
+  ["钻第一个孔","Drill the first hole"],
+  ["第二个孔","Second hole"],
+  ["第三个孔","Third hole"],
+  ["第四个孔","Fourth hole"],
+  ["抬高","Raise tool"],
+]);
 function codeHtml(o){
-  return `<h2>${o.title}</h2><p>${o.goal}</p>${o.svgPre?SVG[o.svgPre]():''}<p class="sub">下面是本课的程序。左边是机器看的代码,右边是人话:</p><div class="code">`+
-    o.code.map(r=>r[1]===undefined?'':`<div class="cr"><code>${esc(r[0])}</code><span>${r[1]}</span></div>`).join('')+`</div>`+(o.note?`<p class="sub" style="margin-top:8px">${o.note}</p>`:'');
+  const translation = value => value ? `<small class="program-en" lang="en">${esc(value)}</small>` : '';
+  return `<h2>${o.title}${translation(o.en)}</h2><p>${o.goal}${translation(o.goalEn)}</p>${o.svgPre?SVG[o.svgPre]():''}<p class="sub">下面是本课的程序。左边是机器看的代码,右边是人话:${translation('Program on the left, explanation on the right.')}</p><div class="code">`+
+    o.code.map(r=>r[1]===undefined?'':`<div class="cr"><code>${esc(r[0])}</code><span>${r[1]}${translation(programLineEnglish.get(r[1]))}</span></div>`).join('')+`</div>`+(o.note?`<p class="sub" style="margin-top:8px">${o.note}${translation(o.noteEn)}</p>`:'');
 }
 function progLesson(o){
   const sample=o.code.map(r=>r[0]).join('\n');
@@ -2734,23 +2871,27 @@ theory({key:'lathe-5',machine:'lathe',title:'第5课 · 坐标系与 G 代码入
 
 /* --- 6 编程: 车端面 --- */
 progLesson({key:'lathe-6',machine:'lathe',title:'第6课 · 第一个程序:车端面',en:'First Program: Facing',
+ goalEn:'Face off 1 mm to leave the end face at Z−1.',
  intro:'把前面学的写成程序,让机床自己车一刀端面。',
  goal:'写一个程序,把工件端面车平(车掉 1 mm),端面位置变成 Z-1。',
  intro2:'上一课你学了 G00、G01。现在把它们写成一个完整的程序,让机床自己车端面。先看一下程序,点「我看懂了」。',
  terms:['facing','program'],learn:['facing','program','g00','g01','spindlespeed'],
  say:'这个程序先快速移到工件前面,开主轴,然后用 G01 慢慢往里走一毫米,再沿着端面向中心车过去,最后快速退回安全位置。',
  code:[['O0006 (FACING)','程序名(括号里是注释,机器不管)'],['G21 G99 G40','G21 毫米单位;G99 每转进给;G40 取消刀补(开头的“保险”)'],['T0101','选 1 号刀、1 号刀补'],['G00 X100 Z50','快速移到安全位置(离工件远)'],['M03 S800','主轴正转,800 转'],['G00 X45 Z2','快速到工件前面 2 mm,直径 45(比料大 5)'],['G01 Z-1 F0.15','切入:Z 走到 -1,即车掉 1 mm,每转进 0.15 mm'],['G01 X-1','沿端面横向走到中心(X-1 保证车过中心)'],['G00 Z2','快速退出'],['G00 X100 Z50','回安全位置'],['M05','主轴停'],['M30','程序结束,回到开头']],
+ noteEn:'Feed in along Z first, then face across in X.',
  note:'小提醒:先 Z 再 X,是“先切入,再横着车过去”。',
  done:()=>ranOK()&&near(S.faceZ,-1,0.06)});
 
 /* --- 7 编程: 车外圆 --- */
 progLesson({key:'lathe-7',machine:'lathe',title:'第7课 · 车外圆:粗车 + 精车',en:'Turning: Rough & Finish',
+ goalEn:'Turn 25 mm from Z0 to Z−25. Rough to Ø34, then finish to Ø30.',
  intro:'把 Ø40 的料车到 Ø30,长 25 mm。',
  goal:'把外圆车到 Ø30,长度 25 mm(Z0 到 Z-25)。分两刀:先粗车到 Ø34,再精车到 Ø30。',
  intro2:'这一课车外圆。注意:每一刀切得太深刀会崩,所以分成「粗车」和「精车」两刀。',
  terms:['turning','roughing','finishing','depthcut'],learn:['turning','roughing','finishing','depthcut'],
  say:'第一刀粗车到三十四,第二刀精车到三十。每一刀车完,先退 X,再退 Z,避免刮伤已加工表面。',
  code:[['O0007 (TURN D30)','程序名'],['G21 G99 G40','公制、每转进给、取消刀补'],['T0101','选刀'],['G00 X100 Z50','安全位置'],['M03 S800','主轴转'],['G00 X42 Z2','到工件前面,X42 比料粗'],['(ROUGH 粗车)','注释:下面是粗车'],['G00 X34','X 到 34(半径方向吃刀 3 mm)'],['G01 Z-25 F0.15','车外圆,走 25 mm'],['G00 X42','退出'],['G00 Z2','退回前面'],['(FINISH 精车)','注释:精车一刀'],['G00 X30','X 到 30'],['G01 Z-25 F0.1','车到尺寸,进给更慢,表面更光'],['G00 X42','退出'],['G00 X100 Z50','安全位置'],['M05','主轴停'],['M30','结束']],
+ noteEn:'From Ø40 to Ø34, the radial depth of cut is 3 mm, the maximum per pass in this simulator.',
  note:'G00 X34:直径从 40 到 34,半径方向切掉 3 mm——本机限制一刀最多 3 mm,再多会“崩刀”,和真机的道理一样。',
  done:()=>ranOK()&&near(latheD(-10),30,0.06)&&near(latheD(-24),30,0.06)&&near(latheD(-30),40,0.06)});
 
@@ -2772,17 +2913,20 @@ theory({key:'lathe-8',machine:'lathe',title:'第8课 · 转速、进给、切深
 
 /* --- 9 编程: 台阶轴 --- */
 progLesson({key:'lathe-9',machine:'lathe',title:'第9课 · 车台阶轴',en:'Stepped Shaft',
+ goalEn:'Turn a 40 mm length to Ø34. Reduce the first 25 mm to Ø30, leaving 15 mm at Ø34.',
  intro:'一根轴上有两个不同直径的台阶。',
  goal:'车出两个台阶:Ø34 长 40 mm,其中前 25 mm 再车到 Ø30。',
  intro2:'这一课车一根台阶轴:先车 Ø34,再把前面一段车到 Ø30,中间留出一个台阶。',
  terms:['shoulder','turning'],learn:['shoulder','turning','workpiece'],
  say:'先把四十毫米长的一段车到三十四,再把前面二十五毫米车到三十,中间自然就形成台阶。',
  code:[['O0009 (STEPPED SHAFT)','程序名'],['G21 G99 G40','公制、每转进给'],['T0101','选刀'],['G00 X100 Z50','安全位置'],['M03 S800','主轴转'],['G00 X42 Z2','到工件前面'],['G00 X34','第一台阶:直径 34(切深 3 mm)'],['G01 Z-40 F0.15','车 40 mm 长'],['G00 X42','退出'],['G00 Z2','退回'],['G00 X30','第二台阶:直径 30'],['G01 Z-25 F0.15','车 25 mm 长'],['G00 X42','退出'],['G00 X100 Z50','安全位置'],['M05','主轴停'],['M30','结束']],
+ noteEn:'Look for the shoulder at Z−25 in the 3D view.',
  note:'看 3D 画面:Z-25 处有一个台阶,这就是“Shoulder”。',svgPre:'stepShaft',
  done:()=>ranOK()&&near(latheD(-10),30,0.06)&&near(latheD(-30),34,0.06)&&near(latheD(-45),40,0.06)});
 
 /* --- 10 编程: 倒角和圆角 --- */
 progLesson({key:'lathe-10',machine:'lathe',title:'第10课 · 倒角与圆角',en:'Chamfer & Radius',
+ goalEn:'Starting at Ø34, cut a 1.5 × 45° chamfer, turn Ø30 to Z−20 and blend back into Ø34 with an R2 arc.',
  intro:'斜边 G01 和圆弧 G03,是做出圆润零件边缘的基础。',
  goal:'料已粗车到 Ø34。用一个精车程序:端面倒 1.5×45° 的角,把 Ø30 外圆车到 Z-20(从端面起长 20 mm),再用 R2 圆弧过渡回 Ø34。',
  intro2:'这一课加入两个新东西:倒角(用斜着的 G01)和圆角(用 G03 圆弧)。料已经帮你粗车到 Ø34 了。',
@@ -2790,6 +2934,7 @@ progLesson({key:'lathe-10',machine:'lathe',title:'第10课 · 倒角与圆角',e
  init(){preTurn(34,60)},
  say:'倒角就是一条斜线,从 X27 Z0 走到 X30 Z负一点五。圆弧用 G03 逆时针,R2 是圆弧半径。',
  code:[['O0010 (CHAMFER+RADIUS)','程序名'],['G21 G99 G40','公制、每转进给'],['T0101','选刀'],['G00 X100 Z50','安全位置'],['M03 S1000','主轴转'],['G00 X27 Z2','到倒角起点前方'],['G01 Z0 F0.1','走到端面'],['G01 X30 Z-1.5','倒角:直径+3,Z-1.5,45° 斜线'],['G01 Z-20','车外圆 Ø30 到 Z-20'],['G03 X34 Z-22 R2','逆时针圆弧,R2,过渡到 Ø34'],['G01 X36','径向退一点'],['G00 Z2','快速退回'],['G00 X100 Z50','安全位置'],['M05','主轴停'],['M30','结束']],
+ noteEn:'With Z pointing right and X up, G02 is clockwise and G03 counterclockwise. An invalid endpoint or radius can trigger an alarm.',
  note:'G02 = 顺时针圆弧,G03 = 逆时针。从“Z 向右、X 向上”的图上看。圆弧终点和 R 写错,机床会报警。',
  done:()=>ranOK()&&near(latheD(-0.75),28.5,0.25)&&near(latheD(-10),30,0.06)&&latheD(-21)>30.2&&latheD(-21)<33.9&&near(latheD(-30),34,0.06)});
 
@@ -2811,6 +2956,7 @@ theory({key:'lathe-11',machine:'lathe',title:'第11课 · 车刀与刀片(理论
 
 /* --- 12 编程: 安全试运行 --- */
 progLesson({key:'lathe-12',machine:'lathe',title:'第12课 · 试运行:单段、空运行、暂停',en:'Safe Trial Run',
+ goalEn:'Run the program one block at a time in Single Block (SBK). Pause at least three times and finish the program.',
  intro:'新程序第一次怎么放心地跑?',
  goal:'用「单段 SBK」一行一行地试运行程序,至少暂停 3 次,最后完成整个程序。',
  intro2:'真正在车间,第一次运行任何程序都要先试走。这一课练:单段(SBK)、倍率调慢、以及 FEED HOLD。',
@@ -2828,17 +2974,20 @@ const LV12=COURSE_BY_KEY['lathe-12'];LV12.codeStr=LV12.code.map(r=>r[0]).join('\
 
 /* --- 13 编程: G90 固定循环 --- */
 progLesson({key:'lathe-13',machine:'lathe',title:'第13课 · G90 固定循环(省代码)',en:'Canned Cycle G90',
+ goalEn:'Use three G90 passes to turn 30 mm of Ø40 stock down to Ø28.',
  intro:'一条 G90 指令 = 一整套“进刀-车-退刀-回位”。',
  goal:'用 G90 循环,分三刀把外圆从 Ø40 车到 Ø28,长 30 mm。',
  intro2:'粗车要反复“进刀、车、退刀、回位”。G90 把这四步合成一行,后面每次只改 X 就行。',
  terms:['cannedcycle'],learn:['cannedcycle','roughing'],
  say:'第一行 G90 给出 X 三十四、Z 负三十。之后的每一行只写 X,就会重复同样的动作。',
  code:[['O0013 (G90 CYCLE)','程序名'],['G21 G99 G40','公制、每转进给'],['T0101','选刀'],['G00 X100 Z50','安全位置'],['M03 S800','主轴转'],['G00 X42 Z2','到起点'],['G90 X34 Z-30 F0.15','循环:X34、Z-30 车一刀,自动退刀回起点'],['X31','只改 X:再来一刀,Z 沿用上一行'],['X28','第三刀,到 Ø28'],['G00 X100 Z50','G00 取消循环,回安全位置'],['M05','主轴停'],['M30','结束']],
- note:'G90 每次吃刀 3 mm(半径方向 1.5mm)。G00/G01 出现就取消循环。',
+ noteEn:'The first pass reduces the diameter by 6 mm (3 mm radially). Each later pass removes 3 mm on diameter (1.5 mm radially). G00 or G01 cancels the cycle.',
+ note:'本例首刀直径减 6 mm（径向 3 mm），后两刀各减 3 mm（径向 1.5 mm）。G00/G01 出现就取消循环。',
  done:()=>ranOK()&&near(latheD(-15),28,0.06)&&near(latheD(-29),28,0.06)&&near(latheD(-35),40,0.06)});
 
 /* --- 14 编程: 排错 --- */
 progLesson({key:'lathe-14',machine:'lathe',title:'第14课 · 排错:读报警、改程序',en:'Debugging a Program',
+ goalEn:'Run the program and use the alarm line numbers to fix both errors. Turn Ø34 over 20 mm.',
  intro:'程序写错了怎么办?学会看报警、定位错在哪一行。',
  goal:'这个程序有 2 处错误。运行它,看报警指出第几行,修好,最终车出 Ø34、长 20 mm。',
  intro2:'真实工作里,程序常常有错。机床会用报警告诉你错在第几行。这一课故意给你一个有错的程序,练习“看报警→改→再运行”。',
@@ -2846,6 +2995,7 @@ progLesson({key:'lathe-14',machine:'lathe',title:'第14课 · 排错:读报警�
  sampleFn:()=>(S.alarmN||0)===0?LV.bug1:LV.fixed,
  say:'运行后报警会告诉你第几行出错。按 RESET 清除报警,回到 EDIT 模式,点载入范例得到修正版,或者自己改。',
  code:[['O0014 (FIX ME)','程序名'],['G21 G99 G40','公制、每转进给'],['T0101','选刀'],['G00 X100 Z50','安全位置'],['M03','← 错误 1:开主轴必须给转速 S'],['G00 X42 Z2','到工件前面'],['G01 X34','← 错误 2:G01 必须有进给速度 F'],['G01 Z-20','车外圆'],['G00 X42','退出'],['G00 X100 Z50','安全位置'],['M05','主轴停'],['M30','结束']],
+ noteEn:'Alarm numbers here refer to program lines on screen. Fix the first error to see the next one.',
  note:'报警里的行号,是你屏幕里程序的行号。错误 1 修好才会看到错误 2。',
  pre:[],
  runText:'按 <b>CYCLE START</b>。机床会在出错的那一行报警。看清楚报警写了什么,按 <b>RESET</b>,再回到 EDIT 修改(「载入范例」会给出修正后的版本),保存后重新运行,直到成功。',
@@ -2858,6 +3008,7 @@ progLesson({key:'lathe-14',machine:'lathe',title:'第14课 · 排错:读报警�
 
 /* --- 15 综合 --- */
 progLesson({key:'lathe-15',machine:'lathe',title:'第15课 · 综合:加工一根阶梯轴',en:'Final Project: Stepped Shaft',
+ goalEn:'Turn 15 mm at Ø30 with a 2 × 45° end chamfer, then 15 mm at Ø34. Leave the rest at Ø40.',
  intro:'把前面所有知识连起来:粗车、精车、倒角、台阶。',
  goal:'加工:Ø30 长 15 mm(端部倒 2×45° 角)、Ø34 长 15 mm、其余保持 Ø40。',
  intro2:'这是车床部分的毕业设计。程序比较长,但每一段你都见过:G90 粗车,然后用精车路径走出倒角和台阶。',
@@ -3017,17 +3168,20 @@ theory({key:'mill-6',machine:'mill',title:'第6课 · 铣床 G 代码基础(理�
 
 /* --- 7 铣平面 --- */
 progLesson({key:'mill-7',machine:'mill',title:'第7课 · 第一刀:铣平面',en:'First Program: Face Milling',
+ goalEn:'Face mill 1 mm off the entire top surface to Z−1.',
  intro:'用 Ø10 立铣刀把工件上表面铣平,铣掉 1 mm。',
  goal:'把整块工件的上表面铣掉 1 mm(深度 Z-1),整个面均匀。',
  intro2:'第一个铣床程序:来回扫过整个上表面。每一道比刀的直径窄一点(8 mm),保证没有漏掉的地方。',
  terms:['faceMilling','safeZ','stepdown'],learn:['faceMilling','safeZ','endmill'],
  say:'先抬到安全高度,移到工件左前方,下刀到负一,然后一行一行来回扫过去,最后抬刀停主轴。',
  code:[['O0107 (FACE MILL)','程序名'],['G21 G90 G54 G17','公制、绝对坐标、工件零点 G54、XY 平面'],['T1 M06','换 1 号刀(Ø10 立铣刀)'],['M03 S2000','主轴正转 2000 转'],['G00 Z50','先抬到安全高度'],['G00 X-8 Y4','快速到工件左前方外面'],['G00 Z2','下到工件上方 2 mm'],['G01 Z-1 F200','下刀,铣深 1 mm'],['G01 X68 F300','向右扫过整个工件'],['G01 Y12','向后移 8 mm(刀直径 10,重叠 2 mm)'],['G01 X-8','向左扫回'],['G01 Y20','再向后 8'],['G01 X68','向右'],['G01 Y28','后移'],['G01 X-8','向左'],['G01 Y36','后移'],['G01 X68','向右'],['G01 Y44','后移'],['G01 X-8','向左'],['G01 Y52','后移'],['G01 X68','向右'],['G01 Y58','最后一道'],['G01 X-8','向左'],['G00 Z50','抬刀到安全高度'],['M05','主轴停'],['M30','结束']],
+ noteEn:'Watch the top view at the upper left. Each pass darkens the machined area.',
  note:'左上角俯视图里能看到刀一道道扫过去,铣过的地方颜色变深。',
  done:()=>{ if(!ranOK()) return false; let ok=0,bad=0; for(let i=0;i<MILL.nx*MILL.ny;i++){const h=S.hf[i]; if(near(h,-1,0.05)) ok++; else bad++;} return bad<=MILL.nx*MILL.ny*0.01; }});
 
 /* --- 8 铣槽 --- */
 progLesson({key:'mill-8',machine:'mill',title:'第8课 · 铣直槽',en:'Milling a Slot',
+ goalEn:'Mill a straight slot 10 mm wide and 3 mm deep from X10 to X50 at Y30.',
  intro:'槽的宽度 = 刀的直径。刀沿一条线走,就铣出一条槽。',
  goal:'在工件中间铣一条宽 10 mm、深 3 mm、从 X10 到 X50 的直槽(位置 Y30)。',
  intro2:'这一课铣一条槽。注意:刀要先垂直下到槽的起点(下刀),再沿线走,最后抬刀。',
@@ -3053,45 +3207,53 @@ theory({key:'mill-9',machine:'mill',title:'第9课 · 转速、进给、切深(�
 
 /* --- 10 型腔 --- */
 progLesson({key:'mill-10',machine:'mill',title:'第10课 · 铣矩形凹坑(型腔)',en:'Milling a Pocket',
+ goalEn:'Mill a central 20 × 20 mm pocket 3 mm deep, spanning X20–40 and Y20–40.',
  intro:'用来回扫的路径,铣出一块凹下去的矩形。',
  goal:'在工件中间铣一个 20×20 mm、深 3 mm 的方形凹坑(X20~40,Y20~40)。',
  intro2:'凹坑(Pocket)就是把一块区域整个铣掉。刀比凹坑小,所以要来回走几趟。',
  terms:['pocket','stepdown'],learn:['pocket','stepdown'],
  say:'刀心只需要在二十五到三十五之间走,因为刀的半径五毫米会向外扩出去,正好铣出二十乘二十的凹坑。',
  code:[['O0110 (POCKET)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['M03 S2000','主轴转'],['G00 Z50','安全高度'],['G00 X25 Y25','到凹坑一角的刀心位置'],['G00 Z2','下到上方 2 mm'],['G01 Z-3 F80','慢速下刀'],['G01 X35 F200','第一道 →'],['G01 Y30','后移 5'],['G01 X25','第二道 ←'],['G01 Y35','后移 5'],['G01 X35','第三道 →'],['G00 Z50','抬刀'],['M05','主轴停'],['M30','结束']],
+ noteEn:'The tool centre travels from 25 to 35 on both axes. Its 5 mm radius extends the pocket from 20 to 40.',
  note:'刀心走 X25~35、Y25~35,刀半径 5,所以铣出的凹坑是 X20~40、Y20~40。',
  done:()=>ranOK()&&near(hfH(30,30),-3,0.05)&&near(hfH(23,23),-3,0.05)&&near(hfH(37,37),-3,0.05)&&near(hfH(15,30),0,0.05)&&near(hfH(45,30),0,0.05)});
 
 /* --- 11 外轮廓 --- */
 progLesson({key:'mill-11',machine:'mill',title:'第11课 · 铣外轮廓(凸台)',en:'Contour Milling',
+ goalEn:'Mill 4 mm down around a 40 × 40 mm boss spanning X10–50 and Y10–50.',
  intro:'绕着方块外面走一圈,留下中间的凸台。',
  goal:'铣出一个 40×40 的方形凸台(X10~50,Y10~50),四周铣低 4 mm。',
  intro2:'这是轮廓铣削(Contour)。刀沿着要保留的形状的外面走一圈。刀心路径要比轮廓外移一个刀半径(5 mm)。',
  terms:['contour','stepdown'],learn:['contour','safeZ'],
  say:'刀心沿着 X5 到 X55 的方框走一圈,刀的半径五毫米刚好贴着凸台的边,凸台就是 X10 到 X50。',
  code:[['O0111 (CONTOUR)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['M03 S2000','主轴转'],['G00 Z50','安全高度'],['G00 X5 Y5','到方框左前角(刀心)'],['G00 Z2','下到上方 2 mm'],['G01 Z-4 F80','下刀 4 mm'],['G01 Y55 F150','沿左边向后'],['G01 X55','沿后边向右'],['G01 Y5','沿右边向前'],['G01 X5','沿前边向左,回到起点'],['G00 Z50','抬刀'],['M05','主轴停'],['M30','结束']],
+ noteEn:'G41 and G42 provide cutter radius compensation so you need not calculate the offset path by hand.',
  note:'手动算“刀心路径 = 轮廓 + 刀半径”很麻烦,真实机床有刀具半径补偿(G41/G42),后面理论课会讲。',
  done:()=>ranOK()&&near(hfH(30,30),0,0.05)&&near(hfH(5,30),-4,0.05)&&near(hfH(55,30),-4,0.05)&&near(hfH(30,5),-4,0.05)&&near(hfH(30,55),-4,0.05)});
 
 /* --- 12 圆弧 --- */
 progLesson({key:'mill-12',machine:'mill',title:'第12课 · 圆弧:铣圆环槽',en:'Arcs: Circular Groove',
+ goalEn:'Mill a circular groove centred at (30,30) with a 15 mm tool path radius, 10 mm width and 2 mm depth.',
  intro:'G02/G03 让刀走圆弧,I、J 给出圆心位置。',
  goal:'在工件中心(30,30)铣一个半径 15 mm 的圆环形槽,深 2 mm(槽宽 10)。',
  intro2:'这一课练圆弧指令 G03(逆时针)。圆心位置用 I、J 告诉机床:它们是“圆心相对于起点”的偏移。',
  terms:['g02','slot'],learn:['g02','slot'],
  say:'从圆右边的点出发,圆心在起点左边十五毫米,所以 I 等于负十五,J 等于零。终点还是起点,走完就是一个整圆。',
  code:[['O0112 (CIRCLE GROOVE)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['M03 S2000','主轴转'],['G00 Z50','安全高度'],['G00 X45 Y30','到圆的最右点(圆心 30,30 半径 15)'],['G00 Z2','下到上方'],['G01 Z-2 F80','下刀 2 mm'],['G03 X45 Y30 I-15 J0 F150','逆时针整圆:圆心在起点左边 15 mm'],['G00 Z50','抬刀'],['M05','主轴停'],['M30','结束']],
+ noteEn:'G02 traces the same groove clockwise, reversing the direction of travel.',
  note:'如果改成 G02,圆就是顺时针走。想一想:铣出来的槽一样吗?(一样,只是方向相反。)',
  done:()=>ranOK()&&near(hfH(45,30),-2,0.05)&&near(hfH(30,45),-2,0.05)&&near(hfH(15,30),-2,0.05)&&near(hfH(30,15),-2,0.05)&&near(hfH(30,30),0,0.05)});
 
 /* --- 13 钻孔 --- */
 progLesson({key:'mill-13',machine:'mill',title:'第13课 · 钻孔 G81',en:'Drilling Cycle G81',
+ goalEn:'Drill four Ø6 holes 10 mm deep at (15,15), (45,15), (45,45) and (15,45).',
  intro:'换成钻头,一条 G81 钻出一个孔。',
  goal:'用 Ø6 钻头在 (15,15)、(45,15)、(45,45)、(15,45) 四处各钻一个 10 mm 深的孔。',
  intro2:'钻孔也是固定循环:G81 一行就包括“快速到位 → 下钻 → 退出”。后面的孔只写位置就行。别忘了先换 T2 钻头。',
  terms:['drill','hole','cannedcycle'],learn:['drill','hole','cannedcycle'],
  say:'换二号钻头,G81 给出孔的位置、孔底深度、还有参考平面 R。后面只写下一个孔的 X、Y。最后 G80 取消循环。',
  code:[['O0113 (DRILL)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T2 M06','换 2 号刀(Ø6 钻头)'],['M03 S1500','主轴转 1500'],['G00 Z50','安全高度'],['G81 X15 Y15 Z-10 R2 F80','钻孔循环:在(15,15)钻到 Z-10,R2 是参考平面,F80'],['X45','下一个孔 (45,15)'],['Y45','下一个孔 (45,45)'],['X15','下一个孔 (15,45)'],['G80','取消钻孔循环'],['G00 Z50','抬到安全高度'],['M05','主轴停'],['M30','结束']],
+ noteEn:'This drill cuts axially only. G81 retracts it before moving to the next hole.',
  note:'钻头只能上下动,不能横向铣。切换孔的位置时,G81 会自动先抬起来再横移。',
  done:()=>ranOK()&&near(hfH(15,15),-10,0.1)&&near(hfH(45,15),-10,0.1)&&near(hfH(45,45),-10,0.1)&&near(hfH(15,45),-10,0.1)&&near(hfH(30,30),0,0.05)});
 
@@ -3112,6 +3274,7 @@ theory({key:'mill-14',machine:'mill',title:'第14课 · 刀补:长度与半径(�
 
 /* --- 15 试运行 --- */
 progLesson({key:'mill-15',machine:'mill',title:'第15课 · 试运行:单段、空运行',en:'Safe Trial Run (Mill)',
+ goalEn:'Run the slot program in Single Block (SBK). Pause at least three times and finish milling the slot.',
  intro:'铣床新程序第一次运行:空运行 + 单段 + 慢速倍率。',
  goal:'用「单段 SBK」把铣槽程序一行一行走,至少暂停 3 次,最后铣出槽。',
  intro2:'铣床撞车的代价更大。第一次运行任何新程序,先单段、慢速倍率。真机上还会抬高 Z 的零点做“空运行”。',
@@ -3127,17 +3290,20 @@ progLesson({key:'mill-15',machine:'mill',title:'第15课 · 试运行:单段、�
 
 /* --- 16 增量编程 --- */
 progLesson({key:'mill-16',machine:'mill',title:'第16课 · G91 增量编程',en:'Incremental Programming',
+ goalEn:'Use G91 to mill a square groove 2 mm deep. Follow a 30 × 30 mm path from (15,15) through (45,15), (45,45) and (15,45), then return to the start.',
  intro:'用 G91 铣一个方框槽:只写“再走多远”。',
  goal:'用 G91 增量方式,铣一个 30×30 的方框形槽(刀心路径 (15,15)→(45,15)→(45,45)→(15,45)→回到起点),深 2 mm。',
  intro2:'前面都是 G90 绝对坐标。G91 是“从现在位置再走多远”,适合重复的图形。',
  terms:['g91','g90','slot'],learn:['g91','g90','slot'],
  say:'先用 G90 到起点,再切换 G91,方框每条边只写走多长,最后切回 G90 抬刀。',
  code:[['O0116 (G91 SQUARE)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['M03 S2000','主轴转'],['G00 Z50','安全高度'],['G00 X15 Y15','绝对位置:方框左前角(刀心)'],['G00 Z2','下到上方 2 mm'],['G01 Z-2 F80','下刀'],['G91','切换到增量坐标'],['G01 X30 F200','向右再走 30'],['G01 Y30','向后再走 30'],['G01 X-30','向左再走 30'],['G01 Y-30','向前再走 30,回到起点'],['G90','切回绝对坐标'],['G00 Z50','抬刀(绝对)'],['M05','主轴停'],['M30','结束']],
+ noteEn:'In G91, Z50 means move up another 50 mm. Restore G90 before the absolute retract.',
  note:'小心:G91 以后 Z50 就变成“再向上 50”。所以抬刀前必须先写 G90 切回来。',
  done:()=>ranOK()&&near(hfH(30,15),-2,0.05)&&near(hfH(45,30),-2,0.05)&&near(hfH(30,45),-2,0.05)&&near(hfH(15,30),-2,0.05)&&near(hfH(30,30),0,0.05)});
 
 /* --- 17 排错 --- */
 progLesson({key:'mill-17',machine:'mill',title:'第17课 · 排错:语法错误与撞刀',en:'Debugging (Mill)',
+ goalEn:'Use the simulator alerts to fix a syntax error and a missing spindle start. Mill the slot 3 mm deep.',
  intro:'铣床程序写错,有的会报警,有的会直接撞刀。',
  goal:'这个槽程序有 2 处错误(一个格式错误、一个忘了开主轴)。运行、看报警/撞刀提示、改好,铣出 3 mm 深的槽。',
  intro2:'一类错误是“格式错”,机床会直接报警指出第几行。另一类是逻辑错,比如忘了开主轴——机床不报警,但刀一碰工件就“崩”。',
@@ -3159,6 +3325,7 @@ progLesson({key:'mill-17',machine:'mill',title:'第17课 · 排错:语法错误�
 
 /* --- 18 综合 --- */
 progLesson({key:'mill-18',machine:'mill',title:'第18课 · 综合:带凹坑和四个孔的板',en:'Final Project: Plate',
+ goalEn:'Mill a 20 × 20 mm pocket 3 mm deep at X20–40 and Y20–40. Drill Ø6 holes 10 mm deep at (8,8), (52,8), (52,52) and (8,52).',
  intro:'铣床毕业设计:换两把刀,先铣凹坑,再钻孔。',
  goal:'完成:中间 20×20×3 的凹坑(X20~40,Y20~40),以及四个角各一个 Ø6×10 的孔 (8,8)、(52,8)、(52,52)、(8,52)。',
  intro2:'把前面学的串起来:T1 立铣刀铣凹坑,然后换 T2 钻头钻四个孔。注意换刀前要 M05 停主轴。',
