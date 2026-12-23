@@ -107,7 +107,7 @@ header .ttl small{display:block;font-weight:400;color:var(--mut);font-size:10px}
 #cTerm:empty{display:none}
 #coach details{margin-top:4px;font-size:12.5px;font-weight:400}
 #coach summary{color:#8a5a00;font-weight:600;cursor:pointer}
-#coach .act{display:flex;align-items:center;justify-content:space-between;margin-top:5px;gap:8px}
+#coach .act{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:5px;gap:8px}
 #coach .next{border:0;background:var(--amber);color:#201400;font-weight:800;border-radius:10px;padding:6px 14px;font-size:13px}
 #coach .ok{border:0;background:#2e9e4f;color:#fff;font-weight:800;border-radius:10px;padding:6px 12px;font-size:13px}
 #coach .fail{margin-top:3px;font-size:12.5px;color:#c0182a;font-weight:800}
@@ -274,7 +274,7 @@ textarea#edTa{width:100%;height:40vh;background:#04100a;color:#7dffb0;border:1px
   <div class="chips" id="cChips"></div>
   <div id="cTerm"></div>
   <details id="cWhy"><summary>为什么这样做?</summary><div id="cWhyTx"></div></details>
-  <div class="act"><button class="free" id="cAnim" style="display:none">📐 看动画讲解</button><button class="free" id="cFree">我想自己试 →</button><button class="ok" id="cOk">✔ 确定</button><button class="next" id="cNext">下一步 ›</button></div>
+  <div class="act"><button class="free" id="cAnim" style="display:none">📐 看动画讲解</button><button class="free" id="cRetry" style="display:none">↻ 重做本步</button><button class="free" id="cFree">我想自己试 →</button><button class="ok" id="cOk">✔ 确定</button><button class="next" id="cNext">下一步 ›</button></div>
 </div>
 <div id="toast"></div>
 <div class="ov" id="ov"><div class="card" id="ovCard"></div></div>
@@ -1276,7 +1276,7 @@ function gate(id){
   if(!ok){
     if(G.hideSt){G.hideSt=null;lastCoachSig=''}
     const nm=stepTargets(st).slice(0,2).map(i=>{const e=elOf(i);return e?'「'+e.textContent.replace(/\s+/g,' ').trim()+'」':''}).filter(Boolean).join('、');
-    nudgeCoach(nm?'现在请按发亮的黄色按钮:'+nm:'现在请先按发亮的黄色按钮');
+    nudgeCoach(nm?'现在请按发亮的黄色按钮:'+nm:needOk(st)?(st.dyn?st.dyn()+' · ':'')+'调好后松手，点「确定」':'请按本步说明操作');
   }
   return ok;
 }
@@ -1307,7 +1307,21 @@ function setTxtLang(l){
   const st=coachStep(); if(st) $('#cText').innerHTML=coachHtml(st);
   $('#cSpeakEn').classList.toggle('on',l==='en');$('#cSpeakZh').classList.toggle('on',l==='zh');
 }
+let checkpoint=null;
+$('#cRetry').onclick=()=>{
+  if(!checkpoint||checkpoint.owner!==G||checkpoint.idx!==G.idx||G.mode!=='guide')return;
+  active=pending=null;
+  S=structuredClone(checkpoint.state);S.jog=null;
+  curSteps().forEach((s,i)=>s._done=checkpoint.done[i]);
+  G.hideSt=null;lastScr=lastCoachSig=viewSig=goalSig='';
+  barCache.pv=mhCache.hv=-1;
+  enterStep();
+};
 function enterStep(){
+  if(G.mode==='guide'&&!recovery()){
+    checkpoint=null;
+    try{checkpoint={owner:G,idx:G.idx,state:structuredClone(S),done:curSteps().map(s=>s._done)}}catch(e){console.warn(e)}
+  }
   G.okSince=0;G.hint=false;$('#cFail').textContent='';
   const st=activeStep(); if(!st) return;
   (st.terms||[]).forEach(k=>{seen[k]=true});saveProg();
@@ -1323,6 +1337,7 @@ function enterStep(){
 }
 let lastCoachSig='';
 function renderCoach(force){
+  $('#cRetry').style.display=G.mode==='guide'&&checkpoint?.owner===G&&checkpoint.idx===G.idx?'':'none';
   const st=coachStep();
   if(!st||!LV){coach.style.display='none';lastCoachSig='';return}
   const idxTxt=G.mode==='guide'&&!recovery()?`第 ${G.idx+1}/${LV.steps.length} 步`:(recovery()?'⚠ 出了点状况':'提示');
@@ -3128,7 +3143,7 @@ theory({key:'mill-4',machine:'mill',title:'第4课 · 工件坐标 G54 与装夹
  seq.push({t:'do',target:A('pos'),text:'按 <b>POS</b> 回位置页。',why:'',terms:[],check:()=>S.page==='pos'});
  seq.push({t:'do',target:()=>[S.mode!=='HANDLE'&&'m-HANDLE',S.axis!=='Z'&&'ax-Z'].filter(Boolean),ids:A('m-HANDLE','ax-Z'),text:'<b>最后找 Y0</b>。选 HANDLE 和 Z 轴,先把刀抬高。',why:'',terms:[],check:()=>S.mode==='HANDLE'&&S.axis==='Z'});
  seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'让 <b>ABS Z 大于 10</b>。',why:'',terms:[],check:()=>S.zm-S.off.z>=10,dyn:()=>'ABS Z = '+f3(S.zm-S.off.z)});
- seq.push({t:'do',target:()=>[S.mode!=='JOG'&&'m-JOG',S.axis!=='X'&&'ax-X'].filter(Boolean),ids:A('m-JOG','ax-X','jog+','jog-'),text:'JOG + X 轴:把刀移到工件中间位置,<b>ABS X 在 20~40</b>。',why:'这时 X 已经对过刀,ABS X 是准确的。',terms:[],check:()=>{const x=S.xm-S.off.x;return S.mode==='JOG'&&S.axis==='X'&&x>=20&&x<=40&&!S.jog},allow:A('jog-','jog+'),dyn:()=>'ABS X = '+f3(S.xm-S.off.x)});
+ seq.push({t:'do',target:()=>S.mode!=='JOG'?['m-JOG']:S.axis!=='X'?['ax-X']:S.xm-S.off.x<20?['jog+']:S.xm-S.off.x>40?['jog-']:[],ids:A('m-JOG','ax-X','jog+','jog-'),text:'JOG + X 轴:把刀移到工件中间位置,<b>ABS X 在 20~40</b>。',why:'这时 X 已经对过刀,ABS X 是准确的。',terms:[],check:()=>{const x=S.xm-S.off.x;return S.mode==='JOG'&&S.axis==='X'&&x>=20&&x<=40&&!S.jog},allow:A('jog-','jog+'),dyn:()=>{const x=S.xm-S.off.x;return 'ABS X = '+f3(x)+' · '+(S.mode!=='JOG'?'选 JOG':S.axis!=='X'?'选 X':x<20?'按住 JOG +':x>40?'按住 JOG −':S.jog?'松开方向键':'点「确定」')}});
  seq.push({t:'do',target:A('ax-Y'),text:'选 <b>Y</b> 轴。',why:'',terms:['yaxis'],check:()=>S.axis==='Y'});
  seq.push({t:'do',target:A('jog-'),text:'按住 <b>−</b>,让刀到工件<b>前面外面</b>(俯视图里刀在工件下方约 8~15 mm)再松手。',why:'前面 = 靠近操作者,Y 变小。',terms:[],check:()=>{const y=ph('y');return y>=-16&&y<=-8&&!S.jog},allow:A('jog-','jog+'),dyn:()=>{const y=ph('y');return y>-8?'还没到前面,继续 −':(y<-16?'太远了,按 +':'现在松手')}});
  seq.push({t:'do',target:A('sp-cw'),text:'主轴正转。',why:'',terms:[],check:()=>S.spindle});
