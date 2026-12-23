@@ -2,16 +2,63 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>铣床实操 · 01 / Work offsets</title>
+<title>铣床实操 · 3D / VMC 02</title>
 <style>
 *{box-sizing:border-box}body{background:#10171e;color:#edf4f8;margin:0 auto;padding:12px 10px 40px;max-width:840px;font:14px/1.5 system-ui,sans-serif}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}a,summary{color:#9cd5ff}header{margin-bottom:12px}header b{letter-spacing:2px;color:#ffc451}button,select{font:inherit;color:inherit;border:1px solid #415060;background:#253343;border-radius:7px;padding:8px 6px;min-height:40px;touch-action:manipulation;cursor:pointer}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}select{max-width:100%;font-size:15px}main{display:grid;gap:12px}section,details{background:#192430;border:1px solid #31404f;padding:12px;border-radius:12px;margin-bottom:10px}summary{cursor:pointer}h2{font-size:16px;margin:5px 0}p{margin:6px 0}small{color:#a9c2d7;display:block;font-size:12px}nav{margin:8px 0}nav>*{flex:1;font-size:13px}#hint{color:#ffcf67}#tip{background:#402e12;color:#ffdb8c;padding:8px;border-radius:6px}#tip:empty,#report:empty{display:none}.panel{border-radius:14px;background:#394552;box-shadow:inset 0 2px #64707a;padding:10px;align-self:start}.plate{color:#ffcb48;font:bold 12px monospace;letter-spacing:1px;margin:0 1px 8px}.lcd{background:#c8dcce;color:#112c39;border:5px solid #1a2229;border-radius:6px;padding:6px;font:600 14px/1.45 ui-monospace,monospace;font-variant-numeric:tabular-nums}.status{background:#204258;color:white;padding:4px;font-size:12px}table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(11px,3.2vw,15px)}td,th{padding:4px 2px;border-bottom:1px solid #93ab9f}th:first-child{text-align:left}.sel{background:#ffd34c;color:#112534;outline:1px solid #815522}.screen{min-height:204px;overflow-wrap:anywhere}.screen p{white-space:pre-wrap}.entry{border-top:1px solid #678074;margin-top:4px;background:#e3eee3;padding:4px;overflow-wrap:anywhere}.msg{font-size:13px;min-height:25px;color:#ffda92;padding:5px 0}.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:7px 0}.keys button{font:bold 14px monospace;border:1px solid #171d23;border-radius:5px;box-shadow:0 3px #1c242c,inset 0 1px #ffffff40;padding:0 1px;min-width:0;background:linear-gradient(#eef1f1,#bbc1c4);color:#12212f}.keys .dark{background:linear-gradient(#354453,#222e39);color:white;font-size:12px}.keys .soft{background:#172532;color:#e8faf6;font-size:clamp(10px,2.6vw,12px)}.keys .on{color:#92ffbe;box-shadow:inset 0 3px #53da92,0 3px #19242e}.keys .start{background:#147147;color:white}.keys .stop{background:#a83c32;color:white}.keys button.mark,.mark{outline:3px solid #ffbd32;outline-offset:1px}.keys .wide{grid-column:span 2}.badge{color:#91e3c3}#report{padding:10px;background:#14222a;border-left:3px solid #67c6a7;overflow-wrap:anywhere}svg{width:100%;display:block}#read{font-family:monospace;color:#a6eed2}footer{margin-top:12px;color:#9fb1bf;font-size:12px}@media(min-width:740px){main{grid-template-columns: .87fr 1.13fr}}@media(max-width:370px){body{padding:6px}.panel{padding:6px}.keys .dark{font-size:10px}nav>*{font-size:12px}.lcd{font-size:12px}}
 @media(max-width:739px){.msg{position:sticky;top:0;z-index:3;background:#263340;padding:7px;border-radius:5px}.keys{gap:6px}.panel{padding-bottom:14px}#quick{display:flex;gap:6px;margin-top:10px}#quick button{flex:1}}@media(min-width:740px){#quick{display:none}}
+</style><style>
+body{max-width:1190px;background:radial-gradient(circle at 25% 0,#243544,#0b1219 65%);padding-top:6px}
+header{margin:2px 0 8px}main{grid-template-columns:minmax(0,1fr);align-items:start}
+#scene{background:#091319;position:sticky;top:0;z-index:6;border-radius:12px;overflow:hidden;border:1px solid #476071;box-shadow:0 6px 18px #0006}
+#cnc{width:100%;height:clamp(146px,26svh,280px);display:block;touch-action:none;cursor:grab}
+#cameras{display:flex;gap:3px;padding:4px;background:#192a36}
+#cameras button{flex:1;min-height:30px;font-size:12px;padding:3px}
+#live{font:600 clamp(10px,3vw,14px) monospace;color:#89f2d9;padding:6px;white-space:pre;text-align:center}
+#alarm{position:absolute;top:6px;left:8px;color:#ffdf8b;font:600 12px monospace;background:#14222cdb;border-radius:5px;padding:4px 6px;pointer-events:none}
+.panel{min-width:0;background:linear-gradient(120deg,#485665,#273340);padding:10px;border:1px solid #5b7186}
+.lcd{background:#dce7e4;border:7px solid #1f2b35;box-shadow:inset 0 0 12px #51759270}
+.status{background:#057674;white-space:pre-wrap}
+.plate{font-size:12px;padding-top:4px}
+.keys{gap:6px}.keys button{font-size:13px;min-height:36px}
+#pad{grid-template-columns:repeat(8,minmax(0,1fr))}
+#pad button{font-size:clamp(10px,2.7vw,13px)}
+#machine{background:#172f45;padding:8px;border:1px solid #7797a8;border-radius:6px;margin-top:12px}
+#move,#modes,#aux{grid-template-columns:repeat(6,minmax(0,1fr))}
+#move button{font-size:15px;touch-action:none}
+#aux button,#modes button{font-size:11px}
+#station{grid-template-columns:repeat(3,1fr)}
+#cluster{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;align-items:center;padding:8px 0;border:1px solid #536d80}
+#cluster label{display:block;font:11px monospace;color:#d1e0eb}
+#cluster input{width:94%;accent-color:#f8be4f}#cluster output{display:block;color:#ffd379}
+#wheel,#estop{aspect-ratio:1;width:min(97%,106px);border-radius:50%;margin:auto;touch-action:none}
+#wheel{background:repeating-conic-gradient(#bfcccf 0 1deg,#18232b 1deg 6deg);padding:9px;box-sizing:border-box;border:3px solid #10191f;cursor:grab}
+#wheel div{border-radius:50%;background:radial-gradient(circle at 30% 28%,#455563,#111a23);height:100%;position:relative}
+#wheel div:after{content:'';position:absolute;top:9%;left:41%;height:22%;width:22%;border-radius:50%;background:#ccd4dd;box-shadow:1px 3px 3px #000}
+#estop{border:7px solid #f6c72c;background:radial-gradient(circle at 36% 30%,#ff6c5b,#ae0013 70%);box-shadow:0 4px #10191f,inset 0 -6px #810914;font:bold 12px monospace}
+#estop.hit{box-shadow:inset 0 6px 12px #470508;transform:translateY(4px)}
+#msg{position:static;color:#ffdc7d}
+#read{font-size:12px}#goal{font-size:15px}
+#guide{margin:0;padding:8px 10px}#guide nav{margin:4px 0}
+#guide select{max-width:78%}
+#soft{grid-template-columns:repeat(5,1fr)}
+#mode{min-width:0}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(425px,.92fr);grid-template-rows:auto 1fr}#scene{grid-column:1;grid-row:1;position:static}#cnc{height:clamp(300px,45vh,580px)}#guidebox{grid-column:1;grid-row:2;position:sticky;top:8px}.panel{grid-column:2;grid-row:1/3}#quick{display:flex;gap:8px;margin-top:8px}#quick button{flex:1}}
+@media(max-width:859px){main{gap:7px}body{max-width:560px}#quick{display:flex;gap:4px;margin-top:8px}#quick button{flex:1}details{margin:4px 0;padding:6px 10px}button{scroll-margin-top:calc(26svh + 105px)}}
+@media(max-height:520px){#scene{position:relative}}
+@media(max-width:370px){#machine,.panel{padding:4px}#aux button,#modes button,#pad button{font-size:9px}.keys{gap:4px}}
 </style>
-<header><a href="./">‹ 课程</a><b>VMC / 01</b><span>铣床实操</span></header>
-<main><div>
-<section>
+
+<header><a href="./">‹ 课程</a><b>VMC / 02 · 3D</b><span>铣床实操</span></header>
+<main><div id="scene">
+<canvas id="cnc" aria-label="三维加工区，拖动旋转，双指缩放"></canvas>
+<div id="alarm"></div><div id="live"></div>
+<div id="cameras"><button data-cam="iso">刀尖</button><button data-cam="all">整机</button><button data-cam="top">俯视</button><button data-cam="front">正视</button><button data-cam="in">＋</button><button data-cam="out">−</button></div>
+</div><div id="guidebox">
+<section id="guide">
+<button id="demo" style="background:#126556;color:white;width:100%;margin-bottom:6px">▶ 观看三维铣槽演示 · 进入第 5 课</button>
+
 <div class="line"><select id="mode" aria-label="课程">
-<option>01　工件找零 · G54</option><option>02　第二工位 · G55</option><option>03　刀长与磨损 · H01</option><option>04　独立考核 · Setup</option></select><button id="reset">重练</button></div>
+<option>01　工件找零 · G54</option><option>02　第二工位 · G55</option><option>03　刀长与磨损 · H01</option><option>04　独立考核 · Setup</option><option>05　铣槽演示 · Slot</option></select><button id="reset">重练</button></div>
 <h2 id="goal"></h2><small id="en"></small>
 <div id="read"></div>
 <nav><button id="undo">退一步</button><button id="retry">重做本步</button><button id="hint">提示下一步</button></nav>
@@ -19,46 +66,253 @@
 </section>
 <details id="drawing"><summary>图纸与测量单 · Setup sheet</summary>
 <svg viewBox="0 0 300 135" role="img" aria-label="俯视图，左前角为原点，中心检查点 X30 Y20"><g fill="none" stroke="#8daabb"><rect x="65" y="22" width="150" height="100" fill="#2b4355"/><path d="M65 17V7M215 17V7M65 12H120M160 12H215M220 22H234M220 122H234M229 22V57M229 87V122"/><path d="M65 122V50m-4 6 4-6 4 6M65 122H150l-6-4m6 4-6 4" stroke="#70dfba"/><circle cx="140" cy="72" r="7"/><path d="M128 72h24M140 60v24"/></g><circle cx="65" cy="122" r="4" fill="#ffc651"/><g fill="#dbecff" font-size="11"><text x="133" y="16">60</text><text x="224" y="76">40</text><text x="20" y="125">X0 Y0</text><text x="49" y="48">Y+</text><text x="154" y="119">X+</text><text x="151" y="67">30,20</text><text x="87" y="39">Z0 顶面</text></g></svg>
-<p id="job"></p><small>单位 mm · 左前上角为原点。测量站提供各面附近的预定位快照。X、Y 用 Ø10 模拟寻边器，Z 用已标定的基准面读数，与 T1 刀长分开。</small>
+<p id="job"></p><small>单位 mm · 左前上角为原点。辅助定位可自动抬起后靠近各面。X、Y 用 Ø10 模拟寻边器，Z 用已标定的基准面读数，与 T1 刀长分开。</small>
 <p>刀具单 · T1 / H01　长度 125.400　磨损 −0.020</p>
-<p>验证程序只检查坐标和刀长，虚拟检查点为 X30 Y20 Z10。无切削。</p>
+<p>第 1–4 课为空行程检查，目标 X30 Y20 Z10。第 5 课使用预设 G54 和 H01，模拟 Ø10 立铣刀在 Y20 从 X10 到 X50 铣深 3 mm。</p>
 </details>
 <details><summary>面板说明 · Controls</summary><p>本练习参考 FANUC 0i-MF 的按键与菜单概念。白键输入，深色键切换功能，屏幕下的软键随页面改变。OFS/SET → WORK → 方向键选栏 → 键入轴名和坐标 → MEASUR。OFS/SET → OFFSET → GEOM 或 WEAR → 数值 → INPUT。CAN 删除末位。方向键移动表格光标。黄色底色是光标，金色外框是主动请求的提示。</p>
-<p>测量站的「左侧 / 前侧 / 顶面」载入模拟快照，位置在接触前 1 mm。练习用 ± 键按 0.5 mm 步进。接触后 MEASUR 用机床读数减去输入的工件坐标。刀补页 INPUT 替换数值，几何长度和磨损相加。</p>
-<p>程序页用 O 号检索内置程序。MEM 为自动模式，SBK 为单段，START 每次验证一段。RESET 退出程序验证，保留已写入的值。练习切换或重练会重新载入题目。</p></details>
+<p>左侧、前侧、顶面为教学辅助键，完成定位后点按对应轴，JOG 100% 每次 0.5 mm，按住连续移动。HANDLE 模式用 AXIS 选轴，STEP 切换每格 0.001 / 0.01 / 0.1 mm，拖动手轮。REF 返回模拟参考点。MEASUR 按已标定探头计算，Z 轴自动扣除 125.380 mm 标定长度。刀补页 INPUT 替换数值，几何长度和磨损相加。</p>
+<p>画面与进给为教学加速，主轴旋转为示意。程序页用 O 号检索内置程序。MEM 为自动模式，SBK 为单段，START 每次验证一段。MDI 支持 G54–G59、G90、G91 和单行 G00 / G01 空行程。键入后按 INPUT，再按 START。未标定工位也可选中，请先检查 POS。REL0 仅清零相对显示。第 5 课关闭 SBK 可连续运行。HOLD 暂停，START 继续。倍率为 0 时相应运动暂停。RESET 退出程序验证，保留已写入的值。练习切换或重练会重新载入题目。</p></details>
+<details><summary>视角与机床 · SVL-2517SX-F</summary><p>整机视角固定在机座。刀尖视角跟随刀具。拖动旋转，双指缩放。上方 XYZ 显示机床坐标，POS 查看工件坐标。X、Y 正移时工作台反向运动。</p><p>参考 <a href="https://sharp-industries.com/wp-content/uploads/2019/09/Sharp-SVL-2500-Series.pdf">Sharp 产品册</a> 的面板分区和行程。键位、联锁、探头、夹具和程序为教学模型。模拟器已上电，切换练习会重新装夹。</p></details>
 </div>
 <div class="panel"><div class="plate line"><span>0i-MF · TRAINING</span><span>3 AXIS / MM</span></div>
 <div class="lcd"><div class="status line" id="status"></div><div class="screen" id="screen"></div><div class="entry" id="entry"></div></div>
 <div id="soft" class="keys"></div><div class="msg" role="status" id="msg"></div>
 <div id="pad" class="keys"></div>
-<div class="plate">MEASUREMENT STATION · 模拟测量站</div>
+<div id="machine">
+<div class="plate line"><span>VMC　/　MACHINE CONTROL</span><span id="lamp"></span></div>
+<div id="modes" class="keys"></div>
+<div id="aux" class="keys"></div>
+<div id="move" class="keys"></div>
+<div id="cluster">
+<div><button id="estop" data-key="E-STOP">EMERGENCY<br>STOP</button><small>急停 / 解锁</small></div>
+<div><div id="wheel"><div></div></div><small id="wheeltext">MPG · X</small></div>
+<div><label>FEED <output id="fo"></output><input type="range" min="0" max="150" step="10" value="100" id="feed"></label><label>RAPID <output id="ro"></output><input type="range" min="5" max="100" step="5" value="25" id="rapid"></label><label>SPINDLE <output id="so"></output><input type="range" min="50" max="120" step="10" value="100" id="spin"></label></div>
+</div>
+<div class="keys" id="mpg"></div>
+<div id="run" class="keys"></div>
+<div class="plate">TRAINER · 模拟辅助定位 / 自动抬刀再靠近</div>
 <div id="station" class="keys"></div>
-<div class="plate">MACHINE · 程序验证</div>
-<div id="run" class="keys"></div><div id="quick"><button data-key="undo">退一步</button><button data-key="retry">重做本步</button><button data-key="hint">提示下一步</button></div></div></main>
+</div>
+<div id="quick"><button data-key="undo">退一步</button><button data-key="retry">重做本步</button><button data-key="hint">提示下一步</button></div></div></main>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,report,passed;
 const copy=x=>JSON.parse(JSON.stringify(x));
-const target=()=>[54,55,54,56][lesson], origin=g=>[-420000+(g-54)*80000,-210000,-150000], contact=a=>[-5000,-5000,0][a];
+let dirty=true;
+const target=()=>[54,55,54,56,54][lesson], origin=g=>[-420000+(g-54)*80000,-210000,-300000], contact=a=>[-5000,-5000,0][a];
 const prog=g=>'O10'+g;
-const blocks=g=>['G90 G'+g,'G00 G43 H01 Z10.','X30. Y20.','M30'];
+const blocks=g=>slot()?['G90 G54','G00 G43 H01 Z10.','X10. Y20.','M03 S1200 M08','G01 Z-3. F80','X50. F200','G01 Z10.','M05 M09','M30']:['G90 G'+g,'G00 G43 H01 Z10.','X30. Y20.','M30'];
 const row=g=>s.work[g], correct=(g,a)=>row(g)[a]===origin(g)[a];
 function reset(){
+ if(s&&(s.emergency||s.path.length)){ $('mode').selectedIndex=lesson;notice='先解除急停并复位或等待移动结束';render();return }
  lesson=$('mode').selectedIndex;
- s={work:{},tools:Array.from({length:6},()=>[0,0]),page:'POS',active:54,r:0,c:0,t:0,w:0,face:-1,gap:1000,buf:'',program:null,mem:false,sbk:false,line:0,trace:'',done:false};
+ s={probe:!slot(),p:here(),rel:here(),incremental:false,mdi:'',trail:[],path:[],light:true,emergency:false,alarm:'',rpm:0,cool:false,mode:'JOG',inc:10,axis:0,feed:100,rapid:25,spin:100,h:true,depth:0,length:0,work:{},tools:Array.from({length:6},()=>[0,0]),page:'POS',active:54,r:0,c:0,t:0,w:0,face:-1,gap:1000,buf:'',program:null,mem:false,sbk:false,line:0,trace:'',done:false};
  for(const g of groups)s.work[g]=[0,0,0];
- if(lesson===1||lesson===2)s.work[54]=origin(54);
- if(lesson<2)s.tools[0]=[125400,-20];
+ refreshFace();if(slot()||lesson===1||lesson===2)s.work[54]=origin(54);
+ if(slot()||lesson<2)s.tools[0]=[125400,-20];
  historyLog=[];errors=[];hints=0;showHint=false;notice='';report='';checkpoint=copy(s);
  $('drawing').open=lesson===3;
  $('job').textContent='工位 G'+target()+' · 程序 '+prog(target())+' · 60 × 40 mm';
  try{passed=JSON.parse(localStorage.getItem('vmc01passed')||'{}')||{}}catch{passed={}}
  render()
 }
-function machine(a){return origin(target())[a]+contact(a)+(a===2?s.gap:-s.gap)}
+// Linear positions are integral micrometres. p is the spindle gauge point.
+const L=125380,limits=[640000,430000,460000],clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
+const machine=i=>s.p[i]-(i===2?L:0), local=()=>origin(target()).map((v,i)=>machine(i)-v);
+const absi=i=>s.p[i]-row(s.active)[i]-(i===2&&s.h?(s.probe?L:s.tools[0][0]+s.tools[0][1]):0);
+const here=()=>origin(target()).map((v,i)=>v+[30000,20000,L+35000][i]);
+const slot=()=>lesson===4;
+const offsetPt=(x,y,z)=>origin(target()).map((v,i)=>v+[x,y,z+L][i]);
+function refreshFace(){
+ const [x,y,z]=local();
+ s.face=-1;s.gap=0;
+ if(z>=0&&x>=0&&x<=60000&&y>=0&&y<=40000){s.face=2;s.gap=z}
+ if(z<0&&x<=-5000&&y>=0&&y<=40000){s.face=0;s.gap=-5000-x}
+ if(z<0&&y<=-5000&&x>=0&&x<=60000){s.face=1;s.gap=-5000-y}
+}
+function cancelMotion(){s.path=[];s.hold=false;s.pending=false;s.auto=false;s.cut=false}
+function interlock(message){
+ cancelMotion();s.rpm=0;s.cool=false;s.alarm=message;fail(message);s.line=0
+}
+function check(p,cut=false){
+ if(p.some((n,i)=>n>0||n< -limits[i]))return 'OT · 超出模拟行程';
+ const [x,y,z]=p.map((n,i)=>n-origin(target())[i]-(i===2?L:0));
+ if(z< -18000)return 'Z LIMIT · 夹具保护区';
+ if(z< -12000&&x>=-22000&&x<=82000&&y>=-27000&&y<=67000)return '夹具干涉';
+ if(z<0&&Math.hypot(x-clamp(x,0,60000),y-clamp(y,0,40000))<5000){
+ const cleared=s.depth>0&&z>=-s.depth&&y===20000&&x>=10000&&x<=10000+s.length;
+ if(!cleared&&(!cut||!s.rpm||z< -3000||y!==20000||x<10000||x>50000))return 'INTERLOCK · 刀具将进入毛坯';
+ }
+ return ''
+}
+function queue(points,speed,cut=false){
+ let start=s.p;
+ for(const p of points){
+ if(p.some((v,i)=>!Number.isSafeInteger(v)||v>0||v< -limits[i])){interlock('OT · 超出模拟行程');return false}
+ const d=p.map((v,i)=>v-start[i]),n=Math.max(1,Math.ceil(Math.hypot(...d)/250));
+ for(let j=1;j<=n;j++){
+ const error=check(start.map((v,i)=>Math.round(v+d[i]*j/n)),cut);
+ if(error){interlock(error);return false}
+ }
+ start=p
+ }
+ s.speed=speed;s.residual=0;s.path=points;s.cut=cut;s.hold=false;s.trail=[s.p.slice()];return true
+}
+function travel(dt){
+ if(!s.path.length||s.hold||s.emergency||s.alarm)return;
+ const dest=s.path[0],d=dest.map((v,i)=>v-s.p[i]),dist=Math.hypot(...d);
+ const rate=s.speed==='rapid'?s.rapid*1600:s.speed==='mdi'?s.feed*s.mdiRate/100:s.feed*(s.line===5?100:40);
+ if(!rate)return;
+ const advance=dt*rate+s.residual;
+ if(advance<1){s.residual=advance;return}
+ s.residual=0;
+ let f=dist?Math.min(1,advance/dist):1;
+ s.p=s.p.map((v,i)=>Math.round(v+d[i]*f));refreshFace();
+ if(s.cut&&local()[2]<0){s.depth=Math.max(s.depth,-local()[2]);s.length=Math.max(s.length,local()[0]-10000)}
+ if(f===1||s.p.every((v,i)=>v===dest[i])){
+ s.trail.push(dest);s.path.shift();
+ if(!s.path.length){
+ s.cut=false;
+ if(s.pending){s.pending=false;nextBlock()}
+ else notice='定位完成 · '+(s.face>=0?faces[s.face]+' 间距 '+fmt(s.gap):'READY')
+ }
+ }
+}
+function manual(axis,amount){
+ if(!['JOG','HANDLE','RAPID','REF'].includes(s.mode))return fail('选择 JOG、HANDLE、RAPID 或 REF');
+ s.axis=axis;
+ if(s.mode==='REF'){
+ if(amount<0)return fail('本模拟器参考点位于正向');
+ if(axis!==2&&s.p[2]!==0)return fail('本练习先返回 Z 参考点');
+ const p=s.p.slice();p[axis]=0;queue([p],'rapid');return
+ }
+ let p=s.p.slice();p[axis]+=amount;
+ 
+ if(!s.rpm&&s.face===axis&&s.gap>0&&Math.sign(amount)===(axis===2?-1:1)&&Math.abs(amount)>s.gap)p[axis]=s.p[axis]+Math.sign(amount)*s.gap;
+ const err=check(p);
+ if(err)return interlock(err);
+ s.p=p;refreshFace();s.trail=[];
+}
+function approach(i){
+ if(s.rpm)return fail('先停止主轴');
+ const p=[[-6000,20000,-3000],[30000,-6000,-3000],[30000,20000,1000]][i];
+ const z=offsetPt(0,0,20000)[2];
+ const q=offsetPt(...p);s.mode='JOG';s.mem=false;s.axis=i;s.probe=true;s.h=true;s.buf='';s.trace='';
+ queue([[s.p[0],s.p[1],Math.max(z,s.p[2])],[q[0],q[1],Math.max(z,s.p[2])],q],'rapid')
+}
+function nextBlock(){
+ if(++s.line===blocks(s.program).length){s.auto=false;evaluate();return}
+ notice=s.trace;
+ if(s.auto&&!s.sbk)executeBlock()
+}
+function executeBlock(){
+ const i=s.line,g=s.program,w=row(g),h=s.tools[0][0]+s.tools[0][1],p=s.p.slice();
+ let dest=null,cut=false,rate='rapid';
+ s.trace=blocks(g)[i];s.incremental=false;
+ if(i===0){s.active=g;s.h=false;s.rpm=0;s.cool=false}
+ if(i===1){s.probe=false;s.h=true;p[2]=w[2]+h+10000;dest=p}
+ if(i===2){p[0]=w[0]+(slot()?10000:30000);p[1]=w[1]+20000;dest=p}
+ if(slot()){
+ if(i===3){s.rpm=1200;s.cool=true}
+ if(i===4){p[2]=w[2]+h-3000;dest=p;cut=true;rate='feed'}
+ if(i===5){p[0]=w[0]+50000;dest=p;cut=true;rate='feed'}
+ if(i===6){p[2]=w[2]+h+10000;dest=p;cut=true;rate='feed'}
+ if(i===7){s.rpm=0;s.cool=false}
+ }
+ if(dest){
+ if(queue([dest],rate,cut)){s.pending=true;notice=s.trace}
+ }else nextBlock()
+}
+function executeMDI(){
+ const cmd=s.mdi;
+ if(s.buf||!cmd)return fail('请按 INPUT 登记单段');
+ if(lesson===3)return fail('考核中禁用 MDI');
+ if(cmd.startsWith('G5'))s.active=Number(cmd.slice(1));
+ else if(cmd==='G90'||cmd==='G91')s.incremental=cmd==='G91';
+ else{
+ const p=s.p.slice(),feed=Number(cmd.split('F')[1]||100);
+ if(feed<1||feed>2000)return fail('MDI 模拟进给范围 1–2000');
+ for(const a of cmd.matchAll(/([XYZ])(-?[.0-9]+)/g)){
+ const i=axes.indexOf(a[1]),n=Math.round(+a[2]*1000);
+ p[i]+=s.incremental?n:n-absi(i)
+ }
+ s.mdiRate=feed*1000/60;
+ if(!queue([p],cmd.startsWith('G00')?'rapid':'mdi'))return
+ }
+ s.mdi='';notice='MDI · '+cmd
+}
+function processKey(k){
+ if(k==='E-STOP'){
+ if(s.emergency){s.emergency=false;s.alarm='RESET · 急停已解锁';return}
+ s.emergency=true;interlock('急停 · EMERGENCY STOP');return
+ }
+ if(s.emergency)return fail('先解除急停');
+ if(k==='RESET'){cancelMotion();s.alarm='';s.mdi='';s.incremental=false;s.mode='EDIT';s.cool=false;s.rpm=0;s.h=false;return operate(k)}
+ if(s.alarm&&k!=='MESSAGE')return fail('报警中，按 RESET 复位');
+ if(k==='HOLD'){if(s.path.length)s.hold=true;return}
+ if(k==='SBK'&&s.path.length){s.sbk=true;s.auto=false;return}
+ if(s.path.length){
+ if(k==='START'&&s.hold){s.hold=false;notice='RESUME';return}
+ if(k==='POS'||k==='PROG'||k==='MESSAGE'){s.page=k;return}
+ return fail('移动中 · 可用 HOLD 暂停')
+ }
+ if(k==='MESSAGE'){s.page=k;return}
+ if(k==='DIR'){s.page='DIR';return}
+ if(k==='MDI'&&!s.line){s.mode='MDI';s.mem=false;s.page='PROG';s.buf='';return}
+ if(s.mode==='MDI'&&s.page==='PROG'){
+ if(['G','X','Y','Z','F','-','.'].includes(k)||/^[0-9]$/.test(k)){if(s.buf.length<44)s.buf+=k;return}
+ if(k==='INPUT'){
+ const command=s.buf;
+ if(!/^(G5[4-9]|G9[01]|G0[01]([XYZ]-?([0-9]+(\.[0-9]{1,3})?|\.[0-9]{1,3})){1,3}(F[0-9]+)?)$/.test(command))return fail('MDI 格式错误 · 检查程序段');
+ const words=command.match(/[XYZ]/g)||[];
+ if(words.length!==new Set(words).size)return fail('轴地址重复');
+ s.mdi=command;s.buf='';return
+ }
+ if(k==='START')return executeMDI()
+ }
+ if(k==='REL0'){s.rel=s.p.slice();return}
+ if(k==='REL'){s.view=k;return}
+ if(k==='SBK'){s.sbk=!s.sbk;return}
+ if(k==='START'){
+ if(s.done)return fail('已完成，重练可再次验证');
+ if(!s.mem||!s.program||s.page!=='PROG'||s.buf)return fail('核对 PROG、程序号、MEM 和输入栏');
+ if(lesson!==4&&!s.sbk)return fail('本课要求打开 SBK 单段');
+ if(!s.line&&s.program!==target()&&lesson!==3)return fail('所选程序与工位不一致');
+ if(!s.line&&(!row(s.program).every((v,i)=>Math.abs(v-origin(target())[i])<=15000)||Math.abs(s.tools[0][0]+s.tools[0][1]-L)>5000)){
+ evaluate();notice='预检未通过，查看分析';s.done=false;return
+ }
+ s.auto=!s.sbk;executeBlock();return
+ }
+ if(['POS','PROG','OFS/SET','CAN'].includes(k))return operate(k);
+ if(s.line)return fail('单段验证中，按 RESET 可退出');
+ if(['EDIT','MEM','JOG','HANDLE','RAPID','REF'].includes(k)){s.mode=k;s.mem=k==='MEM';s.buf='';s.mdi='';return}
+ if(['CW','CCW','STOP'].includes(k)){
+ if(k!=='STOP'&&(s.mem||local()[2]<5000||s.rpm))return fail('模拟联锁 · 手动模式、主轴停止且刀具抬高后可启动');
+ s.rpm=k==='STOP'?0:k==='CW'?800:-800;return
+ }
+ if(k==='COOL'){s.cool=!s.cool;return}
+ if(k==='LIGHT'){s.light=!s.light;return}
+ if(k==='CLEAR'){s.buf='';return}
+ if(k==='AXIS'){s.axis=(s.axis+1)%3;return}
+ if(k==='STEP'){s.inc=({1:10,10:100,100:1})[s.inc];return}
+ if(k==='MPG−'||k==='MPG+'){
+ if(s.mode!=='HANDLE')return fail('选择 HANDLE 模式');
+ return manual(s.axis,k==='MPG+'?s.inc:-s.inc)
+ }
+ if(faces.includes(k))return approach(faces.indexOf(k));
+ if(/^[XYZ][+−]$/.test(k)){
+ const sign=k[1]==='+'?1:-1;
+ return manual(axes.indexOf(k[0]),sign*(s.mode==='HANDLE'?s.inc:s.mode==='RAPID'?s.rapid*50:s.feed*5))
+ }
+ if(k==='MEASUR'&&s.rpm)return fail('模拟测量需停主轴');
+ if(k==='O SRH'&&s.mode!=='EDIT')return fail('选择 EDIT 检索');
+ return operate(k)
+}
 function task(){
+ if(slot()&&!s.done)return ['铣槽 · '+prog(54)+' · 深 3 mm','Slot milling · SBK optional',5];
  if(lesson===3&&!s.done)return ['独立完成找零、刀补和程序验证','Use the setup sheet. Review errors after M30.'];
  for(let a=0;a<3;a++)if(!correct(target(),a))return ['G'+target()+' · '+faces[a]+'找零 '+axes[a],['Locate the left edge','Locate the front edge','Set the top surface'][a],a];
  if(s.tools[0][0]!==125400)return ['写入 H01 几何长度','Set tool length geometry',3];
@@ -67,9 +321,18 @@ function task(){
 }
 function advice(){
  const a=task()[2],input=(str,key)=>!str.startsWith(s.buf)?['CAN','删除输入错误的末位']:s.buf===str?[key,'确认写入或检索 '+str]:[str[s.buf.length],'键入 '+str];
+ if(s.emergency)return ['E-STOP','解除急停'];
+ if(s.alarm)return ['RESET','清除模拟报警'];
+ if(s.hold)return ['START','继续移动'];
+ if(s.path.length)return s.speed!=='rapid'&&!s.feed?['FEED','提高进给倍率']:['等待','运动中，等待定位完成'];
  if(a===9)return [];
  if(a<3){
- if(s.face!==a)return [faces[a],'载入'+faces[a]+'的预定位快照'];
+ if(s.rpm)return ['STOP','先停止主轴'];
+ if(!s.probe||s.face!==a||s.gap>1000||s.gap%500||s.feed!==100&&s.gap){
+ if(s.feed!==100&&s.gap)return ['FEED','将进给倍率调到 100%'];
+ return [faces[a],'自动抬刀，再定位到'+faces[a]+'外 1 mm']
+ }
+ if(s.gap&&s.mode!=='JOG')return ['JOG','选择点动模式'];
  if(s.gap)return [a===2?'Z−':axes[a]+'+','向基准面靠近半毫米，观察间距'];
  if(s.page!=='WORK'&&s.page!=='OFFSET')return ['OFS/SET','打开偏置与设置菜单'];
  if(s.page!=='WORK')return ['WORK','进入工件坐标表'];
@@ -84,14 +347,15 @@ function advice(){
  if(s.w!==a-3)return [a===3?'GEOM':'WEAR',a===3?'选择几何长度':'选择磨损修正'];
  return input(a===3?'125.4':'-0.02','INPUT')
  }
+ if(s.mode==='MDI')return ['EDIT','切换到 EDIT'];
  if(s.page!=='PROG')return ['PROG','查看程序'];
  if(s.program!==target()){
- if(s.mem)return ['EDIT','切换到编辑模式'];
+ if(s.mode!=='EDIT')return ['EDIT','切换到编辑模式'];
  return input(prog(target()),'O SRH')
  }
  if(s.buf)return ['CAN','清空输入栏'];
  if(!s.mem)return ['MEM','切换到自动模式'];
- if(!s.sbk)return ['SBK','打开单段验证'];
+ if(!slot()&&!s.sbk)return ['SBK','打开单段验证'];
  return ['START','核对当前程序段，再执行一段']
 }
 function fail(msg){notice='⚠ '+msg;errors.push(msg)}
@@ -118,18 +382,11 @@ function operate(k){
  if(k==='RESET'){report='';stop();s.buf='';s.page='POS';s.mem=false;s.sbk=false;return}
  if(['POS','OFS/SET','PROG'].includes(k)){s.page=k==='OFS/SET'?'OFFSET':k;s.view='';s.buf='';return}
  if(k==='CAN'){s.buf=s.buf.slice(0,-1);return}
- if(s.line&&k!=='START')return fail('验证中，按 RESET 可退出');
+ 
  if(s.done&&k==='START'){notice='已完成，请在顶部切换练习';return}
- if(k==='ABS'||k==='MACH'){s.view=k;return}
+ if(k==='ABS'||k==='MACH'||k==='ALL'){s.view=k;return}
  if(k==='WORK'||k==='OFFSET'){s.page=k==='WORK'?'WORK':'TOOL';s.buf='';return}
  if(k==='GEOM'||k==='WEAR'){s.w=+(k==='WEAR');return}
- if(faces.includes(k)){s.face=faces.indexOf(k);s.gap=1000;s.buf='';s.trace='';return}
- if(/^[XYZ][+−]$/.test(k)){
- if(k[0]!==axes[s.face])return fail('先选对应测量面');
- const gap=s.gap+((k[1]==='+')===(s.face===2)?500:-500);
- if(gap<0||gap>5000)return fail('超出模拟测量行程，已拦截');
- s.gap=gap;return
- }
  if('↑↓←→'.includes(k)){
  const d='↓→'.includes(k)?1:-1,vertical='↑↓'.includes(k);
  const prop=s.page==='WORK'?(vertical?'r':'c'):s.page==='TOOL'?(vertical?'t':'w'):null;
@@ -140,6 +397,7 @@ function operate(k){
  if(k==='MEASUR'){
  if(s.page!=='WORK')return fail('请进入 WORK 页');
  const g=groups[s.r],a=s.c;
+ if(!s.probe)return fail('请先使用教学辅助定位装入标定探头');
  if(s.face!==a||s.gap!==0)return fail('确认光标轴与接触面一致，间距应为零');
  if(!/^[XYZ]-?(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(s.buf)||s.buf[0]!==axes[a])return fail('轴地址与光标不符，输入轴字母和数值');
  const v=Math.round(Number(s.buf.slice(1))*1000);
@@ -155,24 +413,18 @@ function operate(k){
  if(lesson!==3&&(s.t||v!==[125400,-20][s.w]))return fail('核对 H01、GEOM / WEAR 栏和刀具单数值');
  s.tools[s.t][s.w]=v;s.buf='';stop();notice='刀补已写入 · INPUT';return
  }
- if(k==='MEM'||k==='EDIT'){s.mem=k==='MEM';return}
- if(k==='SBK'){s.sbk=!s.sbk;return}
+ 
  if(k==='O SRH'){
  if(s.mem)return fail('在 EDIT 下检索程序');
  const g=groups.find(g=>prog(g)===s.buf);
+ if(slot()&&g!==54)return fail('本课仅有 O1054');
  if(!g)return fail('程序库为 O1054 到 O1059');
  s.program=g;s.buf='';stop();return
  }
- if(k==='START'){
- if(!s.mem||!s.sbk||!s.program||s.page!=='PROG'||s.buf)return fail('核对 PROG、程序号、MEM、SBK 和输入缓冲区');
- if(!s.line&&s.program!==target()&&lesson!==3)return fail('所选程序与工位不一致');
- if(s.line===0){s.active=s.program;s.trace='启用 G'+s.active}
- if(s.line===1)s.trace='H01 合计 '+fmt(s.tools[0][0]+s.tools[0][1])+' mm';
- if(s.line===2)s.trace='模拟机床检查点 '+row(s.active).map((v,a)=>axes[a]+fmt(v+[30000,20000,10000+s.tools[0][0]+s.tools[0][1]][a])).join(' ');
- if(++s.line===4)evaluate();else notice=s.trace
- }
 }
 function press(k){
+ if((k==='undo'||k==='retry')&&(s.path.length||s.emergency||s.alarm)){notice='先停止并复位';render();return}
+
  if(k==='hint'){if(lesson===3||s.done)return;showHint=true;hints++;render();document.querySelector('.mark')?.scrollIntoView({block:'nearest'});return}
  if(k==='undo'||k==='retry'){
  if(k==='undo'){const last=historyLog.pop();if(!last)return;s=last.s;checkpoint=last.checkpoint}
@@ -180,11 +432,12 @@ function press(k){
  notice='';report='';showHint=false;render();return
  }
  const before=task()[2],old=copy(s);
- operate(k);
- if(JSON.stringify(old)!==JSON.stringify(s)){
- historyLog.push({s:old,checkpoint});if(historyLog.length>250)historyLog.shift();
+ processKey(k);
+ if(k==='E-STOP'||s.alarm||k==='RESET'){historyLog=[];showHint=false}
+ else if(JSON.stringify(old)!==JSON.stringify(s)){
+ if(!old.path.length)historyLog.push({s:old,checkpoint});if(historyLog.length>250)historyLog.shift();
  if(task()[2]!==before&&!s.done)checkpoint=copy(s);
- if(!notice.startsWith('M30')&&!s.done)report='';
+ if(!notice.startsWith('M30')&&!notice.startsWith('预检')&&!s.done)report='';
  showHint=false
  }
  render()
@@ -194,40 +447,257 @@ function table(head,rows,r,c){
  return '<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([name,...v],i)=>'<tr><th>'+name+'</th>'+v.map((n,j)=>'<td class="'+(r===i&&c===j?'sel':'')+'">'+fmt(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
 }
 function render(){
+ dirty=true;readMotion();
  const [zh,en]=task(),a=s.face;
+ $('demo').disabled=!!(s.emergency||s.path.length||s.line||s.alarm);
+ $('demo').textContent=slot()?'▶ 重新演示 · Slot milling':'▶ 观看三维铣槽演示 · 进入第 5 课';
  $('goal').textContent=zh;$('en').textContent=en;
- $('read').textContent=a<0?'测量站待选 · Ø10 mm':faces[a]+' · '+axes[a]+' MACH '+fmt(machine(a))+' · '+(s.gap?'间距 '+fmt(s.gap):'接触 CONTACT');
+ $('read').textContent=a<0?'测量站待选 · Ø10 mm':faces[a]+' · '+axes[a]+' 标定值 '+fmt(machine(a))+' · '+(s.gap?'间距 '+fmt(s.gap):'接触 CONTACT');
  $('report').textContent=report;$('report').style.whiteSpace='pre-line';
  $('undo').disabled=!historyLog.length;$('hint').disabled=lesson===3||s.done;
  $('retry').disabled=lesson===3;
- $('status').textContent=s.page+'   /   '+(s.mem?'MEM':'EDIT')+'   ·   ACTIVE G'+s.active+(s.sbk?'   SBK':'');
+ $('status').textContent=s.page+'   /   '+(s.mode)+'   ·   ACTIVE G'+s.active+(s.sbk?'   SBK':'');
  let content='',soft=[];
  switch(s.page){
  case 'POS':
- content='<b>POSITION · 当前位置</b><p>测量轴　 MACHINE　 ABS</p>'+(a<0?'请选择测量站快照':axes[a]+'　　 '+fmt(machine(a))+'　'+fmt(machine(a)-row(s.active)[a]))+'<p>ABS = MACHINE − G'+s.active+'</p><p>其余轴未采样</p>';break;
+ content='<b>ACTUAL POSITION　/　mm</b>'+table(['','ABS','MACHINE'],[0,1,2].map(i=>[axes[i],absi(i),s.p[i]]))+'<p>G'+s.active+'　'+(s.h?(s.probe?'CAL':'H01'):'H OFF')+'　'+(s.path.length?'MOTION':'READY')+'</p>';break;
+ case 'MESSAGE':content='<b>ALARM / HISTORY</b><p>'+(s.alarm||'NO ALARM')+'</p>'+errors.slice(-4).join('<br>');break;
  case 'OFFSET':content='<b>OFFSET / SETTING</b><p>OFFSET　刀具补偿</p><p>WORK　工件坐标偏置</p>';soft=['OFFSET','WORK'];break;
  case 'WORK':content=table(['WORK','X','Y','Z'],groups.map(g=>['G'+g,...row(g)]),s.r,s.c);soft=['OFFSET','WORK','MEASUR'];break;
  case 'TOOL':content=table(['H','GEOM','WEAR'],s.tools.map((v,i)=>['0'+(i+1),...v]),s.t,s.w);soft=['GEOM','WEAR','WORK'];break;
- case 'PROG':content=s.program?'<b>'+prog(s.program)+' · CHECK ONLY</b>'+blocks(s.program).map((b,i)=>'<div class="'+(s.line===i&&!s.done?'sel':'')+'">'+b+'</div>').join('')+'<p>'+s.trace+'</p>':'PROGRAM DIRECTORY<p>O1054 — O1059</p>O + 程序号 · O SRH';soft=['O SRH'];break
+ case 'DIR':content='<b>PROGRAM DIRECTORY</b><p>'+(slot()?['O1054']:groups.map(prog)).join('  ·  ')+'</p>';soft=['PROG'];break;
+ case 'PROG':if(s.mode==='MDI'){content='<b>MDI　'+(s.incremental?'G91':'G90')+'　G'+s.active+'</b><p>'+(s.mdi||'INPUT → START')+'</p><p>G54–59　G90 / G91<br>G00 / G01　X Y Z F</p>';break}content=s.program?'<b>'+prog(s.program)+(slot()?' · SLOT':' · CHECK ONLY')+'</b>'+blocks(s.program).map((b,i)=>'<div class="'+(s.line===i&&!s.done?'sel':'')+'">'+b+'</div>').join('')+'<p>'+s.trace+'</p>':'PROGRAM DIRECTORY<p>O1054 — O1059</p>O + 程序号 · O SRH';soft=['O SRH','DIR'];break
  }
- if(s.page==='POS'&&s.view&&a>=0)content='<b>'+s.view+'</b><h2>'+axes[a]+' '+fmt(machine(a)-(s.view==='ABS'?row(s.active)[a]:0))+'</h2><p>其余轴未采样</p>';
+ if(s.page==='POS'&&s.view&&s.view!=='ALL')content='<b>'+s.view+'</b>'+[0,1,2].map(i=>'<h2>'+axes[i]+'　'+fmt(s.view==='REL'?s.p[i]-s.rel[i]:s.view==='ABS'?absi(i):s.p[i])+'</h2>').join('');
  $('screen').innerHTML=content;$('entry').textContent='› '+s.buf+'▮';
  const [key,tip]=showHint?advice():[];
  $('msg').textContent=(key?key+' · '+tip:notice||$('read').textContent);
- keys('soft',soft.length?soft:['ABS','MACH'],'soft');
- keys('station',['左侧','前侧','顶面',...(a<0?['X−','X+']:[axes[a]+'−',axes[a]+'+'])],'dark');
+ keys('soft',soft.length?soft:(s.page==='POS'?['ABS','MACH','ALL','REL','REL0']:[]),'soft');
+ $('feed').classList.toggle('mark',key==='FEED');
  $('tip').textContent=key?key+' · '+tip:'';
  document.querySelectorAll('[data-key]').forEach(b=>{
  const k=b.dataset.key;
  if(['undo','retry','hint'].includes(k))b.disabled=$(k).disabled;
  b.classList.toggle('mark',key===k);
- b.classList.toggle('on',k===faces[a]||k===(s.mem?'MEM':'EDIT')||k==='SBK'&&s.sbk)
+ b.classList.toggle('on',k===faces[a]||k===s.mode||k==='COOL'&&s.cool||k==='LIGHT'&&s.light||k==='CW'&&s.rpm>0||k==='CCW'&&s.rpm<0||k==='SBK'&&s.sbk)
  });
  Array.from($('mode').options).forEach((o,i)=>{if(passed[i]&&!o.text.endsWith('✓'))o.text+=' ✓'})
 }
-keys('pad',['POS|dark','PROG|dark','OFS/SET|dark','↑|dark','CAN|dark','X','7','8','9','←|dark','Y','4','5','6','→|dark','Z','1','2','3','↓|dark','O','-','0','.','INPUT|dark']);
-keys('run',['EDIT|dark','MEM|dark','SBK|dark','RESET|stop','START|start']);
+// Orthographic camera. Mesh positions are in mm, in the machine frame.
+function createScene(canvas,fallback=false){
+ const gl=!fallback&&canvas.getContext('webgl',{antialias:true,alpha:false});
+ let ctx,program;
+ if(gl){
+ program=gl.createProgram();
+ function shader(type,src){
+ const obj=gl.createShader(type);gl.shaderSource(obj,src);gl.compileShader(obj);
+ if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj));gl.attachShader(program,obj)
+ }
+ shader(gl.VERTEX_SHADER,'attribute vec3 p,c;varying lowp vec3 v;void main(){gl_Position=vec4(p,1.);v=c;}');
+ shader(gl.FRAGMENT_SHADER,'precision mediump float;varying lowp vec3 v;void main(){gl_FragColor=vec4(v,1.);}');
+ gl.linkProgram(program);gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ for(const [j,name] of ['p','c'].entries()){let idx=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,3,gl.FLOAT,false,24,j*12)}
+ }else ctx=canvas.getContext('2d');
+ let yaw=-.55,pitch=.55,span=148,wide=false,phase=0,points=new Map();
+ const dist=()=>{const [a,b]=points.values();return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])};
+ canvas.onpointerup=canvas.onpointercancel=e=>points.delete(e.pointerId);
+ canvas.onpointermove=e=>{
+ const p=points.get(e.pointerId);if(!p)return;
+ const d=points.size===2?dist():0;
+ points.set(e.pointerId,[e.clientX,e.clientY]);
+ if(d)span=clamp(span*d/Math.max(1,dist()),24,1750);
+ else{yaw+=(e.clientX-p[0])*.012;pitch=clamp(pitch+(e.clientY-p[1])*.01,.04,Math.PI/2)}
+ dirty=true
+ };
+ document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{
+ const v=b.dataset.cam;
+ if(v==='in'||v==='out')span=clamp(span*(v==='in'?.7:1.43),24,1750);
+ else{wide=v==='all';yaw=['front','top'].includes(v)?0:-.55;pitch=v==='front'?.04:v==='top'?Math.PI/2:wide?.36:.55;span=wide?1640:148}
+ dirty=true
+ });
+ return function draw(dt){
+ const width=Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2)),height=Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2));
+ if(!width||!height)return;
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+ const scale=Math.min(width,height*1.58)*2/(wide?span:Math.max(span,Math.hypot(...local())/480));
+ const P=local().map(n=>n/1000),[u,v,h]=P;
+ const base=origin(target()).map((n,i)=>([-320000,-215000,-540000][i]-n)/1000);
+ const focus=wide?[0,0,-136-s.p[2]/1000]:[clamp(30-u,-Math.abs(u)*.5,Math.abs(u)*.5)*.45,clamp(20-v,-Math.abs(v)*.5,Math.abs(v)*.5)*.45,-.43*Math.max(0,h-4)];
+ const ca=Math.cos(yaw),sa=Math.sin(yaw),ce=Math.cos(pitch),se=Math.sin(pitch);
+ function project(x,y,z){
+ x-=focus[0];y-=focus[1];z-=focus[2];
+ const d=sa*x+ca*y;
+ return [(ca*x-sa*y)*scale/width,(se*d+ce*z)*scale/height,(ce*d-se*z)/2200]
+ }
+ const data=[],faces2=[];
+ function poly(list,col,k=1){
+ const br=k*(s.light?1:.62),r=((col>>16)&255)*br,g=((col>>8)&255)*br,b=(col&255)*br;
+ const ps=list.map(t=>project(...t));
+ if(!gl){faces2.push([ps,ps.reduce((a,p)=>a+p[2],0)/ps.length,'rgb('+[r,g,b].map(Math.round)+')']);return}
+ for(let i=2;i<ps.length;i++)for(const p of [ps[0],ps[i-1],ps[i]])data.push(...p,r/255,g/255,b/255)
+ }
+ function box(x,y,z,l,w,t,color){
+ const a=[x,y,z],b=[x+l,y,z],c=[x+l,y+w,z],d=[x,y+w,z],A=[x,y,z+t],B=[x+l,y,z+t],C=[x+l,y+w,z+t],D=[x,y+w,z+t];
+ poly([a,b,B,A],color,.8);poly([b,c,C,B],color,.62);poly([c,d,D,C],color,.75);poly([d,a,A,D],color,.93);poly([A,B,C,D],color,1.08);poly([a,b,c,d],color,.5)
+ }
+ function cyl(x,y,z,r,t,col,spin=0,n=32,top=r){
+ const p=(i,R,H)=>[x+R*Math.cos(i*2*Math.PI/n+spin),y+R*Math.sin(i*2*Math.PI/n+spin),z+H];
+ const lid=[];
+ for(let i=0;i<n;i++){
+ const a=i*2*Math.PI/n+spin;
+ poly([p(i,r,0),p(i+1,r,0),p(i+1,top,t),p(i,top,t)],col,.69+.24*Math.cos(a+2.25)+.19*Math.pow(Math.cos(a+1.15),10));lid.push(p(i,top,t))
+ }
+ poly(lid,col)
+ }
+ phase+=Math.sign(s.rpm)*Math.min(dt,.06)*s.spin*.085;
+ const x=-u,y=-v,z=-h,T=base[2]+z,bx=base[0]+x,by=base[1]+y;
+ const steel=0xbac8cd,iron=0x577281,dark=0x2c414d;
+ if(wide||span>210){
+ box(-520,-440,T-220,1040,850,125,dark);
+ box(-230,360,T-120,460,220,1010,iron);
+ for(const side of [-1,1]){
+ box(side*140-19,328,T+12,38,32,850,steel);
+ box(side*140-23,311,115,46,19,174,dark);
+ box(side*270-21,-382,T-132,42,758,23,steel)
+ }
+ for(let j=0;j<18;j++)box(-190,350,T+60+j*41,380,9,6,dark);
+ box(-175,260,112,350,66,182,iron);
+ box(-118,-104,112,236,454,200,0xcdd9de);
+ box(-91,-110,130,182,6,16,0x257a87);
+ box(-435,by-180,T-90,870,360,48,iron);
+ box(bx-400,by-210,T-42,800,420,41,iron);
+ for(let j=0;j<6;j++)box(bx-400,by-210+70*j,T-1,800,63,6,steel);
+ box(x-50,y-58,T+5,160,156,135,iron);
+ box(x-72,y-62,T+5,204,164,18,dark);
+ for(const side of [-59,119])for(const j of [-42,82])cyl(x+side,y+j,T+23,8,6,steel,0,6);
+ for(let j=0;j<3;j++)box(x-42,y-59,T+38+j*30,144,2,3,dark);
+ box(x-56,y-60,z-100,172,160,42,dark);
+ box(x-50,y-40,z-58,160,120,26,steel)
+ }
+ for(const f of [-22,40]){
+ box(x-17,y+f,z-32,94,22,12,iron);
+ box(x-17,y+f,z-20,94,22,8,steel);
+ for(const a of [-9,70])cyl(x+a,y+f+11,z-12,4,.6,dark,0,12)
+ }
+ box(x-6,y,z-32,72,40,12,dark);
+ const gold=0xe0ad57;
+ if(s.depth){
+ const depth=s.depth/1000,end=10+s.length/1000;
+ box(x,y,z-20,60,40,20-depth,gold);
+ box(x,y,z-depth,60,15,depth,gold);box(x,y+25,z-depth,60,15,depth,gold);
+ box(x,y+15,z-depth,5,10,depth,gold);box(x+end+5,y+15,z-depth,55-end,10,depth,gold);
+ box(x+10,y+15,z-depth,Math.max(.001,end-10),10,.015,0xc07636);
+ for(let j=0;j<24;j++){
+ const dy=-5+(j+.5)*10/24,w=Math.sqrt(25-dy*dy),yy=y+15+j*10/24;
+ box(x+5,yy,z-depth,5-w,10/24,depth,gold);box(x+end+w,yy,z-depth,5-w,10/24,depth,gold);
+ box(x+10-w,yy,z-depth,end-10+2*w,10/24,.015,0xc07636)
+ }
+ }else box(x,y,z-20,60,40,20,gold);
+ box(x,y,z+.015,12,.45,.1,0xe24838);box(x,y,z+.015,.45,12,.1,0x169269);
+ cyl(x,y,z+.1,1,.18,0xf8ecba);
+ cyl(0,0,0,5,35,steel,phase);
+ if(!s.probe){
+ for(let j=0;j<4;j++)for(let k=0;k<12;k++){
+ const angle=phase+j*Math.PI/2+k*.117;
+ const pt=(a,t)=>[5.04*Math.cos(a),5.04*Math.sin(a),t];
+ poly([pt(angle,k*1.8),pt(angle+.52,k*1.8),pt(angle+.637,k*1.8+1.8),pt(angle+.117,k*1.8+1.8)],dark)
+ }
+ }else cyl(0,0,7,5.06,1.5,0x218e9b,phase);
+ for(let j=0;j<6;j++){
+ const a=phase+j*Math.PI/3;
+ cyl(11*Math.cos(a),11*Math.sin(a),37,1.4,7,iron,0,8)
+ }
+ cyl(0,0,31,10,14,dark,phase,24,14);cyl(0,0,45,13,21,steel,phase,32,19);
+ cyl(0,0,66,22,9,iron,phase);cyl(0,0,75,20,18,steel,phase,32,28);
+ cyl(0,0,93,38,21,dark,phase);cyl(0,0,114,55,15,steel);
+ if(s.cool)for(const side of [-1,1])for(let j=0;j<22;j++){const t=((j+Date.now()/70)%22)/22;cyl(side*(25-19*t),-7,45-43*t,1,1.4,0x55c8ef,0,6)}
+ if(gl){
+ gl.viewport(0,0,width,height);gl.clearColor(.06,.109,.15,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/6)
+ }else{
+ ctx.fillStyle='#101d28';ctx.fillRect(0,0,width,height);
+ for(const [ps,,col] of faces2.sort((a,b)=>b[1]-a[1])){
+ ctx.fillStyle=col;ctx.beginPath();for(const [a,b] of ps)ctx.lineTo((1+a)*width/2,(1-b)*height/2);ctx.closePath();ctx.fill()
+ }
+ }
+ }
+}
+function readMotion(){
+ const moving=s.path.length&&!s.hold;
+ $('live').textContent=s.p.map((n,i)=>axes[i]+' '+fmt(n)).join('  ')+'  mm';
+ $('alarm').textContent=(s.alarm|| (s.hold?'HOLD':moving?'RUN':s.mode))+' · '+(s.rpm?Math.round(s.rpm*s.spin/100)+' RPM':s.face>=0?(s.gap?'Δ '+fmt(s.gap):'CONTACT'):'S0')+(s.cool?'  M08':'');
+ $('lamp').textContent='G'+s.active+' · '+(s.h?(s.probe?'CAL':'H01'):'H OFF')+' · '+(s.probe?'PROBE':'T1');
+ $('wheeltext').textContent='MPG '+axes[s.axis]+' ×'+s.inc;
+ $('estop').classList.toggle('hit',s.emergency);
+ for(const [id,name] of [['feed','fo'],['rapid','ro'],['spin','so']]){
+ $(id).value=s[id];$(name).textContent=s[id]+'%'
+ }
+}
+function bindMachine(){
+ let draw;
+ try{draw=createScene($('cnc'))}catch{
+ const canvas=$('cnc'),replacement=canvas.cloneNode();canvas.replaceWith(replacement);
+ draw=createScene(replacement,true)
+ }
+ let holding=null,theta=null,turn=0,last=0,elapsed=0;
+ for(const id of ['feed','rapid','spin'])$(id).oninput=()=>{s[id]=+$(id).value;dirty=true;readMotion()};
+ const move=$('move');
+ move.onpointerdown=e=>{
+ const k=e.target.dataset.key;if(!k||holding)return;
+ e.preventDefault();e.target.setPointerCapture(e.pointerId);press(k);
+ if(!(s.face>=0&&!s.gap)&&!s.alarm&&['JOG','RAPID'].includes(s.mode)&&!s.line&&!s.path.length)holding={k,id:e.pointerId,next:performance.now()+300}
+ };
+ move.onpointerup=move.onpointercancel=move.onlostpointercapture=e=>{if(holding?.id===e.pointerId)holding=null};
+ move.onclick=e=>{if(e.detail)e.stopPropagation()};
+ const wheel=$('wheel'),angle=e=>{const rect=wheel.getBoundingClientRect();return Math.atan2(e.clientY-rect.top-rect.height/2,e.clientX-rect.left-rect.width/2)};
+ wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);theta=angle(e)};
+ wheel.onpointerup=wheel.onpointercancel=()=>theta=null;
+ wheel.onpointermove=e=>{
+ if(theta===null)return;
+ const d=angle(e)-theta,steps=Math.trunc(Math.atan2(Math.sin(d),Math.cos(d))*100/(2*Math.PI));
+ if(!steps)return;
+ theta+=steps*Math.PI/50;turn+=steps*3.6;wheel.style.transform='rotate('+turn+'deg)';
+ if(s.mode!=='HANDLE'||s.alarm||s.emergency||s.path.length||s.line){press('MPG+');return}
+ const old=copy(s);manual(s.axis,steps*s.inc);historyLog.push({s:old,checkpoint});notice=s.alarm||'';showHint=false;render()
+ };
+ window.addEventListener('resize',()=>dirty=true);
+ const suspend=()=>{holding=null;theta=null;if(s.path.length){s.hold=true;render()}};
+ window.addEventListener('blur',suspend);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+ function tick(time){
+ requestAnimationFrame(tick);
+ if(time-last<24)return;
+ const dt=Math.min(.06,(time-last)/1000);last=time;
+ if(holding){
+ if(s.alarm||s.emergency||s.path.length||!['JOG','RAPID'].includes(s.mode))holding=null;
+ else if(time>=holding.next){const k=holding.k;holding.next=time+48;press(k);if(s.face>=0&&!s.gap)holding=null}
+ }
+ if(s.path.length&&!s.hold){
+ const line=s.line;travel(dt);dirty=true;elapsed+=dt;
+ if(!s.path.length||line!==s.line||elapsed>.095){render();elapsed=0}else readMotion()
+ }
+ if(dirty||s.rpm||s.cool){draw(dt);dirty=false}
+ }
+ requestAnimationFrame(tick)
+}
+
+keys('pad',['POS|dark','PROG|dark','OFS/SET|dark wide','MESSAGE|dark wide','CAN|dark','RESET|stop','X','Y','Z','7','8','9','↑|dark','INPUT|dark','O','-','.','4','5','6','↓|dark','←|dark','G','F','0','1','2','3','→|dark','SBK|dark']);
+keys('modes',['REF','JOG','HANDLE','RAPID','EDIT','MEM'],'dark');
+keys('move',['X−','X+','Y−','Y+','Z−','Z+']);
+keys('aux',['CW','STOP','CCW','COOL','LIGHT','MDI'],'dark');
+keys('mpg',['AXIS','STEP','MPG−','MPG+','CLEAR'],'dark');
+keys('station',faces,'dark');
+keys('run',['START|start wide','HOLD|stop wide','RESET|dark']);
 document.addEventListener('click',e=>{const k=e.target.dataset.key;if(k)press(k)});
 for(const id of ['undo','retry','hint'])$(id).onclick=()=>press(id);
-$('reset').onclick=reset;$('mode').onchange=reset;reset()
+$('demo').onclick=()=>{
+ if(s.emergency||s.path.length||s.line||s.alarm)return;
+ if(historyLog.length&&!s.done&&s.depth>0&&!confirm('重新装夹并覆盖当前毛坯，继续吗？'))return;
+ if(!slot()&&historyLog.length&&!s.done&&!confirm('进入演示会重置本次未完成的操作，继续吗？'))return;
+ $('mode').selectedIndex=4;reset();
+ for(const k of ['EDIT','PROG',...'O1054','O SRH','MEM','START'])press(k)
+};
+$('reset').onclick=reset;$('mode').onchange=reset;reset();if(typeof window!=='undefined')bindMachine()
 </script></html>
