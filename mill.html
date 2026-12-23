@@ -48,17 +48,29 @@ header{margin:2px 0 8px}main{grid-template-columns:minmax(0,1fr);align-items:sta
 @media(max-width:370px){#machine,.panel{padding:4px}#aux button,#modes button,#pad button{font-size:9px}.keys{gap:4px}}
 </style>
 
+<style>
+#coachLine{font-size:12px;color:#ffdc86;padding:4px 8px;background:#33291b}
+#coachLine:empty{display:none}
+@media(min-width:860px){#coachLine{display:none}}
+#training{display:flex;gap:4px;padding:3px;margin:7px 0;background:#0b141c;border-radius:10px}
+#training button{flex:1;font-weight:bold;border:0;background:transparent;color:#b1c5d8;min-height:38px;padding:5px}
+#training button[aria-pressed=true]{background:#ffc14c;color:#221807}
+#training button:disabled{opacity:.7}
+#tip{margin-top:5px}#msg{white-space:pre-line}
+</style>
 <header><a href="./">‹ 课程</a><b>VMC / 02 · 3D</b><span>铣床实操</span></header>
 <main><div id="scene">
 <canvas id="cnc" aria-label="三维加工区，拖动旋转，双指缩放"></canvas>
 <div id="alarm"></div><div id="live"></div>
+<div id="coachLine"></div>
 <div id="cameras"><button data-cam="iso">刀尖</button><button data-cam="all">整机</button><button data-cam="top">俯视</button><button data-cam="front">正视</button><button data-cam="in">＋</button><button data-cam="out">−</button></div>
 </div><div id="guidebox">
 <section id="guide">
 <button id="demo" style="background:#126556;color:white;width:100%;margin-bottom:6px">▶ 观看三维铣槽演示 · 进入第 5 课</button>
 
 <div class="line"><select id="mode" aria-label="课程">
-<option>01　工件找零 · G54</option><option>02　第二工位 · G55</option><option>03　刀长与磨损 · H01</option><option>04　独立考核 · Setup</option><option>05　铣槽演示 · Slot</option></select><button id="reset">重练</button></div>
+<option>01　工件找零 · G54</option><option>02　第二工位 · G55</option><option>03　刀长与磨损 · H01</option><option>04　综合实操 · Setup</option><option>05　铣槽演示 · Slot</option></select><button id="reset">重练</button></div>
+<div id="training" role="group" aria-label="学习模式"><button id="guideMode">跟我学</button><button id="freeMode">自己练</button></div>
 <h2 id="goal"></h2><small id="en"></small>
 <div id="read"></div>
 <nav><button id="undo">退一步</button><button id="retry">重做本步</button><button id="hint">提示下一步</button></nav>
@@ -70,7 +82,7 @@ header{margin:2px 0 8px}main{grid-template-columns:minmax(0,1fr);align-items:sta
 <p>刀具单 · T1 / H01　长度 125.400　磨损 −0.020</p>
 <p>第 1–4 课为空行程检查，目标 X30 Y20 Z10。第 5 课使用预设 G54 和 H01，模拟 Ø10 立铣刀在 Y20 从 X10 到 X50 铣深 3 mm。</p>
 </details>
-<details><summary>面板说明 · Controls</summary><p>本练习参考 FANUC 0i-MF 的按键与菜单概念。白键输入，深色键切换功能，屏幕下的软键随页面改变。OFS/SET → WORK → 方向键选栏 → 键入轴名和坐标 → MEASUR。OFS/SET → OFFSET → GEOM 或 WEAR → 数值 → INPUT。CAN 删除末位。方向键移动表格光标。黄色底色是光标，金色外框是主动请求的提示。</p>
+<details><summary>面板说明 · Controls</summary><p>跟我学会逐键高亮，点「定位按键」可滚动到目标。自己练只在请求时提示一步。中途切换保留机床状态，使用过引导的练习计为引导完成。第 4 课自己练保留考核逻辑。<br>本练习参考 FANUC 0i-MF 的按键与菜单概念。白键输入，深色键切换功能，屏幕下的软键随页面改变。OFS/SET → WORK → 方向键选栏 → 键入轴名和坐标 → MEASUR。OFS/SET → OFFSET → GEOM 或 WEAR → 数值 → INPUT。CAN 删除末位。方向键移动表格光标。黄色底色是光标，金色外框是主动请求的提示。</p>
 <p>左侧、前侧、顶面为教学辅助键，完成定位后点按对应轴，JOG 100% 每次 0.5 mm，按住连续移动。HANDLE 模式用 AXIS 选轴，STEP 切换每格 0.001 / 0.01 / 0.1 mm，拖动手轮。REF 返回模拟参考点。MEASUR 按已标定探头计算，Z 轴自动扣除 125.380 mm 标定长度。刀补页 INPUT 替换数值，几何长度和磨损相加。</p>
 <p>画面与进给为教学加速，主轴旋转为示意。程序页用 O 号检索内置程序。MEM 为自动模式，SBK 为单段，START 每次验证一段。MDI 支持 G54–G59、G90、G91 和单行 G00 / G01 空行程。键入后按 INPUT，再按 START。未标定工位也可选中，请先检查 POS。REL0 仅清零相对显示。第 5 课关闭 SBK 可连续运行。HOLD 暂停，START 继续。倍率为 0 时相应运动暂停。RESET 退出程序验证，保留已写入的值。练习切换或重练会重新载入题目。</p></details>
 <details><summary>视角与机床 · SVL-2517SX-F</summary><p>整机视角固定在机座。刀尖视角跟随刀具。拖动旋转，双指缩放。上方 XYZ 显示机床坐标，POS 查看工件坐标。X、Y 正移时工作台反向运动。</p><p>参考 <a href="https://sharp-industries.com/wp-content/uploads/2019/09/Sharp-SVL-2500-Series.pdf">Sharp 产品册</a> 的面板分区和行程。键位、联锁、探头、夹具和程序为教学模型。模拟器已上电，切换练习会重新装夹。</p></details>
@@ -101,7 +113,24 @@ header{margin:2px 0 8px}main{grid-template-columns:minmax(0,1fr);align-items:sta
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,report,passed;
 const copy=x=>JSON.parse(JSON.stringify(x));
-let dirty=true;
+let dirty=true, guided=true, demo=false, usedGuide=false;
+const preferences={};
+const objective=[
+ ['完成 G54 三轴找零，用 O1054 单段验证','Set G54 and check O1054 in single block.'],
+ ['设置 G55，保留 G54，用 O1055 单段验证','Set G55 without changing G54. Check O1055.'],
+ ['按刀具单设置 H01 长度和磨损，用 O1054 单段验证','Set geometry and wear, then verify O1054.'],
+ ['完成 G56 找零、H01 刀补和 O1056 单段验证','Use the setup sheet. Review errors after M30.'],
+ ['用 O1054 铣深 3 mm 的直槽，完成至 M30','Mill the slot in single block or continuous mode.']
+];
+function setTraining(value){
+ if(s.path.length||s.emergency||s.alarm)return;
+ guided=value;preferences[lesson]=value;showHint=false;
+ if(demo||s.done){reset();return}
+ if(value&&historyLog.length)usedGuide=true;
+ render()
+}
+function coaching(){return !demo&&(guided||showHint)&&!s.done}
+
 const target=()=>[54,55,54,56,54][lesson], origin=g=>[-420000+(g-54)*80000,-210000,-300000], contact=a=>[-5000,-5000,0][a];
 const prog=g=>'O10'+g;
 const blocks=g=>slot()?['G90 G54','G00 G43 H01 Z10.','X10. Y20.','M03 S1200 M08','G01 Z-3. F80','X50. F200','G01 Z10.','M05 M09','M30']:['G90 G'+g,'G00 G43 H01 Z10.','X30. Y20.','M30'];
@@ -109,6 +138,7 @@ const row=g=>s.work[g], correct=(g,a)=>row(g)[a]===origin(g)[a];
 function reset(){
  if(s&&(s.emergency||s.path.length)){ $('mode').selectedIndex=lesson;notice='先解除急停并复位或等待移动结束';render();return }
  lesson=$('mode').selectedIndex;
+ guided=preferences[lesson]??true;demo=false;usedGuide=false;
  s={probe:!slot(),p:here(),rel:here(),incremental:false,mdi:'',trail:[],path:[],light:true,emergency:false,alarm:'',rpm:0,cool:false,mode:'JOG',inc:10,axis:0,feed:100,rapid:25,spin:100,h:true,depth:0,length:0,work:{},tools:Array.from({length:6},()=>[0,0]),page:'POS',active:54,r:0,c:0,t:0,w:0,face:-1,gap:1000,buf:'',program:null,mem:false,sbk:false,line:0,trace:'',done:false};
  for(const g of groups)s.work[g]=[0,0,0];
  refreshFace();if(slot()||lesson===1||lesson===2)s.work[54]=origin(54);
@@ -280,7 +310,7 @@ function processKey(k){
  if(s.done)return fail('已完成，重练可再次验证');
  if(!s.mem||!s.program||s.page!=='PROG'||s.buf)return fail('核对 PROG、程序号、MEM 和输入栏');
  if(lesson!==4&&!s.sbk)return fail('本课要求打开 SBK 单段');
- if(!s.line&&s.program!==target()&&lesson!==3)return fail('所选程序与工位不一致');
+ if(!s.line&&s.program!==target()&&(guided||lesson!==3))return fail('所选程序与工位不一致');
  if(!s.line&&(!row(s.program).every((v,i)=>Math.abs(v-origin(target())[i])<=15000)||Math.abs(s.tools[0][0]+s.tools[0][1]-L)>5000)){
  evaluate();notice='预检未通过，查看分析';s.done=false;return
  }
@@ -313,7 +343,7 @@ function processKey(k){
 }
 function task(){
  if(slot()&&!s.done)return ['铣槽 · '+prog(54)+' · 深 3 mm','Slot milling · SBK optional',5];
- if(lesson===3&&!s.done)return ['独立完成找零、刀补和程序验证','Use the setup sheet. Review errors after M30.'];
+ 
  for(let a=0;a<3;a++)if(!correct(target(),a))return ['G'+target()+' · '+faces[a]+'找零 '+axes[a],['Locate the left edge','Locate the front edge','Set the top surface'][a],a];
  if(s.tools[0][0]!==125400)return ['写入 H01 几何长度','Set tool length geometry',3];
  if(s.tools[0][1]!==-20)return ['写入 H01 磨损值','Set tool length wear',4];
@@ -338,7 +368,10 @@ function advice(){
  if(s.page!=='WORK')return ['WORK','进入工件坐标表'];
  if(groups[s.r]!==target())return [groups[s.r]<target()?'↓':'↑','把光标移到 G'+target()+'，不会切换当前坐标系'];
  if(s.c!==a)return [s.c<a?'→':'←','选中 '+axes[a]+' 栏'];
- return input(axes[a]+contact(a)/1000,'MEASUR')
+ const value=axes[a]+contact(a)/1000;
+ if(s.buf===value)return ['MEASUR','把标定值减去 '+value+' 的坐标值，写入 G'+target()+' 的 '+axes[a]+' 栏'];
+ const [k,why]=input(value,'MEASUR');
+ return [k,why+(k==='CAN'?'':a===2?' · 顶面为 Z0':' · 刀心在负侧，距边缘一个半径')]
  }
  if(a<5){
  if(!['OFFSET','TOOL'].includes(s.page))return ['OFS/SET','打开偏置菜单'];
@@ -355,8 +388,9 @@ function advice(){
  }
  if(s.buf)return ['CAN','清空输入栏'];
  if(!s.mem)return ['MEM','切换到自动模式'];
- if(!slot()&&!s.sbk)return ['SBK','打开单段验证'];
- return ['START','核对当前程序段，再执行一段']
+ if((!slot()||guided)&&!s.sbk&&!s.line)return ['SBK','打开单段验证，每按一次 START 执行一段'];
+ const step=slot()?['启用 G54','应用 H01，定位到 Z10','移动到槽起点上方','启动主轴和冷却','下切到 Z−3','沿 X 铣到 X50','抬刀至 Z10','关闭主轴和冷却','结束程序，检查槽深']:['启用 G'+target(),'应用刀长补偿，定位到 Z10','检查 X30 Y20','结束验证，查看结果'];
+ return ['START',step[s.line]+' · '+blocks(target())[s.line]]
 }
 function fail(msg){notice='⚠ '+msg;errors.push(msg)}
 function stop(){s.line=0;s.trace='';s.done=false}
@@ -373,8 +407,9 @@ function evaluate(){
  if(lesson===3&&s.tools.slice(1).some(t=>t.some(Boolean)))issues.push('其他刀号有误写，请检查刀补表');
  if(lesson===1&&row(54).some((v,i)=>v!==origin(54)[i]))issues.push('G54 被改动，重练第二工位');
  s.done=!issues.length;
- if(s.done){passed[lesson]=true;try{localStorage.setItem('vmc01passed',JSON.stringify(passed))}catch{}}
- report=(s.done?'✓ 验证通过':'需要修正')+' · 提示 '+hints+' 次 · 操作错误 '+errors.length+' 次\n'+[...issues,...new Set(errors)].join('\n');
+ if(demo){report='演示结束 · 选择跟我学或自己练开始操作。';return}
+ if(s.done){passed[lesson]=true;passed[(usedGuide||guided?'guide':'free')+lesson]=true;try{localStorage.setItem('vmc01passed',JSON.stringify(passed))}catch{}}
+ report=(s.done?'✓ '+(usedGuide||guided?'引导练习':hints?'提示辅助练习':'独立练习')+'通过':'需要修正')+' · 提示 '+hints+' 次 · 操作错误 '+errors.length+' 次\n'+[...issues,...new Set(errors)].join('\n');
  notice=s.done?'M30 · END · 验证通过':'M30 · 请查看上方分析';s.line=0
 }
 function operate(k){
@@ -402,15 +437,15 @@ function operate(k){
  if(!/^[XYZ]-?(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/.test(s.buf)||s.buf[0]!==axes[a])return fail('轴地址与光标不符，输入轴字母和数值');
  const v=Math.round(Number(s.buf.slice(1))*1000);
  if(Math.abs(v)>1000000)return fail('数值超出练习范围');
- if(lesson!==3&&g!==target())return fail('工位不符，应写入 G'+target());
- if(lesson!==3&&v!==contact(a))return fail(a===2?'基准面接触时 Z 为零':'刀心在负侧，输入负半径');
+ if((guided||lesson!==3)&&g!==target())return fail('工位不符，应写入 G'+target());
+ if((guided||lesson!==3)&&v!==contact(a))return fail(a===2?'基准面接触时 Z 为零':'刀心在负侧，输入负半径');
  row(g)[a]=machine(a)-v;stop();s.buf='';notice='G'+g+' '+axes[a]+' = '+fmt(machine(a))+' − ('+fmt(v)+') = '+fmt(row(g)[a]);return
  }
  if(k==='INPUT'){
  if(s.page!=='TOOL')return fail('本练习 INPUT 用于刀补，工件测量请用软键');
  if(!/^-?(?:\d{1,3}(?:\.\d{0,3})?|\.\d{1,3})$/.test(s.buf))return fail('输入毫米数值，最多三位小数');
  const v=Math.round(Number(s.buf)*1000);
- if(lesson!==3&&(s.t||v!==[125400,-20][s.w]))return fail('核对 H01、GEOM / WEAR 栏和刀具单数值');
+ if((guided||lesson!==3)&&(s.t||v!==[125400,-20][s.w]))return fail('核对 H01、GEOM / WEAR 栏和刀具单数值');
  s.tools[s.t][s.w]=v;s.buf='';stop();notice='刀补已写入 · INPUT';return
  }
  
@@ -425,13 +460,14 @@ function operate(k){
 function press(k){
  if((k==='undo'||k==='retry')&&(s.path.length||s.emergency||s.alarm)){notice='先停止并复位';render();return}
 
- if(k==='hint'){if(lesson===3||s.done)return;showHint=true;hints++;render();document.querySelector('.mark')?.scrollIntoView({block:'nearest'});return}
+ if(k==='hint'){if(demo||s.done)return;if(!guided&&!showHint){showHint=true;hints++}render();document.querySelector('.mark')?.scrollIntoView({block:'nearest'});return}
  if(k==='undo'||k==='retry'){
  if(k==='undo'){const last=historyLog.pop();if(!last)return;s=last.s;checkpoint=last.checkpoint}
  else{s=copy(checkpoint);historyLog=[]}
  notice='';report='';showHint=false;render();return
  }
  const before=task()[2],old=copy(s);
+ if(guided&&!demo)usedGuide=true;
  processKey(k);
  if(k==='E-STOP'||s.alarm||k==='RESET'){historyLog=[];showHint=false}
  else if(JSON.stringify(old)!==JSON.stringify(s)){
@@ -448,14 +484,20 @@ function table(head,rows,r,c){
 }
 function render(){
  dirty=true;readMotion();
- const [zh,en]=task(),a=s.face;
+ const [zh,en]=demo?['三维铣槽演示','Demo · 不计入练习成绩']:guided||s.done?task():objective[lesson],a=s.face;
+ for(const [id,value,label] of [['guideMode',true,'跟我学'],['freeMode',false,'自己练']]){
+ const b=$(id);b.disabled=!!(s.path.length||s.emergency||s.alarm);
+ b.setAttribute('aria-pressed',String(!demo&&guided===value));
+ b.textContent=label+(passed[(value?'guide':'free')+lesson]?' ✓':'')
+ }
+ $('hint').textContent=guided?'定位按键':'提示下一步';
  $('demo').disabled=!!(s.emergency||s.path.length||s.line||s.alarm);
  $('demo').textContent=slot()?'▶ 重新演示 · Slot milling':'▶ 观看三维铣槽演示 · 进入第 5 课';
  $('goal').textContent=zh;$('en').textContent=en;
  $('read').textContent=a<0?'测量站待选 · Ø10 mm':faces[a]+' · '+axes[a]+' 标定值 '+fmt(machine(a))+' · '+(s.gap?'间距 '+fmt(s.gap):'接触 CONTACT');
  $('report').textContent=report;$('report').style.whiteSpace='pre-line';
- $('undo').disabled=!historyLog.length;$('hint').disabled=lesson===3||s.done;
- $('retry').disabled=lesson===3;
+ $('undo').disabled=!historyLog.length;$('hint').disabled=demo||s.done;
+ $('retry').disabled=demo;
  $('status').textContent=s.page+'   /   '+(s.mode)+'   ·   ACTIVE G'+s.active+(s.sbk?'   SBK':'');
  let content='',soft=[];
  switch(s.page){
@@ -470,14 +512,16 @@ function render(){
  }
  if(s.page==='POS'&&s.view&&s.view!=='ALL')content='<b>'+s.view+'</b>'+[0,1,2].map(i=>'<h2>'+axes[i]+'　'+fmt(s.view==='REL'?s.p[i]-s.rel[i]:s.view==='ABS'?absi(i):s.p[i])+'</h2>').join('');
  $('screen').innerHTML=content;$('entry').textContent='› '+s.buf+'▮';
- const [key,tip]=showHint?advice():[];
- $('msg').textContent=(key?key+' · '+tip:notice||$('read').textContent);
+ const [key,tip]=coaching()?advice():[];
+ $('msg').textContent=(key?(notice?notice+'\n':'')+key+' · '+tip:notice||$('read').textContent);
  keys('soft',soft.length?soft:(s.page==='POS'?['ABS','MACH','ALL','REL','REL0']:[]),'soft');
  $('feed').classList.toggle('mark',key==='FEED');
  $('tip').textContent=key?key+' · '+tip:'';
+ $('coachLine').textContent=$('tip').textContent;
  document.querySelectorAll('[data-key]').forEach(b=>{
  const k=b.dataset.key;
  if(['undo','retry','hint'].includes(k))b.disabled=$(k).disabled;
+ if(k==='hint')b.textContent=$('hint').textContent;
  b.classList.toggle('mark',key===k);
  b.classList.toggle('on',k===faces[a]||k===s.mode||k==='COOL'&&s.cool||k==='LIGHT'&&s.light||k==='CW'&&s.rpm>0||k==='CCW'&&s.rpm<0||k==='SBK'&&s.sbk)
  });
@@ -692,11 +736,13 @@ keys('station',faces,'dark');
 keys('run',['START|start wide','HOLD|stop wide','RESET|dark']);
 document.addEventListener('click',e=>{const k=e.target.dataset.key;if(k)press(k)});
 for(const id of ['undo','retry','hint'])$(id).onclick=()=>press(id);
+$('guideMode').onclick=()=>setTraining(true);
+$('freeMode').onclick=()=>setTraining(false);
 $('demo').onclick=()=>{
  if(s.emergency||s.path.length||s.line||s.alarm)return;
  if(historyLog.length&&!s.done&&s.depth>0&&!confirm('重新装夹并覆盖当前毛坯，继续吗？'))return;
  if(!slot()&&historyLog.length&&!s.done&&!confirm('进入演示会重置本次未完成的操作，继续吗？'))return;
- $('mode').selectedIndex=4;reset();
+ $('mode').selectedIndex=4;reset();demo=true;
  for(const k of ['EDIT','PROG',...'O1054','O SRH','MEM','START'])press(k)
 };
 $('reset').onclick=reset;$('mode').onchange=reset;reset();if(typeof window!=='undefined')bindMachine()

@@ -1,9 +1,9 @@
 const fs=require('fs'),assert=require('assert'),vm=require('vm');
 const html=fs.readFileSync('mill.html','utf8');
-const nodes={},document={getElementById(id){assert(html.includes('id="'+id+'"'));return nodes[id]??={classList:{toggle(){}},style:{},options:[],selectedIndex:0}},querySelectorAll(){return []},addEventListener(){},querySelector(){return null}};
+const nodes={},document={getElementById(id){assert(html.includes('id="'+id+'"'));return nodes[id]??={setAttribute(){},classList:{toggle(){}},style:{},options:[],selectedIndex:0}},querySelectorAll(){return []},addEventListener(){},querySelector(){return null}};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
 `
-function go(i){$('mode').selectedIndex=i;reset()}
+function go(i){preferences[i]=false;$('mode').selectedIndex=i;reset()}
 function drain(){let n=0;while(s.path.length&&n++<5000)travel(.04);assert(n<5000);render()}
 function seq(...keys){keys.forEach(k=>{press(k);drain()})}
 function run(g){seq('EDIT','PROG','EDIT',...prog(g),'O SRH','MEM','SBK','START','START','START','START')}
@@ -31,5 +31,23 @@ seq(...'G01X2X3','INPUT');assert(errors.length);assert(!s.mdi);
 go(0);$('demo').onclick();s.rapid=25;drain();assert(s.done);assert.equal(s.length,40000);
 go(0);press('顶面');travel(.1);press('HOLD');assert(s.hold);press('RESET');assert(!s.path.length);
 go(4);$('demo').onclick();while(s.line<4)travel(.05);s.feed=0;const stopped=copy(s.p);travel(.04);assert.deepEqual(s.p,stopped);s.feed=50;drain();assert(s.done);
+for(let i=0;i<5;i++){
+ for(const isGuided of [true,false]){
+  go(i);setTraining(isGuided);
+  assert.equal(!!$('tip').textContent,isGuided);
+  for(let j=0;j<110&&!s.done;j++){
+   if(!isGuided){assert(!$('tip').textContent);press('hint')}
+   const key=advice()[0];assert($('tip').textContent.startsWith(key+' · '));
+   assert(['pad','station','modes','move','aux','soft','run'].some(id=>$(id).innerHTML.includes('data-key="'+key+'"')),key);
+   seq(key)
+  }
+  assert(s.done,notice);assert(passed[(isGuided?'guide':'free')+i]);assert.equal(errors.length,0);
+  assert.equal(hints===0,isGuided)
+ }
+}
+go(0);seq('左侧','X+');const saved=copy(s);
+$('guideMode').onclick();assert.deepEqual(saved,s);assert($('tip').textContent);
+$('freeMode').onclick();assert.deepEqual(saved,s);assert(!$('tip').textContent);
+go(4);const beforeDemo=copy(passed);$('demo').onclick();drain();assert.deepEqual(beforeDemo,passed);
 console.log('passed')
 `,{document,assert,console})
