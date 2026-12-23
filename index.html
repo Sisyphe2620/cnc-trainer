@@ -3530,6 +3530,7 @@ function showMenu(open){
     html+=sec(m,m==='lathe'?'🔧 车床 Lathe 课程':'🔧 铣床 Mill 课程',nd+'/'+lst.length,
       `<p class="sub">${m==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'}</p>${lessonRows(m)}<p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>`);
   }
+  html+=`<a href="./mill.html" class="acch" style="margin-top:8px;text-decoration:none;box-sizing:border-box;border-color:#498b78"><span>铣床实操 · 0i-MF<small style="display:block;color:#9fd9cb;font-size:12px">工件坐标 · 刀补 · 单段验证 · 考核</small></span><i>›</i></a>`;
   for(const g of LABMOD.groups()){
     const n=g[2].filter(i=>p[i[0]]).length;
     html+=sec(g[0],g[1],n+'/'+g[2].length,g[2].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join(''));
