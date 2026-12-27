@@ -125,13 +125,64 @@ body{max-width:1400px}#scene{grid-row:auto;position:relative;top:auto}#left{min-
  #pendant #cursor button{font-size:max(7px,1.65cqw)}
 }
 </style>
-<header><a href="./">‹ 课程</a><b>HAAS · NGC</b><span>铣床实操</span></header>
+<header><a href="./">‹ 课程</a><b>HAAS · NGC</b><a id="goShop" href="?free">自由加工 ↗</a></header>
 <main><div id="left"><div id="scene">
 <canvas id="cnc" aria-label="三维加工区，拖动旋转，双指缩放"></canvas>
 <div id="alarm"></div><div id="live"></div>
 <div id="coachLine"></div>
 <div id="cameras"><button id="projection" title="切换透视 / 正交">透视</button><button data-cam="iso">刀尖</button><button data-cam="all">整机</button><button data-cam="top">俯视</button><button data-cam="front">正视</button><button data-cam="in">＋</button><button data-cam="out">−</button></div>
 <div id="grip" role="slider" aria-orientation="vertical" aria-valuemin="145" tabindex="0" aria-label="画面高度">拖动调高 · 双击复原</div></div><div id="guidebox">
+<style>
+#shop{padding:10px;background:#172633;border:1px solid #385268;border-radius:10px}
+#shop details{padding:9px;margin:6px 0}
+#shop summary{font-weight:650;color:#9fe6d7}
+#shop fieldset{border:none;padding:0;margin:0;min-width:0}
+#shop input:not([type=checkbox]),#shop select,#shop textarea{width:100%;min-width:0;background:#0d1924;color:white;font:16px monospace;padding:7px;border:1px solid #486378;border-radius:5px}
+#shop label{display:block;color:#b4cddd;font-size:12px;margin:4px 0}
+#shop .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#shop .tool{display:grid;grid-template-columns:26px 2fr repeat(4,1fr);align-items:center;gap:3px;margin:4px 0;font-size:11px}
+#shop .tool :is(input,select){padding:5px 1px;font-size:14px}
+#shop button{min-height:34px;font-size:13px}
+#shop .go,#goShop{background:#106958;color:white;padding:7px;border-radius:6px;text-decoration:none}
+#shop output{display:block;color:#ffcf78;white-space:pre-wrap}
+#shop textarea{height:165px;line-height:1.45}
+#shop .line{flex-wrap:wrap}
+body.practice :is(#guide,#drawing,#manual,#station,#quick),body.practice #manual+small{display:none}
+body.practice #screen{white-space:pre-wrap;font:600 clamp(11px,2.3cqw,16px)/1.35 monospace;overflow-wrap:anywhere}
+body.practice #alarm{max-width:95%}
+body.practice #live{white-space:normal}
+</style>
+<section id="shop" hidden>
+<div class="line"><b>自由加工 · mm</b><label><input type="checkbox" id="assist" checked> 辅助提示 Guide</label><small id="saved"></small></div>
+<fieldset id="config">
+<details open><summary>01　毛坯与装夹 · Stock & workholding</summary>
+<div class="grid">
+<label>形状<select id="shape"><option>方料</option><option>圆料 · 竖放</option></select></label>
+<label>材料<select id="metal"><option>铝</option><option>钢</option><option>铸铁</option><option>黄铜</option></select></label>
+<label>夹持高度<input id="gripH" type="number" value="6" min="1" max="60"></label>
+<label>X 长 / 直径<input id="sx" type="number" value="60" min="10" max="200"></label>
+<label>Y 宽<input id="sy" type="number" value="40" min="10" max="200"></label>
+<label>Z 厚<input id="sz" type="number" value="20" min="3" max="80"></label></div>
+<label>夹具<select id="fixture"><option>平口钳 + 平行垫铁 · Vise</option><option>软爪 · Soft jaws</option><option>三爪卡盘 · 3-jaw chuck</option></select></label>
+<small id="why"></small></details>
+<details><summary>02　刀库与对刀 · Tools & offsets</summary>
+<small>伸出为刀尖到刀柄底的距离。H 为本模拟器以刀柄底作基准的刀长值。可手填或模拟测量。</small>
+<div id="rack"></div><button id="touch">模拟测刀长 → H01–06</button>
+<div class="grid"><label>工件坐标<select id="wcs"></select></label><label>顶面基准<select id="datum"><option>左前角</option><option>中心</option></select></label><button id="findZero">模拟寻边</button></div>
+<div class="grid" id="zero"></div><small>相对毛坯包围框左前上角，圆料建议选中心。每个坐标系单独设定。</small>
+</details>
+<div class="line"><button class="go" id="mount">应用设置 / 新毛坯</button><small id="stockInfo"></small></div>
+</fieldset>
+<details open><summary>03　手动编程 · Program</summary>
+<small id="helpFree">面板 EDIT → 键入一段 → INSERT 追加，或直接在下方逐行输入。MEM → CYCLE START。SINGLE BLOCK 单段，FEED HOLD 暂停。RESET 回到程序头，保留切削结果。</small>
+<textarea id="nc" spellcheck="false" autocapitalize="characters" aria-label="G-code"></textarea>
+<div class="line"><button id="example">载入示例和默认装夹</button><button data-key="SBK" id="single">单段</button><button data-key="MEM">MEM</button><button data-key="START" class="go">▶ 启动</button><button data-key="HOLD">暂停</button><button data-key="RESET">复位</button></div>
+<output id="feedback"></output>
+</details>
+<details><summary>04　加工检查 · Inspect</summary>
+<div class="grid"><label>工件 X<input type="number" id="mx" value="30"></label><label>工件 Y<input type="number" id="my" value="20"></label><button id="inspect">测量深度</button></div><output id="result"></output></details>
+<small>仅教学 · 公制 G17，G0/1、G2/3（增量 I/J）、G90/91、G54–59、G43 H、M3/5/6/8/9/30。网格近似平底切削，钻尖及螺旋刃简化。材料只影响外观。仅检查部分几何干涉，不能验证实机安全。自动保存设置与代码，刷新后重新装夹。</small>
+</section>
 <section id="guide">
 <button id="demo" style="background:#126556;color:white;width:100%;margin-bottom:6px">▶ 观看三维铣槽演示 · 进入第 5 课</button>
 
@@ -573,7 +624,9 @@ function operate(k){
  }
  if(/^[XYZO0-9.\-]$/.test(k)){if(s.buf.length<12)s.buf+=k;return}
 }
+let workshop;
 function press(k){
+ if(workshop)return workshop.key(k);
  if((k==='undo'||k==='retry')&&(s.path.length||s.emergency||s.alarm)){notice='先停止并复位';render();return}
 
  if(k==='hint'){if(demo||s.done)return;if(!guided&&!showHint){showHint=true;hints++}render();document.querySelector('.mark')?.scrollIntoView({block:'nearest'});return}
@@ -699,10 +752,10 @@ function createScene(canvas,fallback=false){
  const width=Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2)),height=Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2));
  if(!width||!height)return;
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
- const scale=Math.min(width,height*1.58)*2/(wide?span:Math.max(span,Math.hypot(...local())/480));
+ const scale=Math.min(width,height*1.58)*2/(workshop?span*workshop.span/148:wide?span:Math.max(span,Math.hypot(...local())/480));
  const P=local().map(n=>n/1000),[u,v,h]=P;
  const base=origin(target()).map((n,i)=>([-320000,-215000,-540000][i]-n)/1000);
- const focus=wide?[0,0,-136-s.p[2]/1000]:[clamp(30-u,-Math.abs(u)*.5,Math.abs(u)*.5)*.45,clamp(20-v,-Math.abs(v)*.5,Math.abs(v)*.5)*.45,-.43*Math.max(0,h-4)];
+ const focus=workshop?workshop.focus:wide?[0,0,-136-s.p[2]/1000]:[clamp(30-u,-Math.abs(u)*.5,Math.abs(u)*.5)*.45,clamp(20-v,-Math.abs(v)*.5,Math.abs(v)*.5)*.45,-.43*Math.max(0,h-4)];
  const ca=Math.cos(yaw),sa=Math.sin(yaw),ce=Math.cos(pitch),se=Math.sin(pitch);
  function project(x,y,z){
  x-=focus[0];y-=focus[1];z-=focus[2];
@@ -733,6 +786,7 @@ function createScene(canvas,fallback=false){
  phase+=Math.sign(s.rpm)*Math.min(dt,.06)*s.spin*.085;
  const x=-u,y=-v,z=-h,T=base[2]+z,bx=base[0]+x,by=base[1]+y;
  const steel=0xbac8cd,iron=0x577281,dark=0x2c414d;
+ if(workshop)workshop.draw(box,cyl,phase);else{
  if(wide||span>210){
  box(-520,-440,T-220,1040,850,125,dark);
  box(-230,360,T-120,460,220,1010,iron);
@@ -792,6 +846,7 @@ function createScene(canvas,fallback=false){
  cyl(0,0,66,22,9,iron,phase);cyl(0,0,75,20,18,steel,phase,32,28);
  cyl(0,0,93,38,21,dark,phase);cyl(0,0,114,55,15,steel);
  if(s.cool)for(const side of [-1,1])for(let j=0;j<22;j++){const t=((j+Date.now()/70)%22)/22;cyl(side*(25-19*t),-7,45-43*t,1,1.4,0x55c8ef,0,6)}
+ }
  if(gl){
  gl.viewport(0,0,width,height);gl.clearColor(.06,.109,.15,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/7)
@@ -835,16 +890,18 @@ function bindMachine(){
  if(!steps)return;
  theta+=steps*Math.PI/50;turn+=steps*3.6;wheel.style.transform='rotate('+turn+'deg)';
  if(s.off||s.mode!=='HANDLE'||s.alarm||s.emergency||s.path.length||s.line){press('MP');return}
+ if(workshop){workshop.key(steps>0?"MP":"MM");return}
  const old=copy(s);manual(s.axis,steps*s.inc);historyLog.push({s:old,checkpoint});notice=s.alarm||'';showHint=false;render()
  };
  window.addEventListener('resize',()=>dirty=true);
- const suspend=()=>{holding=null;theta=null;if(s.path.length){s.hold=true;render()}};
+ const suspend=()=>{workshop?.hold();holding=null;theta=null;if(s.path.length){s.hold=true;render()}};
  window.addEventListener('blur',suspend);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
  function tick(time){
  requestAnimationFrame(tick);
  if(time-last<24)return;
  const dt=Math.min(.06,(time-last)/1000);last=time;
+ workshop?.tick(dt);
  if(holding){
  if(s.off||s.alarm||s.emergency||s.path.length||!['JOG','RAPID','HANDLE'].includes(s.mode))holding=null;
  else if(time>=holding.next){const k=holding.k;holding.next=time+48;press(k);if(s.face>=0&&s.gap<=100)holding=null}
@@ -882,5 +939,340 @@ $('demo').onclick=()=>{
  $('mode').selectedIndex=4;reset();demo=true;
  for(const k of ['DIR','SELECT','MEM','START'])press(k)
 };
-$('reset').onclick=reset;$('mode').onchange=reset;reset();if(typeof window!=='undefined')bindMachine()
+$('reset').onclick=reset;$('mode').onchange=reset;reset();if(typeof window!=='undefined'){
+ bindMachine();
+ if(new URLSearchParams(location.search).has('free'))workshop=createWorkshop()
+}
+function createWorkshop(){
+ document.body.classList.add('practice');
+ $('shop').hidden=false;
+ $('coachLine').textContent='';
+ document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('mark','on'));
+ $('goShop').href='mill.html';$('goShop').textContent='返回课程';
+ const kinds=['立铣刀','钻头','面铣刀'], num=id=>Number($(id).value);
+ $('rack').innerHTML='<div class="tool"><b>T</b><b>类型</b><b>直径</b><b>刃长</b><b>伸出</b><b>H</b></div>'+
+ [[0,10,20,35],[1,6,24,38],[2,40,5,42],[0,6,14,25],[0,12,24,40],[1,8,25,45]].map(([type,d,f,l],i)=>
+ '<div class="tool">T'+(i+1)+'<select aria-label="T'+(i+1)+' type" id="kind'+i+'">'+kinds.map((k,j)=>'<option '+(j===type?'selected':'')+'>'+k+'</option>').join('')+'</select>'+
+ [d,f,l,l].map((v,j)=>'<input type="number" min="1" max="150" aria-label="T'+(i+1)+' '+['D','刃长','伸出','H'][j]+'" id="v'+i+j+'" value="'+v+'">').join('')+'</div>').join('');
+ $('wcs').innerHTML=groups.map(g=>'<option value="'+g+'">G'+g+'</option>').join('');
+ $('zero').innerHTML=[...axes].map(a=>'<label>'+a+'<input type="number" id="z'+a+'" value="0" min="-300" max="300"></label>').join('');
+ const controls=[...$('shop').querySelectorAll('input,select,textarea')], storage='haas-free-1';
+ let offsets={54:[0,0,0]},group=54,job,p,grid,nx,ny,dx,dy,parts,tool,spindle,speed,feed,pc,path,run,locked,single=false,estop=false,off=false,alarm='',buf='',mode='EDIT',note='',page='',modal,program,changed=false,cut=false,swap=0,step=1,axis=0;
+ const snapshot=()=>({fields:controls.map(el=>el.type==='checkbox'?el.checked:el.value),offsets});
+ const defaults=copy(snapshot());
+ function restore(data){
+ controls.forEach((el,i)=>el[el.type==='checkbox'?'checked':'value']=data.fields[i]);
+ offsets=data.offsets;group=num('wcs')
+ }
+ try{const data=JSON.parse(localStorage.getItem(storage));if(data)restore(data)}catch{restore(copy(defaults))}
+ function save(){
+ try{localStorage.setItem(storage,JSON.stringify(snapshot()));$('saved').textContent='本机已保存'}catch{$('saved').textContent='无法保存'}
+ }
+ function explain(){
+ const round=$('shape').selectedIndex,fix=$('fixture').selectedIndex;
+ $('sy').disabled=!!round;
+ $('why').textContent=$('assist').checked? (round?'圆料建议三爪定心或使用成形软爪。':'方料建议平口钳，垫铁支撑底面。')+['钳口夹住前后两面。','软爪可按工件形状加工，接触面较大。','三爪沿径向夹紧，适合竖放圆料。'][fix]+' 夹持高度从底面量起。':'';
+ $('helpFree').hidden=!$('assist').checked
+ }
+ const zero=()=>[...axes].map(a=>num('z'+a));
+ function updateZero(v){[...axes].forEach((a,i)=>$('z'+a).value=v[i]);offsets[group]=v}
+ function pending(){
+ changed=true;explain();save();note='设置已变更，请应用新毛坯';show()
+ }
+ $('config').oninput=e=>{
+ if(e.target.id==='wcs'){
+ group=num('wcs');[...axes].forEach((a,i)=>$('z'+a).value=offsets[group]?.[i]??0)
+ }else if(/^z[XYZ]$/.test(e.target.id))offsets[group]=zero();
+ pending()
+ };
+ $('assist').onchange=()=>{explain();save()};
+ $('findZero').onclick=()=>{updateZero($('datum').selectedIndex?[num('sx')/2,num($('shape').selectedIndex?'sx':'sy')/2,0]:[0,0,0]);pending()};
+ $('touch').onclick=()=>{for(let i=0;i<6;i++)$('v'+i+3).value=num('v'+i+2);pending()};
+ $('nc').oninput=()=>{save();mode='EDIT';page='';show()};
+ function requireOK(ok,msg){if(!ok)throw Error(msg)}
+ function mount(){
+ const a=num('sx'),round=$('shape').selectedIndex,b=round?a:num('sy'),c=num('sz'),h=num('gripH'),fix=$('fixture').selectedIndex;
+ for(const el of $('config').querySelectorAll('input'))if(!el.disabled)requireOK(el.value!==''&&+el.value>=+el.min&&+el.value<=+el.max,'检查尺寸范围 '+el.min+' – '+el.max+' mm');
+ requireOK(h<c,'夹持高度须小于厚度');
+ requireOK(round?fix!==0:fix!==2,round?'圆料请选择三爪或软爪':'方料请选择平口钳或软爪');
+ const tools=Array.from({length:6},(_,i)=>{
+ const [d,f,l,H]=[0,1,2,3].map(j=>num('v'+i+j));
+ requireOK(f<=l&&d<=80,'T'+(i+1)+' 刃长不能超过伸出，直径上限 80');
+ return {d,f,l,H,type:$('kind'+i).selectedIndex}
+ });
+ offsets[group]=zero();
+ job={a,b,c,h,fix,round,tools,offsets:copy(offsets),color:[0xb6c9d4,0x8899af,0x697886,0xd7aa53][$('metal').selectedIndex]};
+ const pitch=Math.max(.25,a/160,b/160);
+ nx=Math.ceil(a/pitch);ny=Math.ceil(b/pitch);dx=a/nx;dy=b/ny;
+ grid=new Float32Array(nx*ny);
+ if(round)for(let i=0;i<grid.length;i++)if(Math.hypot((i%nx+.5)*dx-a/2,(Math.floor(i/nx)+.5)*dy-b/2)>a/2)grid[i]=NaN;
+ parts=[];
+ const steel=0x557489;
+ if(fix===2){
+ for(let i=0;i<3;i++){
+ const t=i*Math.PI*2/3,r=a/2+5*(Math.abs(Math.sin(t))+Math.abs(Math.cos(t)));
+ parts.push([a/2+r*Math.cos(t)-5,b/2+r*Math.sin(t)-5,-c,10,10,h,steel])
+ }
+ }else{
+ for(const y of [-12,b])parts.push([-5,y,-c,a+10,12,h,fix?0x91abbb:steel]);
+ for(const y of [0,b*.8])parts.push([0,y,-c-5,a,b*.2,5,0x9cabb7])
+ }
+ parts.push([-7,-13,-c-13,a+14,b+26,fix===2?13:8,0x334958]);
+ p=[a/2,b/2,30];tool=0;cut=changed=false;
+ $('stockInfo').textContent=a+' × '+b+' × '+c+' mm · '+$('metal').value;
+ $('result').textContent='';resetRun();save();explain();document.querySelector('[data-cam=iso]').click()
+ }
+ function resetRun(){
+ modal={g:group,abs:true,motion:0,F:0,S:0,H:null,T:tool};
+ path=[];pc=swap=spindle=s.rpm=0;s.cool=false;feed=100;speed=25;
+ run=locked=false;alarm=buf=page='';mode='EDIT';note='EDIT · 输入程序';show()
+ }
+ function guard(fn){try{fn()}catch(e){note=e.message;show()}}
+ $('mount').onclick=()=>guard(()=>{if(!cut||confirm('重新装夹将清除已加工的形状，继续？'))mount()});
+ $('example').onclick=()=>{
+ if(($('nc').value||cut)&&!confirm('替换当前程序、设置和毛坯？'))return;
+ restore(copy(defaults));
+ $('nc').value=`O1001
+G21 G17 G90 G54
+T1 M06
+G00 G43 H01 Z10
+X10 Y20
+S1200 M03
+G01 Z-3 F80
+X50 F240
+G00 Z30
+M05
+T2 M06
+G00 G43 H02 Z10
+X30 Y10
+M03 S1000
+G01 Z-5 F90
+G00 Z30
+M05
+M30`;mount()
+ };
+ $('inspect').onclick=()=>{
+ const o=job.offsets[modal.g],i=Math.floor((num('mx')+o[0])/dx),j=Math.floor((num('my')+o[1])/dy),v=grid[j*nx+i];
+ $('result').textContent=i<0||i>=nx||j<0||j>=ny||!Number.isFinite(v)?'毛坯外':('G'+modal.g+' · 从原顶面深 '+(-v).toFixed(3)+' mm · 网格约 '+dx.toFixed(2)+' mm')
+ };
+ function parse(line){
+ let src=line.toUpperCase().replace(/\([^()]*\)/g,'').split(';')[0].replace(/\s/g,'');
+ if(!src||src==='%')return null;
+ const w={G:[],M:[]};
+ src=src.replace(/([ONGMXYZIJTHSF])([+-]?(?:\d+\.?\d*|\.\d+))/g,(_,k,n)=>{
+ if(k==='G'||k==='M')w[k].push(+n);
+ else{requireOK(!(k in w),'重复 '+k);w[k]=+n}
+ return ''
+ });
+ requireOK(!src,'不支持 '+src);
+ const seen=new Set();
+ for(const g of w.G){
+ const i=[[0,1,2,3],[17],[21],[40],[43,49],groups,[80],[90,91],[94]].findIndex(a=>a.includes(g));
+ requireOK(i>=0&&!seen.has(i),'不支持或冲突 G'+g);seen.add(i)
+ }
+ for(const m of w.M)requireOK([3,5,6,8,9,30].includes(m),'不支持 M'+m);
+ for(const k of ['T','H'])if(k in w)requireOK(Number.isInteger(w[k])&&w[k]>=1&&w[k]<=6,k+' 范围 1–6');
+ for(const k of ['S','F'])if(k in w)requireOK(w[k]>0&&w[k]<=50000,k+' 超出模拟范围');
+ return w
+ }
+ function block(w){
+ const m=modal;
+ for(const g of w.G){
+ if(g<=3)m.motion=g;
+ if(groups.includes(g))m.g=g;
+ if(g===90||g===91)m.abs=g===90;
+ if(g===49)m.H=null
+ }
+ const o=job.offsets[m.g];requireOK(o,'请先设定 G'+m.g);
+ for(const k of ['F','S'])if(k in w)m[k]=w[k];
+ if(w.T)m.T=w.T-1;
+ const motion=['X','Y','Z','I','J'].some(k=>k in w);
+ if(w.M.includes(6)){
+ requireOK(!motion&&p[2]>=10&&!spindle,'模拟换刀要求单独换刀段、停转且刀尖 Z ≥ 10（相对顶面）');
+ tool=m.T;m.H=null;swap=.65
+ }
+ if(w.G.includes(43)||w.H){
+ requireOK(w.H===tool+1&&w.G.includes(43),'使用 G43 和对应 H 号');
+ requireOK(Math.abs(job.tools[tool].H-job.tools[tool].l)<.001,'H 与模拟测量长度不符');m.H=w.H
+ }
+ for(const code of w.M){
+ if(code===3){requireOK(m.S>0,'缺少 S');spindle=1}
+ if(code===5)spindle=0;
+ if(code===8||code===9)s.cool=code===8;
+ if(code===30){requireOK(!motion,'M30 请单独输入');finish();return}
+ }
+ s.rpm=spindle*m.S;
+ if(!motion)return;
+ requireOK(m.H===tool+1,'移动前请 G43 H'+(tool+1));
+ requireOK(!m.motion||m.F>0,'缺少进给 F');
+ const end=[...axes].map((k,i)=>k in w?w[k]+(m.abs?o[i]:p[i]):p[i]);
+ requireOK(end.every(x=>Math.abs(x)<=500),'超出模拟范围 ±500');
+ if(m.motion<2){requireOK(!('I'in w||'J'in w),'I/J 仅用于圆弧');path.push(end);return}
+ const x=p[0]+(w.I||0),y=p[1]+(w.J||0),r=Math.hypot(x-p[0],y-p[1]);
+ requireOK(r>0&&r<=300&&Math.abs(Math.hypot(x-end[0],y-end[1])-r)<.01,'请检查 I/J 和圆弧半径');
+ const a=Math.atan2(p[1]-y,p[0]-x);
+ let angle=Math.atan2(end[1]-y,end[0]-x)-a;
+ if(m.motion===2&&angle>=0)angle-=2*Math.PI;
+ if(m.motion===3&&angle<=0)angle+=2*Math.PI;
+ const count=Math.ceil(Math.abs(angle)*Math.max(10,r*2));
+ for(let i=1;i<=count;i++){
+ const t=i/count,b=a+angle*t;
+ path.push(i===count?end:[x+r*Math.cos(b),y+r*Math.sin(b),p[2]+(end[2]-p[2])*t])
+ }
+ }
+ function sweep(q,rapid){
+ const [x,y,z]=q,t=job.tools[tool],r=t.d/2,R=Math.max(12,r),{a,b,c}=job;
+ const dist=(X,Y,A,B)=>Math.hypot(x-clamp(x,X,X+A),y-clamp(y,Y,Y+B));
+ for(const [X,Y,Z,A,B,C] of parts){
+ const d=dist(X,Y,A,B);
+ requireOK(!(z<=Z+C&&d<r),'刀具与夹具干涉');
+ requireOK(!(z+t.l<=Z+C&&d<R),'刀柄与夹具干涉')
+ }
+ if(z>=0)return;
+ requireOK(z>=-c,'超过毛坯底面');
+ const near=job.round?Math.hypot(x-a/2,y-b/2)-a/2:dist(0,0,a,b);
+ requireOK(!(near<R&&z+t.l<=0),'刀柄与毛坯干涉');
+ if(near>=r)return;
+ requireOK(-z<=t.f,'超出刃长');
+ for(let j=Math.max(0,Math.floor((y-r)/dy));j<Math.min(ny,(y+r)/dy);j++)
+ for(let i=Math.max(0,Math.floor((x-r)/dx));i<Math.min(nx,(x+r)/dx);i++){
+ const k=j*nx+i;
+ if(grid[k]>z+1e-5&&((i+.5)*dx-x)**2+((j+.5)*dy-y)**2<=r*r){
+ requireOK(!rapid,'快速移动进入材料');requireOK(spindle,'主轴未启动');
+ requireOK(t.type!==1||(x===p[0]&&y===p[1]),'钻头不能横向铣削');
+ grid[k]=z;cut=true
+ }
+ }
+ }
+ function finish(){run=locked=false;spindle=s.rpm=0;s.cool=false;note='程序结束 · 可检查深度';mode='EDIT'}
+ function fault(e){run=false;locked=true;alarm='L'+(program?.[pc]?.n||pc+1)+' '+e.message+' · RESET';spindle=s.rpm=0;show()}
+ let active=false;
+ function tick(dt){
+ if(!run)return;
+ try{
+ if(!active){
+ if(pc>=program.length){finish();show();return}
+ block(program[pc].w);active=true;if(!run){show();return}
+ }
+ swap=Math.max(0,swap-dt);
+ let left=(modal.motion?modal.F*feed/100:6000*speed/100)*dt/60;
+ while(path.length&&left>0){
+ const v=path[0].map((n,i)=>n-p[i]),d=Math.hypot(...v),l=Math.min(d,left,dx*.45,dy*.45);
+ const q=l===d?path[0]:p.map((n,i)=>n+v[i]*l/d);
+ sweep(q,!modal.motion);p=q;left-=l;if(l===d)path.shift()
+ }
+ if(!path.length&&!swap){
+ pc++;active=false;
+ if(pc>=program.length)finish();else if(single){run=false;note='单段停止 · START'}
+ }
+ show()
+ }catch(e){fault(e)}
+ }
+ function start(){
+ if(run)return;
+ requireOK(!changed,'请先应用设置');
+ if(!locked){
+ requireOK(mode==='MEM','先按 MEM');
+ program=[];
+ $('nc').value.split(/\n/).forEach((line,i)=>{
+ try{const w=parse(line);if(w)program.push({w,line,n:i+1})}catch(e){throw Error('L'+(i+1)+' '+e.message)}
+ });
+ requireOK(program.length,'请输入程序');pc=0;active=false;locked=true
+ }
+ run=true;page='';note=''
+ }
+ function hold(){if(run){run=false;note='暂停 · START 继续';show()}}
+ function key(k){
+ guard(()=>{
+ if(k==='E-STOP'){estop=!estop;resetRun();alarm='请 RESET';show();return}
+ if(k==='OFF'){off=true;resetRun();return}
+ if(k==='ON'){off=false;show();return}
+ if(off||estop)return;
+ if(k==='RESET'){resetRun();return}
+ if(alarm)return;
+ note='';
+ if(k==='START')start();
+ else if(k==='HOLD')hold();
+ else if(k==='SBK')single=!single;
+ else if(k==='LIGHT')s.light=!s.light;
+ else if(k==='COOL')s.cool=!s.cool;
+ else if(['F-10','F100','F+10'].includes(k))feed=k==='F100'?100:clamp(feed+Number(k.slice(1)),10,200);
+ else if(/^R\d/.test(k))speed=Number(k.slice(1));
+ else if(['POS','PROG','OFFSET'].includes(k))page=k;
+ else if(locked)note='先 RESET';
+ else if(['EDIT','MEM','HANDLE'].includes(k)){mode=k;page=''}
+ else if(/^INC/.test(k))step=Number(k.slice(3))/1000;
+ else if(/^[XYZ][+−]$/.test(k)||['MM','MP'].includes(k)){
+ requireOK(mode==='HANDLE','先按 HANDLE JOG');
+ if(k.length===2&&k[0]!=='M')axis=axes.indexOf(k[0]);
+ const q=p.slice();q[axis]+=step*(k==='MM'||k.endsWith('−')?-1:1);
+ requireOK(q[2]>=0&&q.every(v=>Math.abs(v)<=500),'点动限顶面以上 ±500');p=q
+ }
+ else if(k==='CAN')buf=buf.slice(0,-1);
+ else if(k==='CLEAR')buf='';
+ else if(mode==='EDIT'&&/^[A-Z0-9.\-]$/.test(k))buf+=k;
+ else if(mode==='EDIT'&&['ENTER','INSERT'].includes(k)){
+ if(buf){$('nc').value=($('nc').value.trimEnd()+'\n'+buf).trim();buf='';save()}
+ }else note='自由加工暂未支持此键或当前模式';
+ show()
+ })
+ }
+ function show(){
+ if(!job)return;
+ dirty=true;
+ const o=job.offsets[modal.g]||[0,0,0],t=job.tools[tool];
+ const pos=p.map((v,i)=>axes[i]+(v-o[i]).toFixed(2)).join(' ');
+ const state=off?'POWER OFF':estop?'急停':alarm|| (swap?'换刀 T'+(tool+1):run?'运行 RUN':note||mode);
+ $('alarm').textContent=state;
+ $('live').textContent='T'+(tool+1)+' G'+modal.g+' '+pos;
+ $('feedback').textContent=$('msg').textContent=state;
+ $('status').textContent=mode+'   G'+modal.g+'   T'+(tool+1)+'   H'+(modal.H||'–')+(single?'   SINGLE':'');
+ $('tabs').textContent=kinds[t.type]+' Ø'+t.d+'   S'+s.rpm+'   F'+modal.F;
+ const lines=$('nc').value.split('\n');
+ $('screen').textContent=page==='OFFSET'?Object.entries(job.offsets).map(([g,v])=>'G'+g+'   '+v.join('   ')).join('\n')+'\n'+job.tools.map((v,i)=>'H0'+(i+1)+'  '+v.H).join('   '):
+ page==='POS'?pos+'\n毛坯坐标\n'+p.map(v=>v.toFixed(3)).join('  '):
+ pos+'\n'+(locked?program.slice(pc,pc+4).map(({line,n},i)=>(i?'  ':'▶ ')+n+' '+line).join('\n'):lines.slice(-5).join('\n'));
+ $('entry').textContent='> '+buf;
+ $('lamp').textContent='FEED '+feed+'%   RAPID '+speed+'% '+(s.cool?' M08':'');
+ $('wheeltext').textContent=axes[axis]+' '+step+' mm';
+ $('estop').classList.toggle('hit',estop);
+ for(const b of document.querySelectorAll('#pendant [data-key]')){
+ const k=b.dataset.key;
+ b.classList.toggle('on',k===mode||k==='INC'+step*1000||k==='SBK'&&single||k==='COOL'&&s.cool||k==='LIGHT'&&s.light)
+ }
+ $('single').textContent=single?'单段 ON':'单段 OFF';
+ $('config').disabled=$('nc').readOnly=$('example').disabled=locked||off||estop;
+ }
+ function draw(box,cyl,phase){
+ const [x,y,z]=p.map(v=>-v),{a,b,c,color}=job;
+ for(const [X,Y,Z,A,B,C,col] of parts)box(x+X,y+Y,z+Z,A,B,C,col);
+ for(let j=0,next;j<ny;j=next){
+ next=j+1;
+ rows:while(next<ny){
+ for(let k=0;k<nx;k++)if(!Object.is(grid[j*nx+k],grid[next*nx+k]))break rows;
+ next++
+ }
+ for(let i=0,end;i<nx;i=end){
+ const v=grid[j*nx+i];end=i+1;
+ if(!Number.isFinite(v))continue;
+ while(end<nx&&grid[j*nx+end]===v)end++;
+ if(v>-c)box(x+i*dx,y+j*dy,z-c,(end-i)*dx,(next-j)*dy,c+v,v<0?0x4ba9a5:color)
+ }
+ }
+ const o=job.offsets[modal.g]||[0,0,0];
+ box(x+o[0],y+o[1],z+o[2]+.02,9,.45,.12,0xe95339);
+ box(x+o[0],y+o[1],z+o[2]+.02,.45,9,.12,0x2dc68a);
+ const t=job.tools[tool],lift=30*Math.sin(swap*Math.PI/.65),r=t.d/2;
+ cyl(0,0,lift,r,t.f,0xe3b369,phase,16);
+ if(t.l>t.f)cyl(0,0,lift+t.f,Math.min(r,9),t.l-t.f,0xbac8cd,phase);
+ cyl(0,0,lift+t.l,Math.max(12,r),24,0x526876,phase);
+ cyl(0,0,lift+t.l+24,23,42,0x9eafbe,phase)
+ }
+ const api={tick,hold,key,draw,get focus(){return [job.a/2-p[0],job.b/2-p[1],-p[2]-job.c*.25+7]},get span(){return Math.max(145,job.a*1.65,job.b*2,job.c*2.6)}};
+ try{mount()}catch{
+ const code=$('nc').value;restore(copy(defaults));$('nc').value=code;mount();note='上次设置无效，已恢复默认装夹';show()
+ }
+ return api
+}
+
 </script></html>
