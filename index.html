@@ -679,6 +679,7 @@ function probeMill(px,py,pz,ax){
   return 'ok';
 }
 function moveAxis(ax,d,fine,tag){
+  if(LV?.key==='mill-5'&&ax!=='z'&&S.spindle&&!S.offOK[ax]&&d>0)rememberEdge(ax);
   const lim=LIMS[S.type][ax];
   const n=Math.max(1,Math.ceil(Math.abs(d)/0.05)), sd=d/n;
   for(let i=0;i<n;i++){
@@ -696,6 +697,12 @@ function moveAxis(ax,d,fine,tag){
   }
   const k=fine?10000:1000;
   S[ax+'m']=Math.round(S[ax+'m']*k)/k;
+  if(LV?.key==='mill-5'&&ax!=='z'&&d>0&&S.spindle){
+    const other=ph(ax==='x'?'y':'x');
+    if(ph('z')<0&&other>=0&&other<=60&&ph(ax)>=-5.000001&&ph(ax)<=-4.969999){
+      S.edgeHit=ax;S.cutT=T;
+    }
+  }
   return true;
 }
 
@@ -1013,6 +1020,15 @@ function press(id){
     S.alarm=null;S.userAlarm=false;resetHome();S.jog=null;S.run=null;S.msg='RESET';return;
   }
   if(S.estop){toast('急停还按着,先松开红色 E-STOP');return}
+  if(id==='pos'&&activeStep()?.zTouch){
+    S.page='pos';S.input='';S.jog=null;G.hideSt=null;
+    G.idx=curSteps().findIndex(st=>st.zApproach);
+    for(const st of curSteps())if(st.zTouch)st._done=false;
+    enterStep();return
+  }
+  if(id==='pos'&&activeStep()?.edge){
+    retryEdge(activeStep().edge,false);return
+  }
   if(id==='pos'){S.page='pos';return}
   if(id==='offset'){S.page='offset';return}
   if(id==='prog'){S.page='prog';return}
@@ -1108,6 +1124,47 @@ function measureLathe(ax,val){
     else{S.offOK.x=true;sndOk();S.msg='X OFFSET SET';toast('X 对刀完成 ✔',2000)}
   }
 }
+// Mill lesson 5: keep the approach snapshot separate from the keypad step.
+const edgeStarts=new Map();
+function edgeReady(ax){
+  return S.edgeHit===ax && Math.abs(ph(ax)+5)<=0.0300001 && ph(ax)>=-5.000001;
+}
+function rememberEdge(ax){
+  if(ph(ax)<-5 && ph('z')<0 && !edgeStarts.has(ax)){
+    edgeStarts.set(ax,{state:structuredClone(S),done:curSteps().map(st=>st._done)});
+  }
+}
+function retryEdge(ax,redo){
+  closeModal();
+  const steps=curSteps(),idx=steps.findIndex(st=>st.approach===ax);
+  const saved=edgeStarts.get(ax);
+  if(redo&&saved){
+    S=structuredClone(saved.state);
+    steps.forEach((st,i)=>st._done=saved.done[i]);
+  }else if(redo){
+    S[ax+'m']=OFFS.mill[ax]-6;
+    S.edgeHit=null;S.chips=[];S.cutT=-9;
+  }
+  active=pending=null;S.jog=null;S.input='';S.page='pos';
+  S.axis=ax.toUpperCase();S.mode='HANDLE';S.offOK[ax]=false;
+  for(const st of steps)if(st.edge===ax)st._done=false;
+  G.idx=idx;G.hideSt=null;G.okSince=0;
+  lastScr=lastCoachSig=viewSig=goalSig='';
+  barCache.pv=mhCache.hv=-1;
+  if(G.mode==='guide')enterStep();
+}
+function edgeError(ax,val){
+  S.offOK[ax]=false;
+  const actual=ph(ax),name=ax.toUpperCase();
+  const message=actual < -5.000001 || (S.edgeHit!==ax&&actual<=-5+1e-6)
+    ? '刀还没有碰到工件边缘，请先回到 POS 画面，把刀移过去碰到边出屑，再测量'
+    : !edgeReady(ax)?'刀具偏离接触位置，请重做本步，重新靠边出屑。'
+    : '刀具已碰边，请核对输入值。本课应输入 '+name+'-5。';
+  sndBad();
+  modal(`<h2>${name} 对刀不准</h2><p>${message}</p><p>输入 ${name}${val}，刀心实际位置 ${actual.toFixed(3)} mm。</p><div class="btnrow"><button class="btn" id="edgeAgain">再试一次</button><button class="btn sec" id="edgeRedo">重做本步</button></div>`);
+  $('#edgeAgain').onclick=$('#mX').onclick=()=>retryEdge(ax,false);
+  $('#edgeRedo').onclick=()=>retryEdge(ax,true);
+}
 function measureMill(ax,val){
   const truth=OFFS.mill[ax];
   if(ax==='z'){
@@ -1117,9 +1174,14 @@ function measureMill(ax,val){
     if(Math.abs(gap)<=0.02){S.offOK.z=true;sndOk();S.msg='Z OFFSET SET';toast('Z 对刀完成 ✔',2000)}
     else{S.offOK.z=false;bad('Z 对刀不准',`你按 MEASURE 的时候,刀尖离工件上表面还有 <b>${gap.toFixed(2)} mm</b>。机床把这个位置当成了 Z0,后面铣的深度会全错。</p><p><b>怎么办:</b>开主轴,用手轮让刀尖慢慢碰到上表面(出屑),再抬刀测一次。`)}
   }else{
+    if(LV?.key==='mill-5'){
+      const expected=G.mode==='guide'&&activeStep()?.edge;
+      if(expected&&ax!==expected){toast('本步请测量 '+expected.toUpperCase()+' 轴');return}
+      if(!edgeReady(ax)||val!==-5){edgeError(ax,val);return}
+    }
     S.off[ax]=S[ax+'m']-val;
     const err=S.off[ax]-truth;
-    if(Math.abs(err)<=0.03){S.offOK[ax]=true;sndOk();S.msg=ax.toUpperCase()+' OFFSET SET';toast(ax.toUpperCase()+' 对刀完成 ✔',2000)}
+    if(Math.abs(err)<=0.03||(LV?.key==='mill-5'&&edgeReady(ax))){S.offOK[ax]=true;sndOk();S.msg=ax.toUpperCase()+' OFFSET SET';toast(ax.toUpperCase()+' 对刀完成 ✔',2000)}
     else{S.offOK[ax]=false;bad(ax.toUpperCase()+' 对刀不准',`你输入的是 <b>${ax.toUpperCase()}${val}</b>,但刀具中心实际在 <b>${(val-err).toFixed(2)}</b>,差了 ${Math.abs(err).toFixed(2)} mm。</p><p><b>提示:</b>刀具碰到工件左边/前边时,刀心在边缘外侧一个刀具半径(Ø10 刀具半径是 5),所以输入 -5;碰到右边/后边时,输入 工件边长 + 5。刀要真的碰到边(出屑)再测。`)}
   }
 }
@@ -1309,6 +1371,7 @@ function setTxtLang(l){
 }
 let checkpoint=null;
 $('#cRetry').onclick=()=>{
+  if(activeStep()?.edge){retryEdge(activeStep().edge,true);return}
   if(!checkpoint||checkpoint.owner!==G||checkpoint.idx!==G.idx||G.mode!=='guide')return;
   active=pending=null;
   S=structuredClone(checkpoint.state);S.jog=null;
@@ -1321,6 +1384,7 @@ function enterStep(){
   if(G.mode==='guide'&&!recovery()){
     checkpoint=null;
     try{checkpoint={owner:G,idx:G.idx,state:structuredClone(S),done:curSteps().map(s=>s._done)}}catch(e){console.warn(e)}
+    if(activeStep()?.approach)rememberEdge(activeStep().approach);
   }
   G.okSince=0;G.hint=false;$('#cFail').textContent='';
   const st=activeStep(); if(!st) return;
@@ -3114,17 +3178,28 @@ theory({key:'mill-4',machine:'mill',title:'第4课 · 工件坐标 G54 与装夹
 /* --- 5 对刀 --- */
 (function(){
  const W2=WH;
+ function edgeApproach(ax){
+   const label=ax.toUpperCase();
+   return {t:'do',edge:ax,approach:ax,
+    ids:W2.concat('m-HANDLE','m-JOG','jog+','jog-','sp-cw','sp-stop','ax-'+label),
+    target:()=>S.axis!==label?['ax-'+label]:!S.spindle?['sp-cw']:S.mode==='JOG'?['jog+']:['wheel','wheel+'],
+    text:()=>!S.spindle?'按 <b>SP CW</b> 重新启动模拟主轴，再靠边。':'沿 +'+label+' 靠近工件边缘，看到切屑就停。',
+    terms:['touchoff'],why:'本课刀具半径 5 mm，刚碰边时刀心位于 −5 mm。',
+    check:()=>S.axis===label&&S.spindle&&!S.jog&&edgeReady(ax),
+    dyn:()=>{const gap=-5-ph(ax);return edgeReady(ax)?'✔ 已碰边，停止移刀':gap>0.000001?'距边缘 '+gap.toFixed(3)+' mm，请用手轮微调':'请重做本步，重新靠边'}
+   }
+ }
  const seq=[];
  const P=mp;
  seq.push({t:'info',target:A('view'),text:'铣床要对三个数:<b>Z0</b>(上表面)、<b>X0</b>(左边)、<b>Y0</b>(前边)。三个数合起来存成 <b>G54</b>。小窗口的<b>俯视图</b>里,黄点是 X0 Y0。',why:'对刀的原理和车床一样:让转动的刀轻轻碰工件,看到切屑就停,再按 MEASURE 记录。',terms:['touchoff','datum']});
  // Z
  seq.push({t:'do',target:()=>[S.mode!=='HANDLE'&&'m-HANDLE',S.axis!=='Z'&&'ax-Z'].filter(Boolean),ids:A('m-HANDLE','ax-Z'),text:'<b>先找 Z0</b>:选 <b>HANDLE</b> 模式和 <b>Z</b> 轴。',why:'靠近工件必须用手轮。',terms:['handwheel'],check:()=>S.mode==='HANDLE'&&S.axis==='Z'});
  seq.push({t:'do',target:A('sp-cw'),text:'按 <b>SP CW</b> 让主轴转起来。',why:'不转的刀碰工件会崩。',terms:['spindle','cw'],check:()=>S.spindle});
- seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'转手轮让刀往下(逆时针 −),靠近<b>上表面</b>。快到时换 ×10 或 ×1。<b>看到切屑就停。</b>',why:'这一刀会轻轻铣掉一点点,让上表面变平,刀尖位置就等于上表面。',terms:['faceMilling'],check:()=>S.contact&&S.spindle&&ph('z')<=0.05,dyn:()=>{const g=ph('z');return S.contact&&g<=0.05?'✔ 碰到上表面了!':(g>3?'还有 '+g.toFixed(1)+' mm,用 ×100':(g>0.4?'只剩 '+g.toFixed(2)+' mm,换 ×10':'马上到了,慢慢…'))}});
- seq.push({t:'do',target:A('sp-stop'),text:'按 <b>SP STOP</b> 停主轴。',why:'记录前先停转,安全规定。',terms:['spstop'],check:()=>!S.spindle});
- seq.push({t:'do',target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:['offset'],check:()=>S.page==='offset'});
- seq.push({t:'do',target:typeTarget('Z0'),ids:KEYSM,text:'输入 <b>Z0</b>(按 Z,再按 0)。',why:'意思是:刀尖此刻的位置是工件 Z 零点。',terms:['workzero'],check:()=>S.input==='Z0'});
- seq.push({t:'do',target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>。',why:'机床把此刻 Z 记成零点。',terms:['measure'],check:()=>S.offOK.z});
+ seq.push({t:'do',zTouch:true,zApproach:true,target:()=>S.spindle?A('wheel','wheel-','wheel+'):A('sp-cw'),ids:W2.concat('sp-cw','sp-stop','m-HANDLE','m-JOG','ax-Z','jog+','jog-'),text:'转手轮让刀往下(逆时针 −),靠近<b>上表面</b>。快到时换 ×10 或 ×1。<b>看到切屑就停。</b>',why:'这一刀会轻轻铣掉一点点,让上表面变平,刀尖位置就等于上表面。',terms:['faceMilling'],check:()=>S.contact&&S.spindle&&ph('z')<=0.05,dyn:()=>{const g=ph('z');return S.contact&&g<=0.05?'✔ 碰到上表面了!':(g>3?'还有 '+g.toFixed(1)+' mm,用 ×100':(g>0.4?'只剩 '+g.toFixed(2)+' mm,换 ×10':'马上到了,慢慢…'))}});
+ seq.push({t:'do',zTouch:true,target:A('sp-stop'),text:'按 <b>SP STOP</b> 停主轴。',why:'记录前先停转,安全规定。',terms:['spstop'],check:()=>!S.spindle});
+ seq.push({t:'do',zTouch:true,target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:['offset'],check:()=>S.page==='offset'});
+ seq.push({t:'do',zTouch:true,target:typeTarget('Z0'),ids:KEYSM,text:'输入 <b>Z0</b>(按 Z,再按 0)。',why:'意思是:刀尖此刻的位置是工件 Z 零点。',terms:['workzero'],check:()=>S.input==='Z0'});
+ seq.push({t:'do',zTouch:true,target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>。',why:'机床把此刻 Z 记成零点。',terms:['measure'],check:()=>S.offOK.z});
  seq.push({t:'do',target:A('pos'),text:'按 <b>POS</b>。ABS 的 Z 变成 <b>0.000</b> 了。',why:'',terms:['pos','abscoord'],check:()=>S.page==='pos'});
  // X
  seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'<b>再找 X0</b>。先把刀抬高:转手轮让 <b>ABS Z 大于 10</b>(顺时针 +)。',why:'要从工件侧面去碰,必须先抬高,绕过工件。',terms:['safeZ'],check:()=>S.axis==='Z'&&S.mode==='HANDLE'&&S.zm-S.off.z>=10,dyn:()=>'ABS Z = '+f3(S.zm-S.off.z)});
@@ -3134,11 +3209,11 @@ theory({key:'mill-4',machine:'mill',title:'第4课 · 工件坐标 G54 与装夹
  seq.push({t:'do',target:()=>[S.mode!=='HANDLE'&&'m-HANDLE',S.axis!=='Z'&&'ax-Z'].filter(Boolean),ids:A('m-HANDLE','ax-Z'),text:'选 <b>HANDLE</b> 和 <b>Z</b> 轴,准备把刀降到侧面高度。',why:'',terms:[],check:()=>S.mode==='HANDLE'&&S.axis==='Z'});
  seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'转手轮让刀下降:<b>ABS Z 在 -4 ~ -2 之间</b>。',why:'这样刀的侧面正对工件侧壁。刀还在工件外面,没有碰。',terms:[],check:()=>{const z=S.zm-S.off.z;return z>=-4&&z<=-2},dyn:()=>'ABS Z = '+f3(S.zm-S.off.z)});
  seq.push({t:'do',target:A('ax-X'),text:'选 <b>X</b> 轴。',why:'',terms:[],check:()=>S.axis==='X'});
- seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'转手轮让刀往右(+)靠近工件左边。<b>看到切屑就停!</b>',why:'刀刚碰到边时,刀的圆周正好贴着工件边缘。',terms:['touchoff'],check:()=>S.axis==='X'&&ph('x')>=-5.0001&&ph('x')<=-4.7,dyn:()=>{const g=-5-ph('x');return g<-0.3?'已经切进去 '+(-g).toFixed(2)+' mm,退回再来':(g>3?'还有 '+g.toFixed(1)+' mm,用 ×100':(g>0.3?'只剩 '+g.toFixed(2)+' mm,换 ×10':'✔ 就这儿!'))}});
- seq.push({t:'do',target:A('sp-stop'),text:'停主轴。',why:'',terms:['spstop'],check:()=>!S.spindle});
- seq.push({t:'do',target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:[],check:()=>S.page==='offset'});
- seq.push({t:'do',target:typeTarget('X-5'),ids:KEYSM,text:'输入 <b>X-5</b>(X、负号、5)。',why:'刀半径是 5,碰到左边时刀心在边缘外 5 mm,所以刀心的 X 是 -5。',terms:['endmill'],check:()=>S.input==='X-5'});
- seq.push({t:'do',target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>。',why:'',terms:['measure'],check:()=>S.offOK.x});
+ seq.push(edgeApproach('x'));
+ seq.push({t:'do',edge:'x',target:A('sp-stop'),text:'停主轴。',why:'',terms:['spstop'],check:()=>!S.spindle});
+ seq.push({t:'do',edge:'x',target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:[],check:()=>S.page==='offset'});
+ seq.push({t:'do',edge:'x',target:typeTarget('X-5'),ids:KEYSM,text:'输入 <b>X-5</b>(X、负号、5)。',why:'刀半径是 5,碰到左边时刀心在边缘外 5 mm,所以刀心的 X 是 -5。',terms:['endmill'],check:()=>S.input==='X-5'});
+ seq.push({t:'do',edge:'x',target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>。',why:'',terms:['measure'],check:()=>S.offOK.x});
  // Y
  seq.push({t:'do',target:A('pos'),text:'按 <b>POS</b> 回位置页。',why:'',terms:[],check:()=>S.page==='pos'});
  seq.push({t:'do',target:()=>[S.mode!=='HANDLE'&&'m-HANDLE',S.axis!=='Z'&&'ax-Z'].filter(Boolean),ids:A('m-HANDLE','ax-Z'),text:'<b>最后找 Y0</b>。选 HANDLE 和 Z 轴,先把刀抬高。',why:'',terms:[],check:()=>S.mode==='HANDLE'&&S.axis==='Z'});
@@ -3150,17 +3225,20 @@ theory({key:'mill-4',machine:'mill',title:'第4课 · 工件坐标 G54 与装夹
  seq.push({t:'do',target:()=>[S.mode!=='HANDLE'&&'m-HANDLE',S.axis!=='Z'&&'ax-Z'].filter(Boolean),ids:A('m-HANDLE','ax-Z'),text:'HANDLE + Z 轴。',why:'',terms:[],check:()=>S.mode==='HANDLE'&&S.axis==='Z'});
  seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'下降到 <b>ABS Z 在 -4 ~ -2</b>。',why:'',terms:[],check:()=>{const z=S.zm-S.off.z;return z>=-4&&z<=-2},dyn:()=>'ABS Z = '+f3(S.zm-S.off.z)});
  seq.push({t:'do',target:A('ax-Y'),text:'选 <b>Y</b> 轴。',why:'',terms:[],check:()=>S.axis==='Y'});
- seq.push({t:'do',target:A('wheel','wheel-','wheel+'),ids:W2,text:'转手轮让刀往后(+Y)靠近工件前面。<b>看到切屑就停!</b>',why:'',terms:[],check:()=>S.axis==='Y'&&ph('y')>=-5.0001&&ph('y')<=-4.7,dyn:()=>{const g=-5-ph('y');return g<-0.3?'切进去 '+(-g).toFixed(2)+' mm,退回再来':(g>3?'还有 '+g.toFixed(1)+' mm,用 ×100':(g>0.3?'只剩 '+g.toFixed(2)+' mm,换 ×10':'✔ 就这儿!'))}});
- seq.push({t:'do',target:A('sp-stop'),text:'停主轴。',why:'',terms:[],check:()=>!S.spindle});
- seq.push({t:'do',target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:[],check:()=>S.page==='offset'});
- seq.push({t:'do',target:typeTarget('Y-5'),ids:KEYSM,text:'输入 <b>Y-5</b>。',why:'道理和 X 一样。',terms:[],check:()=>S.input==='Y-5'});
- seq.push({t:'do',target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>,完成 Y 对刀。三个数都有了,G54 设好!',why:'',terms:['measure','datum'],check:()=>S.offOK.y});
+ seq.push(edgeApproach('y'));
+ seq.push({t:'do',edge:'y',target:A('sp-stop'),text:'停主轴。',why:'',terms:[],check:()=>!S.spindle});
+ seq.push({t:'do',edge:'y',target:A('offset'),text:'按 <b>OFFSET</b>。',why:'',terms:[],check:()=>S.page==='offset'});
+ seq.push({t:'do',edge:'y',target:typeTarget('Y-5'),ids:KEYSM,text:'输入 <b>Y-5</b>。',why:'道理和 X 一样。',terms:[],check:()=>S.input==='Y-5'});
+ seq.push({t:'do',edge:'y',target:A('k-MEAS'),ids:KEYSM.concat('k-MEAS'),text:'按 <b>MEASURE</b>,完成 Y 对刀。三个数都有了,G54 设好!',why:'',terms:['measure','datum'],check:()=>S.offOK.y});
+ for(const step of seq){
+   if(step.edge||step.zTouch)step.ids=(step.ids||step.target).concat('pos');
+ }
  reg({key:'mill-5',machine:'mill',kind:'sim',title:'第5课 · 对刀:找 X0 Y0 Z0',en:'Work Offset Touch-Off',
   intro:'让转动的刀碰工件的上表面、左边、前边,把工件零点告诉机床。',
   goal:'分别完成 Z、X、Y 三个轴的对刀(碰到出屑再 MEASURE)。',
   after:'你已经会设置 G54 了。以后程序里所有的坐标,都是以工件左前角上表面为原点。',
   done:()=>S.offOK.x&&S.offOK.y&&S.offOK.z,learn:['touchoff','datum','offset','measure','endmill'],
-  init(){powerReady();homeAll();const o=OFFS.mill;S.xm=o.x+30;S.ym=o.y+30;S.zm=o.z+7;S.mode='JOG';S.axis='X';S.ovr=30;S.step=100},
+  init(){edgeStarts.clear();powerReady();homeAll();const o=OFFS.mill;S.xm=o.x+30;S.ym=o.y+30;S.zm=o.z+7;S.mode='JOG';S.axis='X';S.ovr=30;S.step=100},
   steps:seq});
 })();
 
