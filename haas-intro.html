@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Haas NGC · 面板入门</title>
+<style>*{box-sizing:border-box}body{margin:auto;max-width:570px;padding:14px;background:#101924;color:#edf4fc;font:15px/1.5 system-ui}a,small{color:#92cbff}h2{margin:10px 0}button{color:inherit;background:#34465b;border:0;border-radius:7px;padding:10px 5px;min-height:44px;font-weight:bold;cursor:pointer}nav,section{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button.on{background:#147967}article{margin:12px 0;padding:12px;background:#1e3146;border-radius:10px}main{background:#edf4fa;color:#16314a;border:6px solid #465566;border-radius:8px;padding:10px;min-height:190px}header{font:bold 14px monospace;background:#153663;color:white;padding:7px}span{display:inline-block;padding:6px}b{color:#ffdb79}i{display:block;color:#ffd992;font-style:normal;min-height:25px}.sel{background:#ffce57;color:#142739}section button{background:#d7e1e9;color:#142536;box-shadow:0 3px #8495a6;font:bold 13px monospace}.hint{outline:3px solid #ffbf37;outline-offset:1px}footer{margin:16px 0}footer button{padding:9px}p{margin:8px 0}</style>
+<a href="./index.html">‹ 返回课程</a><h2>Haas NGC · 控制面板入门</h2>
+<nav><button>认按键</button><button>跟我学</button><button>自己练</button></nav>
+<article aria-live=polite></article><main></main>
+<p>DISPLAY · 显示键</p><section></section><p>CURSOR · 光标键</p><section></section>
+<footer><button id=undo>退回一步</button> <button id=reset>重置当前题</button> <button id=next>下一题 ›</button></footer>
+<small>铣床 NGC 常用键节选 · 只读模拟。每题从指定画面开始，实机可能保留上次的标签和光标位置。高亮某行只表示查看。</small>
+<script>
+const $=s=>document.querySelector(s),keys=['PROGRAM','POSITION','OFFSET','CURRENT COMMANDS','ALARMS','SETTING','←','↑','→','↓'],info=['查看程序 · Program','查看坐标 · Positions','查看刀具或工件偏置 · Offsets','查看当前指令与计时 · Current Commands','查看报警信息 · Alarms','查看系统设置 · Settings','向左切换标签 · Left','首行向上回到标签栏 · Up','向右切换标签 · Right','进入标签内容或移到下一行 · Down']
+const tasks=[['查看当前坐标','View positions',[1]],['查看报警信息','View alarms',[4]],['找到刀具偏置表','Find Tool Offsets',[2]],['从刀具表切到工件偏置标签','Highlight Work Offsets',[7,8]],['进入工件偏置表，找到 G54','Find the G54 row',[2,7,8,9]],['从 G54 移到第二工位 G55','Find G55',[9]],['从 G55 返回刀具表第一行','Return to tool 1',[7,7,6,9]],['查看当前指令','View current commands',[3]],['查看设置','View settings',[5]],['回到程序画面','View program',[0]]]
+let mode,q,screen,tab,row,step,hist,msg,order
+function start(m){mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
+function resetQ(){let n=order[q];screen=[3,5,6].includes(n)?2:n===9?1:0;tab=+(n===5||n===6);row=+(n===6);step=0;hist=[];msg='';draw()}
+function press(k){let path=tasks[order[q]][2];if(mode&&step===path.length)return
+if(mode&&path[step]!==k){msg=info[k]+'。请再试一次，画面已保留。';draw();return}
+hist.push([screen,tab,row,step]);msg=info[k];if(mode)step++
+if(k<6){screen=k;tab=row=0}else if(screen!==2)msg='本课只在 OFFSET 画面练习光标。'
+else if(k===7)row=Math.max(-1,row-1)
+else if(k===9)row=Math.min(2,row+1)
+else if(row===-1)tab=k===8?1:0
+else msg='先移到首行，再按 ↑ 回到标签栏。'
+draw()}
+function draw(){let [cn,en,path]=tasks[order[q]],done=mode&&step===path.length,last=q===order.length-1
+document.querySelectorAll('nav button').forEach((el,j)=>{el.className=j===mode?'on':'';el.onclick=()=>start(j)})
+$('article').innerHTML=(mode?'<small>'+(q+1)+' / '+order.length+' · '+en+'</small><br>'+cn+(done?'<br><b>✓ '+(last?'全部完成':'正确')+' · '+path.map(k=>keys[k]).join(' → ')+'</b>':mode===1?'<br><b>下一步 '+keys[path[step]]+' · '+info[path[step]]+'</b>':''):'按任意显示键，观察屏幕变化。试试 OFFSET。')+'<i>'+msg+'</i>'
+$('main').innerHTML='<header>'+keys[screen]+'</header>'+(screen===2?['Tool Offsets','Work Offsets'].map((v,j)=>'<span class="'+(tab===j?'sel':'')+'">'+v+'</span>').join('')+'<br>'+(row<0?'标签栏 · 选好后按 ↓ 进入':(tab?['G54','G55','G56']:['T1','T2','T3']).map((v,j)=>'<span class="'+(row===j?'sel':'')+'">'+v+'</span>').join('<br>')):'<p>'+info[screen]+'</p>'+['O01001 · DEMO','X 0.000　Y 0.000　Z 0.000','','Timers · 计时','No active alarms · 无报警','Settings · 设置'][screen])
+document.querySelectorAll('section button').forEach((el,k)=>el.className=mode===1&&path[step]===k?'hint':'')
+$('#next').hidden=!done;$('#next').textContent=last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›'
+if(done&&last)try{localStorage.setItem('haasIntro'+mode,'1')}catch{}}
+keys.forEach((v,k)=>{let el=document.createElement('button');el.textContent=v;el.onclick=()=>press(k);document.querySelectorAll('section')[+(k>=6)].append(el)})
+$('#undo').onclick=()=>{if(hist.length)[screen,tab,row,step]=hist.pop();msg='';draw()};$('#reset').onclick=resetQ;$('#next').onclick=()=>++q===tasks.length?start(2):resetQ()
+start(({guide:1,solo:2})[new URLSearchParams(location.search).get('practice')]||0)
+</script></html>
