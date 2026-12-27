@@ -939,7 +939,15 @@ $('demo').onclick=()=>{
  $('mode').selectedIndex=4;reset();demo=true;
  for(const k of ['DIR','SELECT','MEM','START'])press(k)
 };
-$('reset').onclick=reset;$('mode').onchange=reset;reset();if(typeof window!=='undefined'){
+$('reset').onclick=reset;$('mode').onchange=reset;
+if(typeof window!=='undefined'){
+ const entry=new URLSearchParams(location.search), n=entry.get('lesson');
+ if(!entry.has('free')&&/^[1-5]$/.test(n)){
+  $('mode').selectedIndex=Number(n)-1;
+  preferences[Number(n)-1]=entry.get('practice')!=='solo';
+ }
+}
+reset();if(typeof window!=='undefined'){
  bindMachine();
  if(new URLSearchParams(location.search).has('free'))workshop=createWorkshop()
 }
