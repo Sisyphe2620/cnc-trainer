@@ -2877,12 +2877,15 @@ const SVG={
   <path d="M40 110 L40 140 L250 140 L250 40" stroke="#6aa8ff" stroke-width="3" fill="none" opacity=".0"/>
   <line x1="40" y1="118" x2="250" y2="48" stroke="#6aa8ff" stroke-width="3"/><text x="100" y="125" fill="#6aa8ff" transform="rotate(-18 100 125)">G01 按指定速度 F 走直线(切削)</text>`),
  absInc:()=>svgWrap(`
-  <line x1="30" y1="120" x2="280" y2="120" stroke="#6f819a"/><line x1="30" y1="120" x2="30" y2="15" stroke="#6f819a"/>
-  <circle cx="30" cy="120" r="4" fill="#ffb020"/><text x="34" y="134" fill="#ffb020">原点 0,0</text>
-  <circle cx="110" cy="80" r="4" fill="#3ddc84"/><text x="116" y="76" fill="#3ddc84">A (20,10)</text>
-  <circle cx="210" cy="40" r="4" fill="#6aa8ff"/><text x="216" y="36" fill="#6aa8ff">B (45,20)</text>
+  <text x="14" y="18" fill="#cfe">G90 绝对：B 点 X45 Y20（相对原点）</text>
+  <text x="14" y="36" fill="#cfe">G91 增量：A → B 走 X25 Y10（相对 A 点）</text>
+  <g transform="translate(0 40)">
+  <path d="M30 15V120H280" fill="none" stroke="#6f819a"/>
   <line x1="110" y1="80" x2="210" y2="40" stroke="#fff" stroke-dasharray="4 3"/>
-  <text x="40" y="22" fill="#cfe">G90 绝对:B 写 X45 Y20(离原点多远)</text><text x="40" y="36" fill="#cfe">G91 增量:A→B 写 X25 Y10(从这里再走多远)</text>`),
+  <circle cx="30" cy="120" r="4" fill="#ffb020"/><text x="34" y="136" fill="#ffb020">原点 0,0</text>
+  <circle cx="110" cy="80" r="4" fill="#3ddc84"/><text x="110" y="99" text-anchor="middle" fill="#3ddc84">A (20,10)</text>
+  <circle cx="210" cy="40" r="4" fill="#6aa8ff"/><text x="220" y="44" fill="#6aa8ff">B (45,20)</text>
+  </g>`,190),
  stepShaft:()=>svgWrap(`
   <rect x="10" y="30" width="40" height="80" fill="#3a4656"/><text x="14" y="74" fill="#cfe" font-size="10">卡盘</text>
   <path d="M50 40 H110 V50 H160 V60 H250 V90 H160 V100 H110 V110 H50 Z" fill="#9fb2c6" stroke="#fff"/>
