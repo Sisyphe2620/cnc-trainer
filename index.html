@@ -3611,14 +3611,21 @@ function showMenu(open){
     html+=sec(m,m==='lathe'?'🔧 车床 Lathe 课程':'🔧 铣床 Mill 课程',nd+'/'+lst.length,
       `<p class="sub">${m==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'}</p>${lessonRows(m)}<p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>`);
   }
-  const haasLessons=["01　工件找零 · G54","02　第二工位 · G55","03　刀长与磨损 · H01","04　综合实操 · Setup","05　铣槽演示 · Slot"];
+  const haasLessons=[
+    ['工件找零 · G54','找出工件左侧、前侧和顶面，设置 G54 工件零点。'],
+    ['第二工位 · G55','设置第二个工位的零点，保留第一工位的 G54 数据。'],
+    ['刀长与磨损 · H01','练习输入 1 号刀的长度补偿和磨损补偿。'],
+    ['综合实操 · Setup','综合练习工件找零、刀具补偿和单段验证。'],
+    ['铣槽演示 · Slot','观察铣刀的下刀、走槽和退刀过程，再自己练习。']
+  ];
   let haasPassed={};
   try{haasPassed=JSON.parse(localStorage.getItem('vmc01passed'))||{}}catch{}
-  html+=sec('haas','铣床实操 · Haas NGC',haasLessons.filter((_,i)=>haasPassed[i]).length+'/5',
-    haasLessons.map((name,i)=>`<div class="lv"><h3>${name}</h3><div class="btnrow">
+  html+=sec('haas','🔧 铣床实操 · Haas NGC',haasLessons.filter((_,i)=>haasPassed[i]).length+'/'+haasLessons.length,
+    '<p class="sub">工件坐标 · 刀具补偿 · 单段验证 · 铣槽</p>'+
+    haasLessons.map(([name,intro],i)=>`<div class="lv"><h3><span class="kd">🎮 操作</span> 第${i+1}课 · ${name}${haasPassed[i]?'<em>✔ 已完成</em>':''}</h3><p>${intro}</p><div class="btnrow">
     <a class="btn" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=guide">跟我学${haasPassed['guide'+i]?' ✓':''}</a>
-    <a class="btn sec" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=solo">自己练${haasPassed['free'+i]?' ✓':''}</a></div></div>`).join('')+
-    '<div class="btnrow"><a class="btn sec" href="./mill.html?free">自由加工 ↗</a></div>');
+    <a class="btn sec" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=solo">自己练${haasPassed['free'+i]?' ✓':''}</a></div></div>`).join(''));
+  html+='<div class="acc"><a class="acch" style="text-decoration:none;box-sizing:border-box" href="./mill.html?free"><span>🛠️ 自由加工</span><i>↗</i></a></div>';
   for(const g of LABMOD.groups()){
     const n=g[2].filter(i=>p[i[0]]).length;
     html+=sec(g[0],g[1],n+'/'+g[2].length,g[2].map(i=>`<div class="btnrow"><button class="btn sec" data-lab="${i[2]}" style="text-align:left">${i[3]==='3D'?'🧊':i[3]} ${i[1]} ${p[i[0]]?'✔':''}</button></div>`).join(''));
