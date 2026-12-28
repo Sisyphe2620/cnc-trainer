@@ -1674,8 +1674,21 @@ function openEditor(){
   $('#edClr').onclick=()=>{ta.value='';sndClick()};
   $('#edCancel').onclick=closeModal;
   $('#edOk').onclick=()=>{
-    const v=ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
-    if(S.trial&&!mdi&&v!==LV.sample){toast('本课请载入原范例 · Use O0115 unchanged');return}
+    let v=ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
+    if(S.trial&&!mdi){
+      const blocks=str=>str.toUpperCase().split(/\r?\n/).map(line=>line.replace(/\([^()]*\)/g,'').replace(/\s/g,'').replace(/;$/,'')).filter(Boolean);
+      const got=blocks(v), expected=blocks(sample);
+      const i=Array.from({length:Math.max(got.length,expected.length)},(_,j)=>j).find(j=>got[j]!==expected[j]);
+      if(i!==undefined){
+        const msg=$('#edIssue')||document.createElement('div');
+        msg.id='edIssue';msg.setAttribute('role','alert');msg.style.cssText='color:#ffcd70;font-size:14px;padding:5px';
+        msg.textContent='第 '+(i+1)+' 个程序段应为 / Expected block '+(i+1)+': '+(sample.split('\n')[i]||'结束 / End');
+        ta.before(msg);ta.oninput=()=>msg.remove();
+        $('#edLoad').onclick=()=>{msg.remove();ta.value=sample;sndClick()};
+        return;
+      }
+      v=sample;
+    }
     if(mdi) S.mdi=v; else {S.prog=v;S.progSaved=true;S.runDone=false;S.chkReady=false}
     S.page='prog';closeModal();sndOk();toast(mdi?'已输入':'程序已保存 ✔',1400);
   };
