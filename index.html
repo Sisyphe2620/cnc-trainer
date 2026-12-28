@@ -3426,13 +3426,19 @@ progLesson({key:'mill-17',machine:'mill',title:'第17课 · 排错:语法错误�
  goal:'这个槽程序有 2 处错误(一个格式错误、一个忘了开主轴)。运行、看报警/撞刀提示、改好,铣出 3 mm 深的槽。',
  intro2:'一类错误是“格式错”,机床会直接报警指出第几行。另一类是逻辑错,比如忘了开主轴——机床不报警,但刀一碰工件就“崩”。',
  terms:['alarm','syntaxerr','crash'],learn:['alarm','syntaxerr','crash','reset'],
+ init(){S.prog=LV.bug1;S.progSaved=false},
  sampleFn:()=>(S.alarmN||0)===0?LV.bug1:((S.alarmN||0)===1?LV.bug2:LV.fixed),
- say:'这个程序有两处错误。先运行,看看机床怎么提醒你。每次出问题都按 RESET,回到 EDIT 改一改,载入范例会给你下一版。',
+ say:'程序已经预先载入。直接修改并保存，也可以先运行查看提示。',
  code:[['O0117 (DEBUG)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['G00 Z50','安全高度'],['G00 X-8 Y30','到工件左边外面'],['G00 Z2','下到上方 2 mm'],['G01 Z-3 F80','下刀'],['G01 X68 F2OO','← 错误 1:F2OO 里的字母 O 不是数字 0'],['G00 Z50','抬刀'],['M05','主轴停'],['M30','← 错误 2:前面忘了 M03 S2000(开主轴)']],
  pre:[],
  runText:'按 <b>CYCLE START</b>,看机床怎么提醒你。出了问题就按 <b>RESET</b>,回 EDIT 改(「载入范例」会给下一版),直到成功铣出槽。',
- done:()=>ranOK()&&(S.alarmN||0)>=2&&near(hfH(30,30),-3,0.05)});
+ done:()=>ranOK()&&near(hfH(30,30),-3,0.05)});
 (function(){const L=COURSE_BY_KEY['mill-17'];
+ const edit=L.steps[3];
+ edit.text='点 <b>编辑程序</b>，直接修改已载入的 O0117，然后点 <b>保存程序</b>。';
+ edit.why='也可以先保存原程序，运行后根据提示逐处修改。';
+ EN_TX[edit.text]='Open Edit Program, correct the preloaded O0117 and tap Save Program.';
+ EN_TX[edit.why]='You can also save the original program and use the simulator messages to fix one error at a time.';
  const base=L.code.map(r=>r[0]).filter(l=>!l.startsWith('M30'));
  base.push('M30');
  const lines=base.map(l=>l.replace(/F2OO/,'F2OO'));
