@@ -874,6 +874,7 @@ function nextSeg(){
     let seg=null;
     try{ seg=execBlock(b); }catch(e){ if(e&&e.pe){ progAlarm(e.pe,b); return 'err'; } throw e; }
     if(R.ended) return 'end';
+    if(S.trial&&S.sbk&&(!seg||seg.len<1e-9))return {kind:'dwell',dur:.05,t:0,blockEnd:true};
     if(seg) return seg;
   }
   return 'end';
@@ -929,6 +930,7 @@ function showRunCheck(force){
 }
 function endRun(){
   const R=S.run; R.on=false; R.bi=0; R.seg=null; R.queue=[]; S.runDone=true; S.runCount++;
+  if(S.trial)trialEnd();
   if(R.mode==='MDI') S.mdiRuns++;
   if(R.mode!=='MDI'&&chkCanRun()){S.chkReady=true;showRunCheck(false)}
   S.rapid=false;
@@ -982,6 +984,7 @@ function runStep(dt){
 function cycleStart(){
   if(!ready()){toast(S.alarm?'有报警,先按 RESET':'机床没有准备好');return}
   if(S.mode!=='AUTO'&&S.mode!=='MDI'){toast('运行程序要先选 AUTO(自动)或 MDI 模式');return}
+  if(S.trial&&!trialAllow())return;
   const R=S.run;
   if(R&&R.on&&R.hold){R.hold=false;return}
   if(R&&R.on) return;
@@ -993,6 +996,7 @@ function cycleStart(){
   const P=parseProgram(text);
   if(P.err){progAlarm(P.err.msg,{line:P.err.line,raw:P.err.raw});return}
   if(!P.blocks.length){toast('程序里没有可执行的内容');return}
+  if(S.trial&&S.trial.phase<2)for(const b of P.blocks)if("Z" in b.w)b.w.Z+=10;
   S.run={on:true,hold:false,blocks:P.blocks,bi:0,seg:null,queue:[],mod:{motion:0,dist:90,fmode:'min',F:0,S:S.rpmSet||0,cycle:null,cyc:{}},cur:P.blocks[0].line,mode:S.mode,ended:false};
   S.runDone=false;S.runStarts++;
 }
@@ -1040,6 +1044,7 @@ function press(id){
   }
   if(id==='ax-X'||id==='ax-Y'||id==='ax-Z'){S.axis=id.slice(3);return}
   if(id.startsWith('st-')){S.step=+id.slice(3);return}
+  if(S.trial&&S.run?.on&&((id==='ovr+'&&S.ovr>=50)||(id==='ovr-'&&S.ovr<=10))){toast('OVR 10–50%');return}
   if(id==='ovr-'){S.ovr=clamp(S.ovr-10,0,150);return}
   if(id==='ovr+'){S.ovr=clamp(S.ovr+10,0,150);return}
   if(id==='sp-cw'){
@@ -1048,7 +1053,10 @@ function press(id){
     S.spindle=true;S.rpm=S.rpmSet||500;S.msg='S'+S.rpm+' M03';return;
   }
   if(id==='sp-stop'){S.spindle=false;S.rpm=0;S.msg='M05';return}
+  if(S.trial&&S.run?.on&&['dry','sbk'].includes(id)){toast('运行中保持设置 · Finish this pass first');return}
+  if(S.trial&&id==='dry'&&S.trial.phase>=2&&!S.dry){toast('试走已完成 · Dry run complete');return}
   if(id==='sbk'){S.sbk=!S.sbk;toast(S.sbk?'单段 SBK 开:每执行完一句程序就暂停,按 CYCLE START 继续':'单段 SBK 关',2400);return}
+  if(id==='dry'&&S.trial){S.dry=!S.dry;toast(S.dry?'DRY ON · 另加模拟抬高 Lift +10 mm':'DRY OFF · Lift 0');return}
   if(id==='dry'){S.dry=!S.dry;toast(S.dry?'空运行 DRY 开:不管程序里的 F,用固定的慢速走。试程序时用':'空运行 DRY 关',2600);return}
   if(id==='cycle'){cycleStart();return}
   if(id==='hold'){ if(S.run&&S.run.on){S.run.hold=true;toast('进给保持:暂停。按 CYCLE START 继续',2200)} else toast('Feed Hold 进给保持:自动运行时暂停用的'); return }
@@ -1331,6 +1339,7 @@ function freeStep(){ // 自己练模式下,为提示找第一个尚未完成的�
   return curSteps().find(s=>s.t==='do'&&!s._done)||curSteps()[curSteps().length-1];
 }
 function gate(id){
+  if(S?.trial&&G.mode==='free'&&!['estop','reset','prog','pos','m-EDIT','m-AUTO','prog-edit','dry','sbk','ovr-','ovr+','cycle','hold','prog-chk'].includes(id)){toast('本课使用 O0115 · AUTO');return false}
   if(G.mode!=='guide'||!LV) return true;
   if(id==='estop'||id==='prog-chk') return true;
   const st=activeStep(); if(!st) return true;
@@ -1586,7 +1595,7 @@ function renderScreen(){
   else if(!S.booted) h='<div class="boot">TRAINING CNC SYSTEM<br>LOADING ...</div>';
   else{
     const md=S.mode||'----', m=S.type==='mill';
-    const alm=S.alarm?`<span class="alm">ALM ${esc(S.alarm.text)}</span>`:(S.msg||'&nbsp;');
+    const alm=S.trial&&!S.alarm?('OVR '+S.ovr+'% · '+(S.dry?'DRY ↑10':'↑0')+(S.sbk?' · SBK':'')+' · Z '+workPos().z.toFixed(2)):S.alarm?`<span class="alm">ALM ${esc(S.alarm.text)}</span>`:(S.msg||'&nbsp;');
     const tnum=m?'T0'+S.tool:'T01';
     if(S.page==='pos'){
       const row=(a)=>`<tr><td>${a.toUpperCase()}</td><td>${pad(f3(S[a+'m']-S.off[a]),10)}</td><td>${pad(f3(S[a+'m']),10)}</td></tr>`;
@@ -1666,6 +1675,7 @@ function openEditor(){
   $('#edCancel').onclick=closeModal;
   $('#edOk').onclick=()=>{
     const v=ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
+    if(S.trial&&!mdi&&v!==LV.sample){toast('本课请载入原范例 · Use O0115 unchanged');return}
     if(mdi) S.mdi=v; else {S.prog=v;S.progSaved=true;S.runDone=false;S.chkReady=false}
     S.page='prog';closeModal();sndOk();toast(mdi?'已输入':'程序已保存 ✔',1400);
   };
@@ -1702,7 +1712,12 @@ function startLevel(key,mode){
   $('#bar').style.display='flex';
   closeModal();lastScr='';lastCoachSig='';
   window.scrollTo(0,0);
-  if(mode==='guide'){enterStep()}else{coach.style.display='none';
+  if(mode==='free'&&S.trial){
+ const pages=[trialDrawing,trialPreview,trialKeys];let i=0;
+ function show(){modal(pages[i]()+ '<p>'+LV.goal+'</p><button class="btn" id="mGo">'+(i===2?'开始 · Start':'下一步 · Next')+'</button>');$('#mGo').onclick=()=>++i<3?show():closeModal()}
+ show();return
+ }
+ if(mode==='guide'){enterStep()}else{coach.style.display='none';
     modal(`<h2>${LV.title}</h2><p>${LV.goal}</p><p class="sub">自己练:没有提示。卡住了点上方「💡 提示」就会有气泡指给你看。</p><div class="btnrow"><button class="btn" id="mGo">开始</button></div>`);$('#mGo').onclick=closeModal}
 }
 function showVocab(tab){
@@ -3372,20 +3387,12 @@ theory({key:'mill-14',machine:'mill',title:'第14课 · 刀补:长度与半径(�
 
 /* --- 15 试运行 --- */
 progLesson({key:'mill-15',machine:'mill',title:'第15课 · 试运行:单段、空运行',en:'Safe Trial Run (Mill)',
- goalEn:'Run the slot program in Single Block (SBK). Pause at least three times and finish milling the slot.',
- intro:'铣床新程序第一次运行:空运行 + 单段 + 慢速倍率。',
- goal:'用「单段 SBK」把铣槽程序一行一行走,至少暂停 3 次,最后铣出槽。',
- intro2:'铣床撞车的代价更大。第一次运行任何新程序,先单段、慢速倍率。真机上还会抬高 Z 的零点做“空运行”。',
- terms:['singleblock','dryrun','hold'],learn:['singleblock','dryrun','hold','override'],
- say:'打开单段,倍率调低,每按一次循环启动,机床走一行就停。',
+ goalEn:'Check the 50 × 10 × 2 mm slot, dry run, verify each block and simulate cutting.',
+ intro:'直槽 50 × 10 × 2 mm · 试走、单段验证、模拟切削',
+ goal:'载入 O0115，OVR 10–50%。先 DRY 试走，再加 SBK 逐段验证，最后关掉两键模拟切削。',
+ learn:['singleblock','dryrun','hold','override'],
  code:[['O0115 (TRIAL)','程序名'],['G21 G90 G54 G17','公制、绝对、G54、XY 平面'],['T1 M06','换刀'],['M03 S2000','主轴转'],['G00 Z50','安全高度'],['G00 X10 Y30','到槽起点上方'],['G00 Z2','下到上方 2 mm'],['G01 Z-2 F80','下刀'],['G01 X50 F200','铣槽'],['G00 Z50','抬刀'],['M05','主轴停'],['M30','结束']],
- pre:[
-  {t:'do',target:A('sbk'),ids:A('sbk','ovr-','ovr+','dry','cycle','hold'),text:'打开 <b>SBK</b> 单段。',why:'一行一行检查机床动作,正确了再往下走。',terms:['singleblock'],check:()=>S.sbk},
-  {t:'do',target:A('ovr-'),ids:A('ovr-','ovr+','sbk','dry','cycle','hold'),text:'倍率 <b>OVR</b> 调到 <b>50%</b> 或更低。',why:'',terms:['override'],check:()=>S.ovr<=50}
- ],
- runText:'按 <b>CYCLE START</b>。每走一行就停,再按继续。<b>至少暂停 3 次</b>,也可以中途关掉 SBK 让它走完。',
- done:()=>ranOK()&&S.sbkStops>=3&&near(hfH(30,30),-2,0.05)});
-
+});
 /* --- 16 增量编程 --- */
 progLesson({key:'mill-16',machine:'mill',title:'第16课 · G91 增量编程',en:'Incremental Programming',
  goalEn:'Use G91 to mill a square groove 2 mm deep. Follow a 30 × 30 mm path from (15,15) through (45,15), (45,45) and (15,45), then return to the start.',
@@ -3455,13 +3462,13 @@ const GOALS={
  'mill-11':PROG_HEAD.concat('程序运行完成,无报警'),
  'mill-12':PROG_HEAD.concat('程序运行完成,无报警'),
  'mill-13':PROG_HEAD.concat('程序运行完成,无报警'),
- 'mill-15':PROG_HEAD.concat('SBK 单段已开启','Override ≤ 50%','单段运行:至少暂停 3 次,并把程序跑完'),
+ 'mill-15':PROG_HEAD,
  'mill-16':PROG_HEAD.concat('程序运行完成,无报警'),
  'mill-17':PROG_HEAD.concat('改对程序,成功铣出槽'),
  'mill-18':PROG_HEAD.concat('程序运行完成,无报警')
 };
 /* 调数值类步骤(do 步骤的序号):达到后不自动跳,要点「确定」 */
-const CONFIRM={'lathe-2':[1,3,5,8,10],'lathe-3':[4,12,14,16,19],'mill-3':[1,3,5,7,10,12],'mill-5':[8,10,13,22,23,25,28],'lathe-12':[5],'mill-15':[5]};
+const CONFIRM={'lathe-2':[1,3,5,8,10],'lathe-3':[4,12,14,16,19],'mill-3':[1,3,5,7,10,12],'mill-5':[8,10,13,22,23,25,28],'lathe-12':[5]};
 Object.keys(GOALS).forEach(k=>{
   const L=COURSE_BY_KEY[k]; if(!L||!L.steps) return;
   const ds=L.steps.filter(s=>s.t==='do');
@@ -3470,6 +3477,137 @@ Object.keys(GOALS).forEach(k=>{
     if(!s.dyn&&/Override|OVR/.test(s.goal||'')) s.dyn=()=>'Override 现在是 '+S.ovr+'%'; });
 });
 
+
+// Mill 15 • fixed O0115 exercise. Preview coordinates are relative to the stock.
+const trialMoves=[[-20,-20,50],[-20,-20,50],[-20,-20,50],[-20,-20,50],[-20,-20,50],[10,30,50],[10,30,2],[10,30,-2],[50,30,-2],[50,30,50],[50,30,50],[50,30,50]];
+function trialView(i=8,finished=false,angle=45){
+ const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const project=([x,y,z])=>[160+2.62*(c*(x-30)+s*(y-30)),148+1.02*(s*(x-30)-c*(y-30))-1.45*z];
+ const pts=a=>a.map(p=>project(p).join(',')).join(' ');
+ let svg='<svg viewBox="0 0 320 241" style="display:block;width:100%;max-height:28vh;background:#101e30;border-radius:12px;margin:auto">';
+ const top=[[0,0,0],[60,0,0],[60,60,0],[0,60,0]];
+ for(const j of [0,1]){
+ const u=top[j],v=top[j+1];
+ svg+='<polygon fill="'+(j?'#29435e':'#405976')+'" stroke="#9db7cc" points="'+pts([u,v,[v[0],v[1],-20],[u[0],u[1],-20]])+'"/>';
+ }
+ svg+='<polygon fill="#acbfd2" stroke="#9db7cc" points="'+pts(top)+'"/>';
+ // Project a capsule with R5 ends, revolved in the XY plane.
+ const rim=[];
+ for(let k=0;k<=41;k++){let a=Math.PI*(k%21)/20+(k<21?-.5:.5)*Math.PI;rim.push([(k<21?50:10)+5*Math.cos(a),30+5*Math.sin(a),0])}
+ const slot=pts(rim);
+ svg+='<polygon points="'+slot+'" fill="'+(finished||i>=8?'#163552':'none')+'" stroke="#155b77" stroke-dasharray="'+(finished||i>=8?'none':'3 2')+'"/>';
+ if(finished||i>=8)svg+='<clipPath id="slot15"><polygon points="'+slot+'"/></clipPath><polygon clip-path="url(#slot15)" transform="translate(0 2.9)" points="'+slot+'" fill="#398cab"/>';
+ if(!finished){
+ const [x,y]=project(trialMoves[i]);
+ svg+='<polyline points="'+pts(trialMoves.slice(3,i+1))+'" stroke="#23608c" stroke-width="2" fill="none" stroke-dasharray="4 2"/>';
+ if(i>=4)svg+='<polyline points="'+pts(trialMoves.slice(i-1,i+1))+'" stroke="#ff9133" stroke-width="4" fill="none"/>';
+ svg+='<g fill="#ffd166"><rect x="'+(x-5)+'" y="'+(y-26)+'" width="10" height="26" rx="3"/><circle cx="'+x+'" cy="'+y+'" r="3" stroke="#422"/></g><text x="12" y="233" fill="white" font-size="12">X '+trialMoves[i][0]+'   Y '+trialMoves[i][1]+'   Z '+trialMoves[i][2]+'</text>';
+ }
+ return svg+'</svg>'
+}
+function trialAngle(){
+ return '<label style="display:block;text-align:center">旋转 · Rotate <input id="trialAngle" type="range" min="0" max="90" value="45" style="vertical-align:middle;width:48%"></label>'
+}
+document.addEventListener('input',e=>{
+ if(e.target.id!=='trialAngle')return;
+ const p=$('#trialPlot');
+ p.innerHTML=trialView(+(p.dataset.move||5),!!p.dataset.finished,+e.target.value)
+});
+function trialDrawing(){
+ return '<h2>01　直槽加工 · Straight slot</h2><p>毛坯 Stock　60 × 60 × 20 mm<br>T1　Ø10 立铣刀 · End mill</p><div id="trialPlot" data-finished="1">'+trialView(8,true)+'</div>'+trialAngle()+
+ '<svg viewBox="0 0 320 215" style="width:100%;max-height:27vh;background:#122338;border-radius:12px"><g stroke="#9cc4eb" fill="none"><rect x="42" y="26" width="168" height="168"/><rect x="56" y="96" width="140" height="28" rx="14" fill="#235778"/><path d="M42 110H221M70 90v40M182 90v40" stroke-dasharray="4 3"/><path d="M56 90V51H196V90M70 133v14H182v-14M42 110H24v84H42M196 96H232v28H196M42 20V16H210v4"/></g><g fill="#fff" font-size="12" text-anchor="middle"><text x="126" y="13">60</text><text x="126" y="46">50</text><text x="126" y="162">40</text><text x="13" y="156">30</text><text x="246" y="114">10</text><text x="267" y="62">2 × R5</text><text x="266" y="160">深 Depth 2</text><text x="87" y="209">G54 (0,0) → X</text><text x="26" y="43">↑ Y</text></g><circle cx="42" cy="194" r="4" fill="#ffca62"/></svg>'+
+ '<p>G54 原点在顶面左下角，顶面 Z0。刀心从 (10,30) 到 (50,30)，走 40 mm。两端各加 5 mm，成品总长 50，宽 10，深 2。</p><p class="sub">Top view · G54 at lower left, Z0 on top. Centre travel 40 mm plus two radii gives a 50 × 10 mm slot, 2 mm deep.</p>'
+}
+const trialEnglish=['Program ID','Metric · absolute · G54 · XY','Load the Ø10 end mill','Spindle clockwise at 2000 rpm','Z50 clearance','Rapid to the start','Rapid to 2 mm above stock','Feed down 4 mm to Z−2','Feed 40 mm along +X','Retract 52 mm','Stop spindle','End program'];
+function trialPreview(){
+ return '<h2>02　刀路预览 · Toolpath</h2><div id="trialPlot">'+trialView(5)+'</div>'+trialAngle()+'<p id="trialCaption">到槽起点上方 · Rapid to the start</p><p class="sub">点选程序段，橙线为本段运动。按加工坐标预览。<br>Tap a block to see its move in orange at cutting coordinates.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">'+LV.code.map(([c],i)=>'<button class="btn sec" style="font:12px monospace;padding:9px 2px;min-width:0" data-trial="'+i+'">'+c+'</button>').join('')+'</div>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-trial]');if(!b||!$('#trialPlot'))return;
+ const i=+b.dataset.trial;
+ $('#trialPlot').dataset.move=i;$('#trialPlot').innerHTML=trialView(i,false,+$('#trialAngle').value);
+ $('#trialCaption').textContent=LV.code[i][1]+' · '+trialEnglish[i];
+ $$('[data-trial]').forEach(k=>k.style.color=k===b?'#ffd166':'');
+});
+function trialKeys(){
+ return '<h2>03　试运行面板 · Controls</h2><p><b>DRY · Dry Run</b>　本模拟器用固定进给试走。真机仍可能移动、换刀、切到材料。<br>Dry run can still move axes and cut stock.</p><p><b>SBK · Single Block</b>　每段执行完暂停，再按循环启动。<br>Press Cycle Start for each block.</p><p><b>OVR · Override</b>　降低模拟速度以便观察。真机快移和进给倍率可能分开。<br>Rapid and feed overrides may be separate.</p><p><b>FEED HOLD</b>　途中暂停进给，主轴可能仍转。按循环启动继续。<br>Pause feed. The spindle may keep turning.</p><p>04–05　模拟器额外将刀路抬高 10 mm，最低 Z+8。第 06 阶段取消抬高。仅供仿真。<br>Separate simulation lift +10 mm for the first two passes only. Minimum Z+8. Never assume DRY provides clearance.</p>'
+}
+
+const trialQuiz={
+ 5:['从上一遍终点 X50 Y30 返回起点，哪一轴移动？','Return from X50 Y30 to start','Y −40','X −40',1],
+ 6:['从 Z60 快移到哪里？','Rapid from Z60 to…','Z12','Z2',0],
+ 7:['从 Z12 进给下降多少？','Feed down from Z12','14 mm → Z−2','4 mm → Z8',1],
+ 8:['刀心接下来怎么走？','Next centre move','X +40 mm','X +50 mm',0],
+ 9:['退刀终点在哪里？','Retract to…','Z60','Z50',0]
+};
+function trialAllow(){
+ const t=S.trial, running=S.run?.on;
+ if(t.phase===3)return false;
+ if(S.mode!=='AUTO'||S.prog!==LV.sample){toast('请载入 O0115 范例并选 AUTO · Load sample and select AUTO');return false}
+ if(Object.keys(OFFS.mill).some(k=>S.off[k]!==OFFS.mill[k])){toast('请重进本课恢复坐标 · Restart to restore offsets');return false}
+ if(S.ovr<=0||S.ovr>50){toast('OVR 10–50%');return false}
+ if(S.dry!==(t.phase<2)||S.sbk!==(t.phase===1)){
+ toast(['开启 DRY，关闭 SBK · DRY on, SBK off','保持 DRY，开启 SBK · Both on','关闭 DRY 和 SBK · Both off'][t.phase]);return false}
+ if(running&&!S.run.hold)return false;
+ if(t.phase===1&&running&&!S.run.seg){
+ const n=S.run.blocks[S.run.bi]?.line, q=trialQuiz[n];
+ if(q&&!t.answers.includes(n)){
+ modal('<h2>05　预测下一段 · Predict</h2><p><b>'+LV.code[n][0]+'</b><br>模拟抬高 Lift +10 mm</p><p>'+q[0]+'<br>'+q[1]+'</p><div class="btnrow"><button class="btn" id="trA">'+q[2]+'</button><button class="btn" id="trB">'+q[3]+'</button></div><p id="trWhy"></p>');
+ ['#trA','#trB'].forEach((id,k)=>$(id).onclick=()=>{
+ if(k!==q[4]){$('#trWhy').textContent='再想想：G90 为绝对坐标，只有 Z 加 10。Absolute targets, only Z is lifted.';return}
+ t.answers.push(n);closeModal();toast('正确，再按循环启动验证 · Press CYCLE START')});
+ return false
+ }}
+ if(!running){if(t.phase===1)t.answers=[];S.sbkStops=0}
+ return true
+}
+function trialEnd(){
+ const t=S.trial;
+ if(t.phase<2){
+ if(S.hf.some(v=>v!==0)||S.off.z!==OFFS.mill.z){toast('工件或坐标已改变，请重新进入本课 · Restart lesson');return}
+ if(t.phase===1&&(t.answers.length!==5||S.sbkStops<5))return;
+ t.phase++;
+ toast(t.phase===1?'试走完成，毛坯完好 · Enable SBK':'单段验证完成 · Turn off DRY and SBK',2700)
+ }else if(trialPass())t.phase=3;
+ else toast('尺寸不符，请重练 · Check geometry and retry')
+}
+function trialPass(){
+ return S.hf.every((h,k)=>{
+ const x=k%60,y=Math.floor(k/60);
+ const inside=Math.max(9-x,0,x-50)**2+Math.max(29-y,0,y-30)**2<25;
+ return Math.abs(h+(inside?2:0))<.001
+ })
+}
+function setupTrial(L){
+ const info=(text,en,explain)=>{EN_TX[text]=en;return {t:'info',target:A('view'),text,explain}};
+ const task=(target,text,en,check,ids=[target])=>{
+ EN_TX[text]=en;return {t:'do',target:A(target),text,goal:text,check,ids}
+ };
+ const run=(text,en,n)=>task('cycle',text,en,()=>S.trial.phase>=n,A('cycle','hold','pos','prog','ovr-','ovr+','dry','sbk'));
+ const load=L.steps.slice(1,5);
+ load[2].text='编辑程序 → 载入范例 → 保存 O0115。本课使用固定程序。';
+ EN_TX[load[2].text]='Edit program → Load sample → Save O0115 unchanged.';
+ load[2].check=()=>S.progSaved&&S.prog===L.sample;
+ L.steps=[
+ info('先看图纸，区分刀心行程和成品长度。','Compare centre travel with overall slot length.',trialDrawing),
+ info('点选程序段，预览刀具位置。','Tap a block to preview the tool position.',trialPreview),
+ info('认识空运行、单段、倍率和进给暂停。','Learn dry run, single block, override and feed hold.',trialKeys),
+ ...load,
+ task('dry','04 开启 DRY，保持 SBK 关闭。','04 Turn DRY on and leave SBK off.',()=>S.dry&&!S.sbk,A('dry','sbk')),
+ task('ovr-','将 OVR 调至 10–50%。','Set OVR to 10–50%.',()=>S.ovr>0&&S.ovr<=50,A('ovr-','ovr+')),
+ run('循环启动，观察整条刀路，最低 Z+8。可按进给暂停再启动。','Cycle Start. Observe the full path, minimum Z+8. Try Feed Hold and resume.',1),
+ task('sbk','05 保持 DRY，开启 SBK。','05 Keep DRY on and enable SBK.',()=>S.sbk&&S.dry&&S.trial.phase===1,A('sbk','dry')),
+ run('每段按一次循环启动。答对后再按启动验证，直至 M30。','Press Cycle Start for each block. Predict, then press again to verify. Continue to M30.',2),
+ task('dry','06 关闭 DRY，取消模拟抬高。','06 Turn DRY off to remove the simulation lift.',()=>S.trial.phase===2&&!S.dry,A('dry','sbk')),
+ task('sbk','关闭 SBK，准备连续模拟切削。','Turn SBK off for continuous simulated cutting.',()=>S.trial.phase===2&&!S.sbk&&!S.dry,A('dry','sbk')),
+ run('循环启动，观察 Z−2 切削及退刀，核对成品。','Cycle Start. Observe cutting at Z−2 and retraction, then inspect.',3)
+ ];
+ L.init=()=>{baseProgInit();S.trial={phase:0,answers:[]}};
+ L.done=()=>S.trial.phase===3&&ranOK()&&trialPass();
+ L.after='图纸与模拟结果一致 · Verified on 1 mm stock grid<br>长 Length 50 × 宽 Width 10 × 深 Depth 2 mm<br>刀心行程 Centre travel 40 mm · Y30 · R5';
+}
+
+setupTrial(COURSE_BY_KEY['mill-15']);
 /* ===== 小动画:为什么 X 是"直径"(从车床尾座方向看过去的端面图) ===== */
 const WPD=40;               // 本课工件直径 mm
 let animTimer=null;
@@ -5868,6 +6006,7 @@ return {showCaliper,showTools,showMicrometer,showDial,showSetting,showClamp,show
 })();
 
 boot();
+if(location.hash==='#mill-15')startLevel('mill-15','guide');
 </script>
 </script>
 </body>
