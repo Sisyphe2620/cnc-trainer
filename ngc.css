@@ -60,3 +60,4 @@ body.practice #pendant #screen{white-space:pre-wrap}
 #simExtras #mpg button{font-size:12px;padding:5px}
 body:has(.machine) #frame{min-width:0}
 @media(min-width:900px){body:has(.machine){grid-template-rows:repeat(8,max-content) 1fr}body:has(.machine) article{position:static}}
+:is(#pendant,.machine) .photoKeys :is(#display,#modes) button:is([data-key="CURRENT"],[data-key="DIAG"],[data-key="GRAPHICS"],[data-key="DIR"],[data-key="SELECT"],[data-key="ERASE PROGRAM"]){font-size:.74cqw;letter-spacing:-.035cqw}
