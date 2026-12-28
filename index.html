@@ -3624,7 +3624,8 @@ function showMenu(open){
   try{haasPassed=JSON.parse(localStorage.getItem('vmc01passed'))||{}}catch{}
   html+=sec('haas','🔧 铣床实操 · Haas NGC',haasLessons.filter((_,i)=>haasPassed[i]).length+'/'+haasLessons.length,
     '<p class="sub">工件坐标 · 刀具补偿 · 单段验证 · 铣槽</p>'+
-    '<div class="lv"><h3>入门课 · Haas NGC 控制面板与菜单</h3><p>Panel &amp; Menu Navigation · 从显示键找到偏置表和 G54。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html">认按键</a><a class="btn" href="./haas-intro.html?practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?practice=solo">自己练</a></div></div>'+
+    '<div class="lv"><h3>入门课 · Haas NGC 控制面板认键</h3><p>Panel Keys · 认识显示键、手轮和操作键。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html">认按键</a><a class="btn" href="./haas-intro.html?practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?practice=solo">自己练</a></div></div>'+
+    '<div class="lv"><h3>菜单课 · Haas NGC 菜单导航</h3><p>Menu Navigation · 工件偏置、刀具统计、系统版本与报警。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html?lesson=menus">自由探索</a><a class="btn" href="./haas-intro.html?lesson=menus&amp;practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?lesson=menus&amp;practice=solo">自己练</a></div></div>'+
     haasLessons.map(([name,intro],i)=>`<div class="lv"><h3><span class="kd">🎮 操作</span> 第${i+1}课 · ${name}${haasPassed[i]?'<em>✔ 已完成</em>':''}</h3><p>${intro}</p><div class="btnrow">
     <a class="btn" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=guide">跟我学${haasPassed['guide'+i]?' ✓':''}</a>
     <a class="btn sec" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=solo">自己练${haasPassed['free'+i]?' ✓':''}</a></div></div>`).join(''));
