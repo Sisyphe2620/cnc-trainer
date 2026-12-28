@@ -1659,9 +1659,9 @@ function updateUI(){
 }
 
 /* ================= 程序编辑器 / MDI 输入 ================= */
-function openEditor(){
+function openEditor(repair=false){
   const mdi=S.mode==='MDI';
-  if(S.mode!=='EDIT'&&!mdi){toast('先选 EDIT(编辑)模式');return}
+  if(S.mode!=='EDIT'&&!mdi&&repair!==true){toast('先选 EDIT(编辑)模式');return}
   const cur=mdi?S.mdi:S.prog;
   const sample=LV?(LV.sampleFn?LV.sampleFn():(LV.sample||'')):'';
   modal(`<h2>${mdi?'MDI 输入指令':'✎ 编辑程序'}</h2>
@@ -1674,21 +1674,21 @@ function openEditor(){
   $('#edClr').onclick=()=>{ta.value='';sndClick()};
   $('#edCancel').onclick=closeModal;
   $('#edOk').onclick=()=>{
-    let v=ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
-    if(S.trial&&!mdi){
-      const blocks=str=>str.toUpperCase().split(/\r?\n/).map(line=>line.replace(/\([^()]*\)/g,'').replace(/\s/g,'').replace(/;$/,'')).filter(Boolean);
-      const got=blocks(v), expected=blocks(sample);
-      const i=Array.from({length:Math.max(got.length,expected.length)},(_,j)=>j).find(j=>got[j]!==expected[j]);
-      if(i!==undefined){
-        const msg=$('#edIssue')||document.createElement('div');
-        msg.id='edIssue';msg.setAttribute('role','alert');msg.style.cssText='color:#ffcd70;font-size:14px;padding:5px';
-        msg.textContent='第 '+(i+1)+' 个程序段应为 / Expected block '+(i+1)+': '+(sample.split('\n')[i]||'结束 / End');
-        ta.before(msg);ta.oninput=()=>msg.remove();
-        $('#edLoad').onclick=()=>{msg.remove();ta.value=sample;sndClick()};
-        return;
-      }
-      v=sample;
-    }
+    const v=S.trial&&!mdi?ta.value:ta.value.toUpperCase().replace(/[ \t]+$/gm,'');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if(mdi) S.mdi=v; else {S.prog=v;S.progSaved=true;S.runDone=false;S.chkReady=false}
     S.page='prog';closeModal();sndOk();toast(mdi?'已输入':'程序已保存 ✔',1400);
   };
@@ -3556,14 +3556,28 @@ const trialQuiz={
 function trialAllow(){
  const t=S.trial, running=S.run?.on;
  if(t.phase===3)return false;
- if(S.mode!=='AUTO'||S.prog!==LV.sample){toast('请载入 O0115 范例并选 AUTO · Load sample and select AUTO');return false}
+ if(S.mode!=='AUTO'){toast('请选择 AUTO · Select AUTO');return false}
+ if(!running){
+   const rows=str=>str.split(/\r?\n/).map((raw,i)=>({raw,i,key:raw.toUpperCase().replace(/\(.*?\)/g,'').replace(/;.*/,'').replace(/\s/g,'').replace(/([A-Z])([+-]?(?:\d+\.?\d*|\.\d+))/g,(_,k,v)=>k+Number(v))})).filter(r=>r.key&&r.key!=='%');
+   const got=rows(S.prog||''), exp=rows(LV.sample);
+   const parsed=parseProgram(S.prog||'');
+   const idx=Array.from({length:Math.max(got.length,exp.length)},(_,i)=>i).find(i=>got[i]?.key!==exp[i]?.key);
+   if(parsed.err||idx!==undefined){
+     const line=parsed.err?.line??got[idx]?.i??(got.length?got[got.length-1].i+1:0);
+     const raw=(S.prog||'').split('\n')[line]||'（缺少程序段 / Missing block）';
+     const why=parsed.err?.msg||('本课要求 / Expected: '+(exp[idx]?.raw||'程序结束 / End'));
+     modal('<h2>试运行暂停 · 第 '+(line+1)+' 行 / Line '+(line+1)+'</h2><p>'+esc(raw)+'</p><p>'+esc(why)+'</p><button class="btn" id="trFix">修改程序 · Edit program</button>');
+     $('#trFix').onclick=()=>{closeModal();openEditor(true);const ta=$('#edTa'),start=ta.value.split('\n').slice(0,line).reduce((n,l)=>n+l.length+1,0);ta.focus();ta.setSelectionRange(start,start+raw.length)};
+     return false;
+   }
+ }
  if(Object.keys(OFFS.mill).some(k=>S.off[k]!==OFFS.mill[k])){toast('请重进本课恢复坐标 · Restart to restore offsets');return false}
  if(S.ovr<=0||S.ovr>50){toast('OVR 10–50%');return false}
  if(S.dry!==(t.phase<2)||S.sbk!==(t.phase===1)){
  toast(['开启 DRY，关闭 SBK · DRY on, SBK off','保持 DRY，开启 SBK · Both on','关闭 DRY 和 SBK · Both off'][t.phase]);return false}
  if(running&&!S.run.hold)return false;
  if(t.phase===1&&running&&!S.run.seg){
- const n=S.run.blocks[S.run.bi]?.line, q=trialQuiz[n];
+ const n=S.run.bi+1, q=trialQuiz[n];
  if(q&&!t.answers.includes(n)){
  modal('<h2>05　预测下一段 · Predict</h2><p><b>'+LV.code[n][0]+'</b><br>模拟抬高 Lift +10 mm</p><p>'+q[0]+'<br>'+q[1]+'</p><div class="btnrow"><button class="btn" id="trA">'+q[2]+'</button><button class="btn" id="trB">'+q[3]+'</button></div><p id="trWhy"></p>');
  ['#trA','#trB'].forEach((id,k)=>$(id).onclick=()=>{
@@ -3598,9 +3612,9 @@ function setupTrial(L){
  };
  const run=(text,en,n)=>task('cycle',text,en,()=>S.trial.phase>=n,A('cycle','hold','pos','prog','ovr-','ovr+','dry','sbk'));
  const load=L.steps.slice(1,5);
- load[2].text='编辑程序 → 载入范例 → 保存 O0115。本课使用固定程序。';
- EN_TX[load[2].text]='Edit program → Load sample → Save O0115 unchanged.';
- load[2].check=()=>S.progSaved&&S.prog===L.sample;
+ load[2].text='编辑程序 → 手写或载入范例 → 保存程序。按循环启动时检查。';
+ EN_TX[load[2].text]='Enter or load a program and save. Checks run at Cycle Start.';
+ load[2].check=()=>S.progSaved;
  L.steps=[
  info('先看图纸，区分刀心行程和成品长度。','Compare centre travel with overall slot length.',trialDrawing),
  info('点选程序段，预览刀具位置。','Tap a block to preview the tool position.',trialPreview),
