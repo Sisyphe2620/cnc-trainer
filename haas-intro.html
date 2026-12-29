@@ -63,7 +63,21 @@ function start(m){
  }
  resetQ()
 }
-function resetQ(){if(!menus)stopAnswer();n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
+let advanceTimer;
+function guidedKeys(){return !menus&&mode===1}
+function advanceAfterAnswer(){
+ const deadline=Date.now()+5000;
+ function advance(){
+  if(!guidedKeys()||!done||q>=order.length-1)return;
+  const voice=window.speechSynthesis;
+  if(Date.now()<deadline&&(voice?.speaking||voice?.pending)){
+   advanceTimer=setTimeout(advance,100);return;
+  }
+  q++;resetQ();
+ }
+ advanceTimer=setTimeout(advance,850);
+}
+function resetQ(){clearTimeout(advanceTimer);if(!menus)stopAnswer();n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
 function nextKey(){
  if(!mode||done)return '';
  const goal=tasks[order[q]][2];
@@ -145,7 +159,8 @@ function press(k){
  if(!moved&&menus)msg+='。此页未启用。';
  if(mode)done=menus?!nextKey():k===tasks[order[q]][2];
  if(!menus){if(mode===2){stopAnswer();feedback(done,done?()=>readKey(k):null)}else readKey(k)}
- draw()
+ draw();
+ if(guidedKeys()&&done&&q<order.length-1)advanceAfterAnswer()
 }
 function draw(){
  voiceButton.hidden=menus;
@@ -160,11 +175,18 @@ function draw(){
  $('#status').textContent='Setup: Jog     /     '+keys[n.p]+'     ·     SIM';
  $('#screen').innerHTML=n.p==='POS'?NGC.positions(n.t):n.p==='PROG'?'<div class="ngRow">O01001 (DEMO)<br>G90 G54<br>M30</div>':NGC.menu(n);
  buttons.forEach(b=>{b.classList.toggle('hint',mode===1&&b.dataset.key===next);b.classList.toggle('chosen',!mode&&b.dataset.key===chosen)});
- $('#undo').disabled=!hist.length;$('#next').hidden=!done;$('#next').textContent=last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›';
+ $('#undo').disabled=!hist.length;$('#next').hidden=guidedKeys()?done&&!last:!done;$('#next').textContent=guidedKeys()&&!done?(last?'再练一轮':'下一题 ›'):last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›';
  if(done&&last)try{localStorage.setItem((menus?'haasMenus':'haasIntro')+mode,'1')}catch{}
 }
-$('#undo').onclick=()=>{if(!menus)stopAnswer();if(hist.length)[n,chosen,msg]=hist.pop();done=false;draw()};
-$('#reset').onclick=resetQ;$('#next').onclick=()=>++q===tasks.length?start(2):resetQ();
+$('#undo').onclick=()=>{clearTimeout(advanceTimer);if(!menus)stopAnswer();if(hist.length)[n,chosen,msg]=hist.pop();done=false;draw()};
+$('#reset').onclick=resetQ;$('#next').onclick=()=>{
+ if(guidedKeys()&&!done){
+  if(q===order.length-1){start(1);return}
+  order.push(order.splice(q,1)[0]);resetQ();return
+ }
+ if(!done||(guidedKeys()&&q<order.length-1))return;
+ if(++q===tasks.length)start(2);else resetQ()
+};
 start(({guide:1,solo:2})[params.get('practice')]||0);
 const wheel=$('#wheel');let reading=0,delta=0;
 function dialMove(n){reading+=n;delta+=n;wheel.style.transform='rotate('+reading*3.6+'deg)';document.getElementById('mpgRead').textContent=String((reading%100+100)%100).padStart(2,'0')+' · '+(delta>0?'+':'')+delta+'格'}
