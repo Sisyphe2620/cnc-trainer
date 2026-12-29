@@ -41,7 +41,7 @@ const tasks=menus?[
 ]:[['POS','查看坐标'],['MESSAGE','查看报警'],['OFFSET','打开偏置表'],['CURRENT','查看当前指令'],['DIAG','打开诊断'],['SETTINGS','查看设置'],['PROG','返回程序'],['HANDLE','选择手轮模式'],['X+','找到 X 正向点动'],['ZERO','找到工件零点设定'],['SBK','找到单段执行'],['DIR','打开程序列表'],['HOLD','找到进给暂停'],['E-STOP','辨认急停']].map(([k,c])=>[c,keys[k],k]);
 if(menus){$('h2').textContent=document.title='Haas NGC · 菜单导航';$('nav button').textContent='自由探索'}
 let mode,q,n,hist,msg,order,done,chosen;
-function start(m){mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
+function start(m){if(mode===0&&!menus)window.speechSynthesis?.cancel();mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
 function resetQ(){n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw()}
 function nextKey(){
  if(!mode||done)return '';
@@ -54,11 +54,31 @@ function nextKey(){
  if(n.d<2)return '↓';
  return n.r===goal.r?'':n.r<goal.r?'↓':'↑'
 }
+const spokenKeys={
+ '↑':'Up arrow','↓':'Down arrow','←':'Left arrow','→':'Right arrow','⬅':'Left arrow','➡':'Right arrow',
+ ';':'Semicolon','(':'Open parenthesis',')':'Close parenthesis','-':'Minus','.':'Decimal point',
+ '+A/C':'Positive A or C','−A/C':'Negative A or C',MDI:'M D I',
+ ON:'Power on',OFF:'Power off',START:'Cycle start',HOLD:'Feed hold'
+};
+function readKey(k){
+ const synth=window.speechSynthesis;
+ if(!synth||!window.SpeechSynthesisUtterance)return;
+ const english=spokenKeys[k]||keys[k].replace(/^−/,'minus ').replace(/^\+/,'plus ')
+  .replace(/FWD/g,'forward').replace(/REV/g,'reverse').replace(/CLNT/g,'coolant')
+  .replace(/AUX/g,'auxiliary').replace(/ATC/g,'A T C').replace(/FEEDRATE/g,'feed rate')
+  .replace(/(^| )\./g,(_,space)=>space+'0.').replace(/%/g,' percent ');
+ synth.cancel();
+ for(const [name,lang] of [[english,'en-US'],[info[k],'zh-CN']]){
+  const u=new SpeechSynthesisUtterance(name);
+  u.lang=lang;u.rate=0.9;synth.speak(u);
+ }
+}
 function press(k){
  if(done)return;
  hist.push([{...n},chosen,msg]);chosen=k;
  const moved=move(n,k);
  msg=keys[k]+' · '+info[k];
+ if(!menus&&mode===0)readKey(k);
  if(!moved&&menus)msg+='。此页未启用。';
  if(mode)done=menus?!nextKey():k===tasks[order[q]][2];
  draw()
