@@ -41,8 +41,8 @@ const tasks=menus?[
 ]:[['POS','查看坐标'],['MESSAGE','查看报警'],['OFFSET','打开偏置表'],['CURRENT','查看当前指令'],['DIAG','打开诊断'],['SETTINGS','查看设置'],['PROG','返回程序'],['HANDLE','选择手轮模式'],['X+','找到 X 正向点动'],['ZERO','找到工件零点设定'],['SBK','找到单段执行'],['DIR','打开程序列表'],['HOLD','找到进给暂停'],['E-STOP','辨认急停']].map(([k,c])=>[c,keys[k],k]);
 if(menus){$('h2').textContent=document.title='Haas NGC · 菜单导航';$('nav button').textContent='自由探索'}
 let mode,q,n,hist,msg,order,done,chosen;
-function start(m){if(!menus)window.speechSynthesis?.cancel();mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
-function resetQ(){n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
+function start(m){if(!menus)stopAnswer();mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
+function resetQ(){if(!menus)stopAnswer();n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
 function nextKey(){
  if(!mode||done)return '';
  const goal=tasks[order[q]][2];
@@ -57,12 +57,12 @@ function nextKey(){
 const voiceButton=$('#keyVoice'),voiceModes=['双语','仅英文','仅中文'];
 let keyVoice=0;
 voiceButton.onclick=()=>{
- window.speechSynthesis?.cancel();
+ stopAnswer();
  keyVoice=(keyVoice+1)%3;
  voiceButton.textContent=voiceModes[keyVoice];
 };
 function readTarget(){if(!menus&&mode>0)readKey(tasks[order[q]][2])}
-$('#readTarget').onclick=readTarget;
+$('#readTarget').onclick=()=>{stopAnswer();readTarget()};
 const spokenKeys={
  '↑':'Up arrow','↓':'Down arrow','←':'Left arrow','→':'Right arrow','⬅':'Left arrow','➡':'Right arrow',
  ';':'Semicolon','(':'Open parenthesis',')':'Close parenthesis','-':'Minus','.':'Decimal point',
@@ -84,10 +84,18 @@ function readKey(k){
  }
 }
 let feedbackAudio;
-function feedback(ok){
+var feedbackTimer;
+function stopAnswer(){
+ clearTimeout(feedbackTimer);feedbackTimer=undefined;
+ window.speechSynthesis?.cancel();
+}
+function feedback(ok,after){
+ let finished=false;
+ const finish=()=>{if(!finished){finished=true;after?.()}};
+
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)return;
+  if(!AC)return finish();
   const ctx=feedbackAudio||(feedbackAudio=new AC());
   if(ctx.state!=='running')ctx.resume().catch(()=>{});
   const now=ctx.currentTime;
@@ -99,9 +107,13 @@ function feedback(ok){
    gain.gain.linearRampToValueAtTime(.09,t+.008);
    gain.gain.exponentialRampToValueAtTime(.0001,end);
    osc.connect(gain);gain.connect(ctx.destination);
+   if(ok&&i===1){
+    const timer=feedbackTimer=setTimeout(finish,700);
+    osc.onended=()=>{if(timer===feedbackTimer){clearTimeout(timer);finish()}};
+   }
    osc.start(t);osc.stop(end);
   });
- }catch(e){console.warn('Feedback unavailable',e)}
+ }catch(e){finish()}
 }
 function press(k){
  if(done)return;
@@ -111,7 +123,7 @@ function press(k){
 
  if(!moved&&menus)msg+='。此页未启用。';
  if(mode)done=menus?!nextKey():k===tasks[order[q]][2];
- if(!menus){if(mode===2)feedback(done);readKey(k)}
+ if(!menus){if(mode===2){stopAnswer();feedback(done,done?()=>readKey(k):null)}else readKey(k)}
  draw()
 }
 function draw(){
@@ -130,7 +142,7 @@ function draw(){
  $('#undo').disabled=!hist.length;$('#next').hidden=!done;$('#next').textContent=last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›';
  if(done&&last)try{localStorage.setItem((menus?'haasMenus':'haasIntro')+mode,'1')}catch{}
 }
-$('#undo').onclick=()=>{if(hist.length)[n,chosen,msg]=hist.pop();done=false;draw()};
+$('#undo').onclick=()=>{if(!menus)stopAnswer();if(hist.length)[n,chosen,msg]=hist.pop();done=false;draw()};
 $('#reset').onclick=resetQ;$('#next').onclick=()=>++q===tasks.length?start(2):resetQ();
 start(({guide:1,solo:2})[params.get('practice')]||0);
 const wheel=$('#wheel');let reading=0,delta=0;
