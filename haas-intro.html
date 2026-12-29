@@ -65,9 +65,10 @@ function start(m){
 }
 let advanceTimer;
 function guidedKeys(){return !menus&&mode===1}
+function autoAdvanceKeys(){return !menus&&(mode===1||mode===2)}
 function advanceAfterAnswer(){
  advanceTimer=setTimeout(()=>{
-  if(!guidedKeys()||!done||q>=order.length-1)return;
+  if(!autoAdvanceKeys()||!done||q>=order.length-1)return;
   q++;resetQ();
  },850);
 }
@@ -148,7 +149,7 @@ function press(k){
   else readKey(k)
  }
  draw();
- if(guidedKeys()&&done&&q<order.length-1)advanceAfterAnswer()
+ if(autoAdvanceKeys()&&done&&q<order.length-1)advanceAfterAnswer()
 }
 function draw(){
  voiceButton.hidden=menus;
@@ -163,7 +164,7 @@ function draw(){
  $('#status').textContent='Setup: Jog     /     '+keys[n.p]+'     ·     SIM';
  $('#screen').innerHTML=n.p==='POS'?NGC.positions(n.t):n.p==='PROG'?'<div class="ngRow">O01001 (DEMO)<br>G90 G54<br>M30</div>':NGC.menu(n);
  buttons.forEach(b=>{b.classList.toggle('hint',mode===1&&b.dataset.key===next);b.classList.toggle('chosen',!mode&&b.dataset.key===chosen)});
- $('#undo').disabled=!hist.length;$('#next').hidden=guidedKeys()?done&&!last:!done;$('#next').textContent=guidedKeys()&&!done?(last?'再练一轮':'下一题 ›'):last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›';
+ $('#undo').disabled=!hist.length;$('#next').hidden=guidedKeys()?done&&!last:!done||(autoAdvanceKeys()&&!last);$('#next').textContent=guidedKeys()&&!done?(last?'再练一轮':'下一题 ›'):last?(mode===1?'自己练 ›':'再练一次'):'下一题 ›';
  if(done&&last)try{localStorage.setItem((menus?'haasMenus':'haasIntro')+mode,'1')}catch{}
 }
 $('#undo').onclick=()=>{clearTimeout(advanceTimer);if(!menus)stopAnswer();if(hist.length)[n,chosen,msg]=hist.pop();done=false;draw()};
@@ -172,7 +173,7 @@ $('#reset').onclick=resetQ;$('#next').onclick=()=>{
   if(q===order.length-1){start(1);return}
   order.push(order.splice(q,1)[0]);resetQ();return
  }
- if(!done||(guidedKeys()&&q<order.length-1))return;
+ if(!done||(autoAdvanceKeys()&&q<order.length-1))return;
  if(++q===tasks.length)start(2);else resetQ()
 };
 start(({guide:1,solo:2})[params.get('practice')]||0);
