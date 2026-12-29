@@ -124,12 +124,13 @@ function feedback(ok){
   const ctx=feedbackAudio||(feedbackAudio=new AC());
   if(ctx.state!=='running')ctx.resume().catch(()=>{});
   const now=ctx.currentTime;
-  (ok?[660,880]:[185]).forEach((hz,i)=>{
-   const t=now+i*.09,end=t+(ok?.08:.15);
+  (ok?[660,880]:[440,290]).forEach((hz,i)=>{
+   const t=now+i*(ok?.09:.13),end=t+(ok?.08:.16);
    const osc=ctx.createOscillator(),gain=ctx.createGain();
    osc.type=ok?'sine':'triangle';osc.frequency.value=hz;
    gain.gain.setValueAtTime(0,t);
-   gain.gain.linearRampToValueAtTime(.09,t+.008);
+   gain.gain.linearRampToValueAtTime(ok?.09:.16,t+.008);
+   if(!ok)gain.gain.setValueAtTime(.12,t+.07);
    gain.gain.exponentialRampToValueAtTime(.0001,end);
    osc.connect(gain);gain.connect(ctx.destination);
    osc.start(t);osc.stop(end);
@@ -145,7 +146,7 @@ function press(k){
  if(!moved&&menus)msg+='。此页未启用。';
  if(mode)done=menus?!nextKey():k===tasks[order[q]][2];
  if(!menus){
-  if(mode===2||(guidedKeys()&&done)){stopAnswer();feedback(done)}
+  if(mode===1||mode===2){stopAnswer();feedback(done)}
   else readKey(k)
  }
  draw();
