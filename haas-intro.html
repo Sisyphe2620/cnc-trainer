@@ -38,7 +38,10 @@ const tasks=menus?[
  ['查看 MyHaas 连接状态','Find MyHaas',fresh('SETTINGS',1,2)],
  ['进入内存中的程序列表','List programs in Memory',fresh('DIR'),fresh('SETTINGS',1,2)],
  ['从程序列表返回程序画面','Return to Program',fresh('PROG'),fresh('DIR')]
-]:[['POS','查看坐标'],['MESSAGE','查看报警'],['OFFSET','打开偏置表'],['CURRENT','查看当前指令'],['DIAG','打开诊断'],['SETTINGS','查看设置'],['PROG','返回程序'],['HANDLE','选择手轮模式'],['X+','找到 X 正向点动'],['ZERO','找到工件零点设定'],['SBK','找到单段执行'],['DIR','打开程序列表'],['HOLD','找到进给暂停'],['E-STOP','辨认急停']].map(([k,c])=>[c,keys[k],k]);
+]:buttons.map(b=>b.dataset.key)
+ // Skip the marked function row, arrows, jog increments and character keys.
+ .filter(k=>!/^(?:F[1-4]|INC10{0,3}|[↑↓←→⬅➡A-Z0-9;().-])$/.test(k))
+ .map(k=>['找到'+info[k],keys[k],k]);
 if(menus){$('h2').textContent=document.title='Haas NGC · 菜单导航';$('nav button').textContent='自由探索'}
 let mode,q,n,hist,msg,order,done,chosen;
 let previousFirst;
