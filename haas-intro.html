@@ -41,7 +41,28 @@ const tasks=menus?[
 ]:[['POS','查看坐标'],['MESSAGE','查看报警'],['OFFSET','打开偏置表'],['CURRENT','查看当前指令'],['DIAG','打开诊断'],['SETTINGS','查看设置'],['PROG','返回程序'],['HANDLE','选择手轮模式'],['X+','找到 X 正向点动'],['ZERO','找到工件零点设定'],['SBK','找到单段执行'],['DIR','打开程序列表'],['HOLD','找到进给暂停'],['E-STOP','辨认急停']].map(([k,c])=>[c,keys[k],k]);
 if(menus){$('h2').textContent=document.title='Haas NGC · 菜单导航';$('nav button').textContent='自由探索'}
 let mode,q,n,hist,msg,order,done,chosen;
-function start(m){if(!menus)stopAnswer();mode=m;q=0;order=tasks.map((_,j)=>j);if(m===2)for(let j=order.length-1;j;j--){let k=Math.floor(Math.random()*(j+1));[order[j],order[k]]=[order[k],order[j]]}resetQ()}
+let previousFirst;
+function start(m){
+ if(!menus)stopAnswer();
+ mode=m;q=0;order=tasks.map((_,j)=>j);
+ if(m===2||(!menus&&m===1)){
+  for(let j=order.length-1;j>0;j--){
+   const k=Math.floor(Math.random()*(j+1));
+   [order[j],order[k]]=[order[k],order[j]];
+  }
+  if(!menus&&order.length>1){
+   const key='haas-intro.lastFirst';
+   try{previousFirst=localStorage.getItem(key)||previousFirst}catch{}
+   if(tasks[order[0]][2]===previousFirst){
+    const k=1+Math.floor(Math.random()*(order.length-1));
+    [order[0],order[k]]=[order[k],order[0]];
+   }
+   previousFirst=tasks[order[0]][2];
+   try{localStorage.setItem(key,previousFirst)}catch{}
+  }
+ }
+ resetQ()
+}
 function resetQ(){if(!menus)stopAnswer();n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
 function nextKey(){
  if(!mode||done)return '';
