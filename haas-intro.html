@@ -66,16 +66,10 @@ function start(m){
 let advanceTimer;
 function guidedKeys(){return !menus&&mode===1}
 function advanceAfterAnswer(){
- const deadline=Date.now()+5000;
- function advance(){
+ advanceTimer=setTimeout(()=>{
   if(!guidedKeys()||!done||q>=order.length-1)return;
-  const voice=window.speechSynthesis;
-  if(Date.now()<deadline&&(voice?.speaking||voice?.pending)){
-   advanceTimer=setTimeout(advance,100);return;
-  }
   q++;resetQ();
- }
- advanceTimer=setTimeout(advance,850);
+ },850);
 }
 function resetQ(){clearTimeout(advanceTimer);if(!menus)stopAnswer();n={...(mode&&tasks[order[q]][3]||fresh())};hist=[];msg=chosen='';done=false;draw();readTarget()}
 function nextKey(){
@@ -119,18 +113,13 @@ function readKey(k){
  }
 }
 let feedbackAudio;
-var feedbackTimer;
 function stopAnswer(){
- clearTimeout(feedbackTimer);feedbackTimer=undefined;
  window.speechSynthesis?.cancel();
 }
-function feedback(ok,after){
- let finished=false;
- const finish=()=>{if(!finished){finished=true;after?.()}};
-
+function feedback(ok){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)return finish();
+  if(!AC)return;
   const ctx=feedbackAudio||(feedbackAudio=new AC());
   if(ctx.state!=='running')ctx.resume().catch(()=>{});
   const now=ctx.currentTime;
@@ -142,13 +131,9 @@ function feedback(ok,after){
    gain.gain.linearRampToValueAtTime(.09,t+.008);
    gain.gain.exponentialRampToValueAtTime(.0001,end);
    osc.connect(gain);gain.connect(ctx.destination);
-   if(ok&&i===1){
-    const timer=feedbackTimer=setTimeout(finish,700);
-    osc.onended=()=>{if(timer===feedbackTimer){clearTimeout(timer);finish()}};
-   }
    osc.start(t);osc.stop(end);
   });
- }catch(e){finish()}
+ }catch(e){}
 }
 function press(k){
  if(done)return;
@@ -158,7 +143,10 @@ function press(k){
 
  if(!moved&&menus)msg+='。此页未启用。';
  if(mode)done=menus?!nextKey():k===tasks[order[q]][2];
- if(!menus){if(mode===2){stopAnswer();feedback(done,done?()=>readKey(k):null)}else readKey(k)}
+ if(!menus){
+  if(mode===2||(guidedKeys()&&done)){stopAnswer();feedback(done)}
+  else readKey(k)
+ }
  draw();
  if(guidedKeys()&&done&&q<order.length-1)advanceAfterAnswer()
 }
