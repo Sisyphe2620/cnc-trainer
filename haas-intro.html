@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Haas NGC · 面板入门</title>
-<style>*{box-sizing:border-box}body{margin:auto;max-width:570px;padding:14px;background:#101924;color:#edf4fc;font:15px/1.5 system-ui}a,small,article.guided .next-label{color:#92cbff}h2{margin:10px 0}article.guided{font-size:1.5em;overflow-wrap:anywhere}article.guided>small:first-child{font-size:inherit}article.guided>small:last-child{font-size:12.5px}footer{display:flex;flex-wrap:wrap;gap:5px}h2,article.key-study>i:not(:empty){font-size:1.5em}article.key-study>i{overflow-wrap:anywhere}button{color:inherit;background:#34465b;border:0;border-radius:7px;padding:10px 5px;min-height:44px;font-weight:bold;cursor:pointer}nav,section{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button.on{background:#147967}article{margin:12px 0;padding:12px;background:#1e3146;border-radius:10px}main{background:#edf4fa;color:#16314a;border:6px solid #465566;border-radius:8px;padding:10px;min-height:190px}header{font:bold 14px monospace;background:#153663;color:white;padding:7px}span{display:inline-block;padding:6px}b{color:#ffdb79}i{display:block;color:#ffd992;font-style:normal;min-height:25px}.sel{background:#ffce57;color:#142739}section button{background:#d7e1e9;color:#142536;box-shadow:0 3px #8495a6;font:bold 13px monospace}.hint{outline:3px solid #ffbf37;outline-offset:1px}footer{margin:16px 0}footer button{padding:9px}p{margin:8px 0}</style>
+<style>*{box-sizing:border-box}body{margin:auto;max-width:570px;padding:14px;background:#101924;color:#edf4fc;font:15px/1.5 system-ui}a,small,article.guided .next-label{color:#92cbff}h2{margin:10px 0}article.guided{font-size:1.5em;overflow-wrap:anywhere}article.guided>small:first-child{font-size:inherit}article.guided .purpose{display:block;font:normal 15px/1.5 system-ui;color:#edf4fc;margin:4px 0 6px}article.guided>small:last-child{font-size:12.5px}footer{display:flex;flex-wrap:wrap;gap:5px}h2,article.key-study>i:not(:empty){font-size:1.5em}article.key-study>i{overflow-wrap:anywhere}button{color:inherit;background:#34465b;border:0;border-radius:7px;padding:10px 5px;min-height:44px;font-weight:bold;cursor:pointer}nav,section{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button.on{background:#147967}article{margin:12px 0;padding:12px;background:#1e3146;border-radius:10px}main{background:#edf4fa;color:#16314a;border:6px solid #465566;border-radius:8px;padding:10px;min-height:190px}header{font:bold 14px monospace;background:#153663;color:white;padding:7px}span{display:inline-block;padding:6px}b{color:#ffdb79}i{display:block;color:#ffd992;font-style:normal;min-height:25px}.sel{background:#ffce57;color:#142739}section button{background:#d7e1e9;color:#142536;box-shadow:0 3px #8495a6;font:bold 13px monospace}.hint{outline:3px solid #ffbf37;outline-offset:1px}footer{margin:16px 0}footer button{padding:9px}p{margin:8px 0}</style>
 <a href="./index.html">‹ 返回课程</a><h2>Haas NGC · 控制面板入门</h2>
 <nav><button>认按键</button><button>跟我学</button><button>自己练</button></nav>
 <article aria-live=polite></article><style>.mpgFace{position:relative;margin:8px auto 2px;width:19cqw;height:19cqw;flex:none}.mpgFace:after{content:"";position:absolute;top:-5px;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top:8px solid #bf201b;pointer-events:none}.mpgFace #wheel{display:block;box-sizing:border-box;padding:0;border:none;background:none;margin:0;width:100%;height:100%;border-radius:50%;touch-action:none;user-select:none;cursor:grab}#mpgRead{display:block;font:bold clamp(10px,2.15cqw,16px) monospace;color:#152a35;white-space:nowrap}.pair .legend{display:block;margin:2px auto 0;width:5.5cqw;height:3.58cqw;pointer-events:none}.pair button{display:flex;align-items:center;flex-direction:column;justify-content:end;color:#151514;font:bold 1.45cqw Arial;white-space:nowrap;touch-action:manipulation}.pair button:after{flex:none;margin:1px auto}.photoKeys{display:grid;grid-template-columns:28fr 28fr 38fr;gap:1.6cqw;color:#211e15;font:bold 1.3cqw Arial}.photoKeys .keys{display:grid;gap:.68cqw;align-items:center;text-align:center}.photoKeys label{display:block;text-align:center;line-height:2.1cqw}.photoKeys button{color:#171710;background:linear-gradient(#f4ebd1,#b0a589);border:1px solid #71674f;box-shadow:inset 0 1px #fff9,0 1px 1px #2119;border-radius:.75cqw;padding:0;min-width:0;min-height:0;height:3.65cqw;font:bold 1cqw/1.04 Arial;overflow-wrap:anywhere}.photoKeys button.bigKey{font-size:1.6cqw}.photoKeys button.cyan{background:#70bec6}.photoKeys button.resetKey{background:#e39447;grid-column:span 2}.photoKeys .keys+.keys{margin-top:1.8cqw}.photoKeys .lower{grid-column:2/4;display:grid;grid-template-columns:2fr 1fr;gap:1.6cqw}.photoKeys .lower .keys{margin:0}.photoKeys .lower button{height:3.45cqw}.photoKeys .keys button.hint{background:#ffc341;outline:2px solid #fb8200}.photoKeys button:active{filter:brightness(.78)}
@@ -20,6 +20,90 @@ for(const b of buttons){
  info[k]=b.title||({ON:'开启控制器',OFF:'关闭控制器',START:'循环启动',HOLD:'进给暂停','E-STOP':'紧急停止'})[k];
  b.onclick=()=>press(k)
 }
+const keyPurpose={
+ "ON": "开启机床控制系统，等待控制器启动。",
+ "OFF": "关闭机床电源，结束本次使用。",
+ "E-STOP": "紧急情况下停止轴运动、主轴和换刀等动作。",
+ "START": "开始执行程序，或从进给暂停处继续运行。",
+ "HOLD": "暂停进给和快速移动，主轴仍会旋转。",
+ "RESET": "中止当前程序，并清除已排除故障的可复位报警。",
+ "POWER UP": "启动上电初始化流程，机床各轴可能移动回零。",
+ "RECOVER": "进入换刀器恢复模式，处理换刀中断。",
+ "TOOL OFFSET MEASURE": "将当前位置用于记录所选刀具的长度偏置。",
+ "NEXT TOOL": "从刀库中选择下一把刀具。",
+ "TOOL RELEASE": "松开主轴夹持的刀柄，刀具可能掉落。",
+ "ZERO": "用当前轴位置设定所选工件坐标系的零点。",
+ "CHIP FWD": "启动排屑器，把切屑送出机床。",
+ "CHIP STOP": "停止排屑器运转。",
+ "CHIP REV": "使排屑器反转，帮助退出卡住的切屑。",
+ "CLNT UP": "将可编程冷却喷嘴向上调一档。",
+ "CLNT DOWN": "将可编程冷却喷嘴向下调一档。",
+ "AUX CLNT": "配有主轴中心出水时，可在 MDI 模式切换其开关。",
+ "JOG LOCK": "配合轴方向键持续点动，松开方向键后轴仍会移动。",
+ "PROG": "显示当前程序，查看正在执行的代码。",
+ "POS": "查看各轴的工件坐标、机床坐标或剩余行程。",
+ "OFFSET": "查看或修改刀具补偿值和 G54 等工件偏置。",
+ "CURRENT": "查看当前有效指令、计时器和刀具使用情况。",
+ "MESSAGE": "查看当前报警、报警历史和机床消息。",
+ "DIAG": "查看系统版本、输入输出信号和维护信息。",
+ "SETTINGS": "查看或更改影响机床操作方式的设置。",
+ "HELP": "打开控制器的帮助资料。",
+ "HOME": "将光标移到当前列表或程序的开头。",
+ "END": "将光标移到当前列表或程序的末尾。",
+ "PAGE UP": "向前翻一页，查看上方的代码或列表内容。",
+ "PAGE DOWN": "向后翻一页，查看下方的代码或列表内容。",
+ "EDIT": "进入编辑模式，修改已保存的程序。",
+ "INSERT": "在光标位置附近插入输入栏中的代码。",
+ "ALTER": "用输入栏中的内容替换光标处的代码。",
+ "DELETE": "删除光标所在的项目或选中的程序段。",
+ "UNDO": "撤销最近的编辑，无法恢复已删除的整个程序。",
+ "MEM": "进入内存运行模式，准备执行选中的程序。",
+ "SBK": "开启后，每按一次循环启动只执行一个程序段。",
+ "GRAPHICS": "在屏幕上模拟刀具路径，机床轴不实际移动。",
+ "OPTION STOP": "开启后，程序执行到 M01 时会暂停。",
+ "BLOCK DELETE": "开启后，跳过同一行中斜杠 / 后面的代码。",
+ "MDI": "临时输入并执行指令，无需先保存为正式程序。",
+ "COOL": "手动开启或关闭冷却液。",
+ "HANDLE SCROLL": "在点动模式下切换手轮用途，用手轮移动菜单光标。",
+ "ATC FWD": "让刀库向前转到下一个刀位。",
+ "ATC REV": "让刀库反向转到上一个刀位。",
+ "HANDLE": "SCROLL 在点动模式下切换手轮用途，用手轮移动菜单光标。",
+ "REF": "进入回零模式，选择要返回机床零点的轴。",
+ "ALL": "在回零模式下，让所有轴依次返回机床零点。",
+ "ORIGIN": "将当前选中的数值清零，具体对象取决于所在页面。",
+ "SINGLE": "在回零模式下，只让选中的一个轴回零。",
+ "HOME G28": "让全部轴或指定轴快速返回机床零点。",
+ "DIR": "浏览机床内存或 USB 设备中的程序文件。",
+ "SELECT": "将列表中选中的程序设为当前活动程序。",
+ "ERASE PROGRAM": "删除选中的程序，无法用 UNDO 恢复。",
+ "HANDLE FEED": "用手轮微调进给倍率，改变实际进给速度。",
+ "HANDLE SPINDLE": "用手轮微调主轴倍率，改变实际转速。",
+ "CW": "启动主轴正转，对应 M03。",
+ "STOP": "停止主轴旋转，对应 M05。",
+ "CCW": "启动主轴反转，对应 M04。",
+ "SHIFT": "切换到按键上的第二个字符或辅助功能。",
+ "CAN": "删除输入栏里最后键入的一个字符。",
+ "SPACE": "在输入内容中插入一个空格。",
+ "ENTER": "确认屏幕提示，或写入输入栏中的内容。",
+ "X+": "点动时让 X 轴向正方向移动，也可选中该轴用手轮调整。",
+ "X−": "点动时让 X 轴向负方向移动，也可选中该轴用手轮调整。",
+ "Y+": "点动时让 Y 轴向正方向移动，也可选中该轴用手轮调整。",
+ "Y−": "点动时让 Y 轴向负方向移动，也可选中该轴用手轮调整。",
+ "Z+": "点动时让 Z 轴向正方向移动，也可选中该轴用手轮调整。",
+ "Z−": "点动时让 Z 轴向负方向移动，也可选中该轴用手轮调整。",
+ "+A/C": "点动时让 A/C 轴向正方向移动，也可选中该轴用手轮调整。",
+ "−A/C": "点动时让 A/C 轴向负方向移动，也可选中该轴用手轮调整。",
+ "F-10": "将进给倍率降低 10 个百分点。",
+ "F+10": "将进给倍率提高 10 个百分点。",
+ "F100": "将进给倍率恢复到 100%。",
+ "S-10": "将主轴转速倍率降低 10 个百分点。",
+ "S+10": "将主轴转速倍率提高 10 个百分点。",
+ "S100": "将主轴转速倍率恢复到 100%。",
+ "R5": "将 G00 快速移动速度设为最大快移速度的 5%。",
+ "R25": "将 G00 快速移动速度设为最大快移速度的 25%。",
+ "R50": "将 G00 快速移动速度设为最大快移速度的 50%。",
+ "R100": "将 G00 快速移动速度设为最大快移速度的 100%。"
+};
 const tasks=menus?[
  ['找到 G54，进入工件偏置表','Enter Work Offsets at G54',fresh('OFFSET',1)],
  ['从 G54 找到 G55','Select G55',fresh('OFFSET',1,0,1),fresh('OFFSET',1)],
@@ -164,7 +248,7 @@ function draw(){
  const route=[keys[n.p],tab,sub].filter(Boolean).join(' › ');
  document.querySelectorAll('nav button').forEach((el,j)=>{el.className=j===mode?'on':'';el.onclick=()=>start(j)});
  const tip=next==='↑'?(n.r?'退到上一行':'返回上一级标签'):next==='↓'?(n.d===2?'移到下一行':n.d===0&&read(n).subs.length?'进入子标签栏':'进入内容区'):['←','→'].includes(next)?'切换同一级选项':info[next];
- $('article').innerHTML=(mode?'<small>'+(q+1)+' / '+order.length+' · '+en+'</small><br>'+cn+(done?'<br><b>✓ '+(last?'全部完成':'正确')+'</b>':mode===1?'<br><b><strong class="next-label">下一步</strong>　'+keys[next]+' · '+tip+'</b>':''):menus?'试试按两次 DIAGNOSTIC，再用 → 和 ↓ 进入 System。':'按任意键查看名称和用途。')+'<i>'+msg+'</i><small>'+route+' · '+['标签','子标签','内容'][n.d]+'</small>';
+ $('article').innerHTML=(mode?'<small>'+(q+1)+' / '+order.length+' · '+en+'</small><br>'+(menus?cn:info[tasks[order[q]][2]]+'<span class="purpose">'+keyPurpose[tasks[order[q]][2]]+'</span>')+(done?'<br><b>✓ '+(last?'全部完成':'正确')+'</b>':mode===1?(menus?'<br><b><strong class="next-label">下一步</strong>　'+keys[next]+' · '+tip+'</b>':''):''):menus?'试试按两次 DIAGNOSTIC，再用 → 和 ↓ 进入 System。':'按任意键查看名称和用途。')+'<i>'+msg+'</i><small>'+route+' · '+['标签','子标签','内容'][n.d]+'</small>';
  $('#status').textContent='Setup: Jog     /     '+keys[n.p]+'     ·     SIM';
  $('#screen').innerHTML=n.p==='POS'?NGC.positions(n.t):n.p==='PROG'?'<div class="ngRow">O01001 (DEMO)<br>G90 G54<br>M30</div>':NGC.menu(n);
  buttons.forEach(b=>{b.classList.toggle('hint',mode===1&&b.dataset.key===next);b.classList.toggle('chosen',!mode&&b.dataset.key===chosen)});
