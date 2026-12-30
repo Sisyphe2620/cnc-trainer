@@ -598,9 +598,12 @@ function render(){
  $('edgeTipEn').textContent=oops?wrongEn(oops):'';
  $('edgeOK').classList.toggle('mark',k==='OK');
  if(k&&k!==lastKey&&k!=='OK'){lastKey=k;if(document.body.classList.contains?.('big'))setTimeout(()=>document.querySelector('#pendant .mark')?.scrollIntoView({block:'nearest',inline:'center'}),0)}
- $('edgeFast').hidden=!(st?.home&&s.path.length&&!s.hold&&!s.ff);
+ // 看机床在做什么，不看在第几步：自己练时常常还没点「确定」就先回零、先热机了。
+ const end=s.path[s.path.length-1],start=st&&cur.id==='start';
+ $('edgeFast').hidden=!(st&&end&&!end.some(Boolean)&&!s.hold&&!s.ff);
+ $('edgeWarm').hidden=!(start&&!s.warm&&!end&&!s.p.some(Boolean)&&s.rpm>0&&s.rpm<=1000);
  // 移动时本来就不能退一步，把位置让给快进，按钮不挤。
- $('edgeUndo').hidden=!$('edgeFast').hidden;
+ $('edgeUndo').hidden=!$('edgeFast').hidden||!$('edgeWarm').hidden;
  $('edgeHint').hidden=guided;$('edgeUndo').disabled=!historyLog.length;
  zoom()
 }
