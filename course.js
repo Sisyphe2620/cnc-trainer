@@ -177,11 +177,11 @@ const LESSONS=[
  init(){setTool('');s.tilt=70;s.dz=0},
  steps:[
  {zh:'虎钳找正',en:'Square the vise with an indicator',goal:'百分表沿钳口走 60 mm 以上，读数变化不超过 0.01 mm',dial:1,
-  why:'把百分表吸在主轴上，表头碰着固定钳口，然后只动 X 轴，沿着钳口走一遍。表针在动，就说明钳口是歪的。歪了就轻轻敲一下虎钳，再走一遍，直到表针基本不动。',
-  say:'Mount the indicator on the spindle, touch the fixed jaw, and move only the X axis along the jaw. If the needle moves, the vise is not square. Tap the vise lightly and sweep again until the needle barely moves.',
-  enter(){setTool('dial');at(-5,51,1);s.span=null},
+  why:'把百分表吸在主轴上，表头碰着固定钳口，先把表盘归零，然后只动 X 轴，沿着钳口走一遍。表针在动，就说明钳口是歪的。歪了就轻轻敲一下虎钳，重新归零，再走一遍，直到表针基本不动。',
+  say:'Mount the indicator on the spindle, touch the fixed jaw, and set the dial to zero. Then move only the X axis along the jaw. If the needle moves, the vise is not square. Tap the vise lightly, zero the dial, and sweep again until the needle barely moves.',
+  enter(){setTool('dial');at(-5,51,1);s.span=null;s.dialed=false},
   check:()=>!s.span||s.span[1]-s.span[0]<60000?'敲完以后还没有完整走一遍。沿 X 走 60 mm 以上才看得出来。':Math.abs(s.tilt)>10?'两头差得还太多，虎钳没有正。再轻轻敲一下，再走一遍。':'',
-  tip:()=>{const far=s.span&&s.span[1]-s.span[0]>=60000;return far&&Math.abs(s.tilt)>10?[s.tilt>0?'@cw':'@ccw','两头差了 '+fmt(Math.abs(s.tilt))+'，往回敲']:s.mode!=='HANDLE'?['HANDLE','进入手轮模式']:s.inc!==1000?['INC1000','每格 1 mm']:[s.dir<0?'X−':'X+','按住，沿钳口走一遍，看表针']}},
+  tip:()=>{const far=s.span&&s.span[1]-s.span[0]>=60000;return far&&Math.abs(s.tilt)>10?[s.tilt>0?'@cw':'@ccw','两头差了 '+fmt(Math.abs(s.tilt))+'，往回敲']:s.mode!=='HANDLE'?['HANDLE','进入手轮模式']:s.inc!==1000?['INC1000','每格 1 mm']:!s.dialed?['@dz','先把表盘归零，再开始走']:[s.dir<0?'X−':'X+','按住，沿钳口走一遍，看表针']}},
  {...quiz('选垫铁','Choose the parallels','钳口深 40 毫米，工件厚 20 毫米。垫铁垫在下面，决定工件露出来多少。露太少，刀会切到钳口；夹太少，工件会飞。这次要铣 3 毫米深的槽。',
   'The vise jaws are forty millimeters deep, and the part is twenty millimeters thick. The parallels set how much of the part sticks out. Too little, and the tool hits the jaws. Too much, and the grip is weak.','用多高的垫铁？',
   [['20 mm：工件和钳口一样平','工件一点都没露出来，刀容易切到钳口。'],['32 mm：露出 12，夹住 8',''],['38 mm：露出 18，夹住 2','只夹住 2 毫米，太少了，切的时候工件会飞出来。']],'选出夹得住、又切得到的垫铁'),enter(){setTool('')}},
@@ -388,8 +388,8 @@ function widget(k){
  else if(k==='@wait'){if(s.rpm<=0)fail('主轴没有转。先用 MDI 输入 S500M03');else if(s.rpm>1000)fail('热机要用低速，1000 转以下');else{s.warm=true;notice='10 分钟过去了，主轴热好了'}}
  else if(k==='@ff'){if(busy)s.ff=true}
  else if(k==='@air'){s.fixed=true;notice='气管接头松了，已经插紧，气压恢复正常'}
- else if(k==='@dz')s.dz+=dialRead();
- else if(k==='@cw'||k==='@ccw'){s.tilt+=k==='@cw'?-20:20;s.dz=0;s.span=null;notice='敲了一下，再沿钳口走一遍'}
+ else if(k==='@dz'){s.dz+=dialRead();s.dialed=true;notice='表盘归零了，沿钳口走一遍'}
+ else if(k==='@cw'||k==='@ccw'){s.tilt+=k==='@cw'?-20:20;s.dz=0;s.span=null;s.dialed=false;notice='敲了一下，先归零，再沿钳口走一遍'}
  else if(k==='@meas'){
   if(busy||s.rpm||s.line)fail('等主轴停下来再量');else if(!s.depth)fail('还没有切槽，没有东西可以量');else{s.meas=s.depth;notice='槽深 '+fmt(s.meas)}
  }
