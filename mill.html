@@ -235,7 +235,7 @@ body.practice #live{white-space:normal}
 </div></main>
 <div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=d9aedc6"><script src="./ngc.js"></script><script src="./course.js?v=1"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=d9aedc6"><script src="./ngc.js"></script><script src="./course.js?v=2"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
@@ -718,7 +718,22 @@ function createScene(canvas,fallback=false){
  }
  poly(lid,col)
  }
- phase+=Math.sign(s.rpm)*Math.min(dt,.06)*s.spin*.085;
+ // 有螺旋槽的刀：每个刃 = 亮的刀刃 + 后面让开的刀背 + 深色排屑槽，沿高度右旋扭转。tip 是钻尖高度。
+ const edge=[[0,1,0xffffff],[.13,1,0x9fb0ba],[.34,.93,0x74868f],[.52,.74,0x33434e],[.7,.56,0x22303a],[.88,.6,0x4d5e69]];
+ cyl.flutes=(z,r,len,count,spin,tip=0,tint=0xffffff)=>{
+ const n=Math.max(8,Math.min(20,Math.round(len/1.6))),m=edge.length*count,rows=[];
+ const cs=[0,...(tip?[tip]:[]),...Array.from({length:n},(_,i)=>tip+(len-tip)*(i+1)/n)];
+ for(const h of cs)rows.push(Array.from({length:m+1},(_,i)=>{
+ const [f,q]=edge[i%edge.length],a=spin+(Math.floor(i/edge.length)+f)*2*Math.PI/count+h*.577/r,R=r*q*(tip&&h<tip?.08:1);
+ return [R*Math.cos(a),R*Math.sin(a),z+h]}));
+ const mix=c=>[16,8,0].reduce((v,k)=>v|Math.round(((c>>k)&255)*((tint>>k)&255)/255)<<k,0);
+ for(let j=1;j<rows.length;j++)for(let i=0;i<m;i++){
+ const [x,y]=rows[j][i],a=Math.atan2(y,x);
+ poly([rows[j-1][i],rows[j-1][i+1],rows[j][i+1],rows[j][i]],mix(edge[i%edge.length][2]),.82+.2*Math.cos(a+2.25))
+ }
+ if(!tip)for(let i=0;i<m;i++)poly([[0,0,z+.25],rows[0][i+1],rows[0][i]],mix(edge[i%edge.length][2]),.7)
+ };
+ phase-=Math.sign(s.rpm)*Math.min(dt,.06)*s.spin*.085;
  const x=-u,y=-v,z=-h,T=base[2]+z,bx=base[0]+x,by=base[1]+y;
  const steel=0xbac8cd,iron=0x577281,dark=0x2c414d;
  if(workshop)workshop.draw(box,cyl,phase);else{
@@ -766,14 +781,7 @@ function createScene(canvas,fallback=false){
  box(x,y,z+.015,12,.45,.1,0xe24838);box(x,y,z+.015,.45,12,.1,0x169269);
  cyl(x,y,z+.1,1,.18,0xf8ecba);
  const tool=COURSE.draw(cyl,phase);
- if(tool==='mill'){
- cyl(0,0,0,5,35,steel,phase);
- for(let j=0;j<4;j++)for(let k=0;k<12;k++){
- const angle=phase+j*Math.PI/2+k*.117;
- const pt=(a,t)=>[5.04*Math.cos(a),5.04*Math.sin(a),t];
- poly([pt(angle,k*1.8),pt(angle+.52,k*1.8),pt(angle+.637,k*1.8+1.8),pt(angle+.117,k*1.8+1.8)],dark)
- }
- }
+ if(tool==='mill'){cyl.flutes(0,5,22,4,phase);cyl(0,0,22,5,13,steel,phase)}
  if(tool)for(let j=0;j<6;j++){
  const a=phase+j*Math.PI/3;
  cyl(11*Math.cos(a),11*Math.sin(a),37,1.4,7,iron,0,8)
@@ -1209,7 +1217,9 @@ M30`;mount()
  box(x+o[0],y+o[1],z+o[2]+.02,9,.45,.12,0xe95339);
  box(x+o[0],y+o[1],z+o[2]+.02,.45,9,.12,0x2dc68a);
  const t=job.tools[tool],lift=30*Math.sin(swap*Math.PI/.65),r=t.d/2;
- cyl(0,0,lift,r,t.f,0xe3b369,phase,16);
+ if(t.type===2){cyl(0,0,lift+2,r-1,t.f-2,0x6f8390,phase,24);for(let j=0;j<5;j++){const a=phase+j*Math.PI*.4;cyl((r-3)*Math.cos(a),(r-3)*Math.sin(a),lift,4,3,0xe3b369,a,4)}}
+ else if(t.type===1)cyl.flutes(lift,r,t.f,2,phase,r*.6,0xf0c765);
+ else cyl.flutes(lift,r,t.f,4,phase);
  if(t.l>t.f)cyl(0,0,lift+t.f,Math.min(r,9),t.l-t.f,0xbac8cd,phase);
  cyl(0,0,lift+t.l,Math.max(12,r),24,0x526876,phase);
  cyl(0,0,lift+t.l+24,23,42,0x9eafbe,phase)

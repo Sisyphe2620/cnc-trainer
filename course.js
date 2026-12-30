@@ -606,8 +606,8 @@ function zoom(phase=0){
 }
 function draw(cyl,phase){
  const steel=0xbac8cd,brass=0xd8b04c,tool=s.tool;
- if(tool==='drill'){cyl(0,0,0,.2,3,brass,phase,16,3);cyl(0,0,3,3,32,brass,phase,10)}
- if(tool==='broken')cyl(0,0,13,4,22,steel,phase,7,5);
+ if(tool==='drill'){cyl.flutes(0,3,28,2,phase,1.8,0xf0c765);cyl(0,0,28,3,7,brass,phase,20)}
+ if(tool==='broken'){cyl(1,0,11.5,2,3,0x4d5e69,phase,5,3);cyl.flutes(13.4,5,8.6,4,phase);cyl(0,0,22,5,13,steel,phase)}
  if(tool==='dial'){cyl(0,0,0,1.5,12,brass,0,10);cyl(0,0,12,9,8,0xf4f1e4,0,24);cyl(0,0,20,3,15,steel,0,12)}
  if(tool==='finder'){
   const [x,y]=offset(phase*1.7).map(v=>v/700);
