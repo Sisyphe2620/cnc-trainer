@@ -164,7 +164,7 @@ const LESSONS=[
   say:'Press the green POWER ON button. A red alarm appears at the bottom of the screen: 107, emergency off, and 102, servos off. That is normal, because the red button is still pressed in.',check:()=>s.off?'屏幕还没有亮。按左边绿色的 POWER ON。':'',tip:()=>['ON','通电']},
  {zh:'松急停，清报警',en:'Release E-stop and reset',goal:'急停已经松开，没有报警',why:'确认没有人把手伸在机床里，再松开急停。松开以后，屏幕下面的红色报警 107 还在，要按 RESET 清掉，红条才会消失。真机上有时要多按一两次。',
   say:'Make sure nobody is reaching into the machine. Release the emergency stop. Alarm 107 stays on the screen until you press RESET. On a real machine, you may need to press it more than once.',check:()=>s.emergency?'急停还按着。':s.alarm?'报警还在，按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:['RESET','清除报警']},
- {zh:'回零',en:'Home the axes',goal:'X、Y、Z 三个轴都回到机床原点',why:'哈斯开机后按 POWER UP，机床会自己先抬 Z，再走 X 和 Y，回到原点。先抬 Z 是为了不撞到台面上的东西。回零之后，它才知道自己在哪。',
+ {zh:'回零',en:'Home the axes',home:1,goal:'X、Y、Z 三个轴都回到机床原点',why:'哈斯开机后按 POWER UP，机床会自己先抬 Z，再走 X 和 Y，回到原点。先抬 Z 是为了不撞到台面上的东西。回零之后，它才知道自己在哪。',
   say:'On a Haas, press POWER UP. The machine raises Z first, then moves X and Y to the home position. Z goes first so nothing gets hit. After homing, the machine knows where it is.',check:()=>s.path.length?'还在走，等它停下来。':s.p.some(Boolean)?'三个轴还没有回到原点。按 POWER UP。':'',tip:()=>['POWER UP','三个轴自动回零']},
  {zh:'热机',en:'Warm up the spindle',goal:'主轴低速空转过 10 分钟，然后停下',wait:1,why:'冷的主轴直接高速转，轴承容易坏，做出来的尺寸也会慢慢变。所以先低速空转十来分钟。具体时间和转速，以车间规定和机床手册为准，很多机床里有现成的热机程序。输入的时候看屏幕：打的字先出现在左下角的 Input 栏，按 INSERT 才进到左边的 MDI 窗口，再按 CYCLE START 才会执行。',
   say:'Running a cold spindle at high speed can damage the bearings, and part sizes will drift. Run it slowly for about ten minutes first. Follow your shop rules and the machine manual for the exact time and speed. Watch the screen as you type. The text first appears in the Input bar at the bottom left. Press INSERT to move it into the M D I window, then press CYCLE START to run it.',
@@ -386,6 +386,7 @@ function widget(k){
  else if(v==='s'){if(!s.seq.includes(i))s.seq.push(i)}
  else if(v==='i'){const it=step().list[i];s.seen[i]=Math.min((s.seen[i]||0)+1,it[2]?2:1)}
  else if(k==='@wait'){if(s.rpm<=0)fail('主轴没有转。先用 MDI 输入 S500M03');else if(s.rpm>1000)fail('热机要用低速，1000 转以下');else{s.warm=true;notice='10 分钟过去了，主轴热好了'}}
+ else if(k==='@ff'){if(busy)s.ff=true}
  else if(k==='@air'){s.fixed=true;notice='气管接头松了，已经插紧，气压恢复正常'}
  else if(k==='@dz')s.dz+=dialRead();
  else if(k==='@cw'||k==='@ccw'){s.tilt+=k==='@cw'?-20:20;s.dz=0;s.span=null;notice='敲了一下，再沿钳口走一遍'}
@@ -411,7 +412,7 @@ function pre(k){
 }
 function key(k){
  if(/^PICK\d$/.test(k)){s.pick=picks[+k[4]][0];notice='选了'+label(s.pick)+'，按 TOOL RELEASE 装进主轴';return true}
- if(k==='POWER UP'){const [x,y]=s.p;queue([[x,y,0],[0,0,0]],'rapid');return true}
+ if(k==='POWER UP'){const [x,y]=s.p;s.ff=false;queue([[x,y,0],[0,0,0]],'rapid');return true}
  if(k==='NEXT TOOL'){if(s.rackMax)change(s.tn%s.rackMax+1);else fail('这一课不用换刀');return true}
  if(k==='TOOL RELEASE'){
   if(s.rpm)fail('主轴在转，先按 STOP。转着的时候绝对不能松刀');
@@ -499,7 +500,7 @@ function advice(){
  const st=step();if(!st)return [];
  if(!st.check())return ['OK','你觉得做好了，就点确定'];
  const tip=st.tip();
- return s.path.length&&!s.hold&&!['HOLD','E-STOP','RESET'].includes(tip[0])?['',tip[0]?'正在移动，等它停下来':tip[1]]:tip
+ return s.path.length&&!s.hold&&!['HOLD','E-STOP','RESET'].includes(tip[0])?['',tip[0]?(st.home?'正在回零，看着它走。不想等就点「快进」':'正在移动，等它停下来'):tip[1]]:tip
 }
 
 let audio;
@@ -597,6 +598,9 @@ function render(){
  $('edgeTipEn').textContent=oops?wrongEn(oops):'';
  $('edgeOK').classList.toggle('mark',k==='OK');
  if(k&&k!==lastKey&&k!=='OK'){lastKey=k;if(document.body.classList.contains?.('big'))setTimeout(()=>document.querySelector('#pendant .mark')?.scrollIntoView({block:'nearest',inline:'center'}),0)}
+ $('edgeFast').hidden=!(st?.home&&s.path.length&&!s.hold&&!s.ff);
+ // 移动时本来就不能退一步，把位置让给快进，按钮不挤。
+ $('edgeUndo').hidden=!$('edgeFast').hidden;
  $('edgeHint').hidden=guided;$('edgeUndo').disabled=!historyLog.length;
  zoom()
 }
