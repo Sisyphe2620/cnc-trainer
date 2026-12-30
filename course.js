@@ -575,7 +575,7 @@ function extras(st){
  return h
 }
 function card(){
- const st=step(),n=cur.steps.length,verdict=s.verdict?'<p class="ev '+s.verdict[0]+'">'+(s.verdict[0]==='ok'?'✓ ':'✗ 这次没通过。')+s.verdict[1]+'</p>':'';
+ const st=step(),n=cur.steps.length,verdict=s.verdict?'<p class="ev '+s.verdict[0]+'">'+(s.verdict[0]==='ok'?'✓ ':'✗ 这次没通过。')+s.verdict[1]+(s.verdict[0]==='bad'?'<small class="en" lang="en">Not yet. '+wrongEn(s.verdict[1])+'</small>':'')+'</p>':'';
  const say='<span class="es"><button data-say="en">🔊 EN</button><button data-say="zh">🔊 中文</button><button data-say="">停</button></span>';
  if(!s.started)return '<div class="eh"><b>这节课要解决什么？</b>'+say+'</div>'+(cur.map?map:'')+'<p>'+cur.zh+'</p>'+enP(cur.say)+(cur.vs?vs:'')+(cur.job?sheet.replace('@H@',''):'')+'<button class="ego" id="edgeStart">'+(guided?'开始跟我学':'开始自己练')+' · 共 '+n+' 步</button>';
  if(!st){const more=LESSONS.indexOf(cur)<LESSONS.length-1;return '<div class="eh"><b>✓ 这一课完成了</b>'+say+'</div>'+verdict+'<p>点「确定」没通过 '+misses+' 次'+(hints?'，看提示 '+hints+' 次':'')+'。</p><ol class="esum">'+cur.sum.map(x=>'<li>'+x+en(x)+'</li>').join('')+'</ol><button class="ego" id="edgeNext">'+(guided?'接着自己练一遍':'再练一遍')+'</button>'+(more?'<button class="ego alt" id="edgeAfter">下一课</button>':'')}
@@ -593,6 +593,8 @@ function render(){
  $('edgeBar').hidden=!st;
  const ask=st&&(st.quiz||st.items)&&guided&&!showHint&&st.check(),[k,tip]=coaching()&&st&&!ask?advice():[];
  $('edgeTip').textContent=s.verdict?.[0]==='bad'?'✗ '+s.verdict[1]:notice.startsWith('⚠')?notice:ask?(st.quiz?'想一想，选一个，再点确定':'按先后顺序一个一个点，再点确定'):k?(k[0]==='@'?'':(names[k]||k)+' · ')+tip:tip||notice||(st?'目标：'+st.goal:'');
+ const oops=s.verdict?.[0]==='bad'?s.verdict[1]:notice.startsWith('⚠ ')?notice.slice(2):'';
+ $('edgeTipEn').textContent=oops?wrongEn(oops):'';
  $('edgeOK').classList.toggle('mark',k==='OK');
  if(k&&k!==lastKey&&k!=='OK'){lastKey=k;if(document.body.classList.contains?.('big'))setTimeout(()=>document.querySelector('#pendant .mark')?.scrollIntoView({block:'nearest',inline:'center'}),0)}
  $('edgeHint').hidden=guided;$('edgeUndo').disabled=!historyLog.length;

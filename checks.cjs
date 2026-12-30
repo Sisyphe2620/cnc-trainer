@@ -23,6 +23,18 @@ for(const l of COURSE.LESSONS){
  for(const z of [...l.sum,...l.steps.flatMap(x=>[x.ask,...(x.opts||[]).map(o=>o[0]),...(x.items||[])]).filter(Boolean)])assert(z in ENGLISH,'缺英文 '+z);
  for(const t of [l.say,...l.steps.map(x=>x.say)])assert(!/ [GTMSXYZF] \d| point (zero|one|two|nine)|[GTMXYH] zero/.test(written(t)),written(t));
 }
+// 点错时的提示都要有英文
+for(const l of COURSE.LESSONS)for(const x of l.steps)for(const o of x.opts||[])if(o[1])assert(wrongEn(o[1]),'缺英文 '+o[1]);
+{let seed=7;const rnd=n=>(seed=seed*1103515245+12345&0x7fffffff)%n,keys=[...'STMGXYZ0135.-↑↓←→',...['MDI','INSERT','START','RESET','OFFSET','F1','F4','ENTER','ZERO','HANDLE','INC1000','INC100','X+','Y+','Z+','Z−','X−','STOP','CW','MEM','PROG','DIR','SELECT','SBK','TOOL RELEASE','PICK0','PICK1','PICK2','TOOL OFFSET MEASURE','NEXT TOOL','左侧','前侧','@top','@q0','@q1','@q2','@s0','@s2','@meas','@wait','HOLD','E-STOP','GRAPHICS','retry']];
+ const miss=new Set();
+ for(let i=0;i<COURSE.LESSONS.length;i++)for(let n=0;n<40;n++){
+  go(i);const depth=rnd(COURSE.LESSONS[i].steps.length);
+  for(let j=0;j<3000&&s.step<depth&&!s.done;j++){const [k]=COURSE.advice();if(!k){travel(.1);continue}press(k)}
+  for(let j=0;j<25&&!s.done;j++){press(keys[rnd(keys.length)]);if(notice.startsWith('⚠ ')&&!wrongEn(notice.slice(2)))miss.add(notice);for(let q=0;q<6;q++)travel(.1);
+   press('OK');if(s.verdict?.[0]==='bad'&&!wrongEn(s.verdict[1]))miss.add(s.verdict[1])}
+ }
+ assert.deepEqual([...miss],[],'缺英文');
+}
 // 分中棒：选错刀、转速太快、过头、顶弯
 go(id('edge'));seq('PICK0','TOOL RELEASE','OK');assert.equal(s.step,0);seq('左侧');assert(notice.includes('分中棒'));
 seq('PICK2','TOOL RELEASE','OK','MDI',...'S5000M03','INSERT','START','OK');assert.equal(s.step,1);

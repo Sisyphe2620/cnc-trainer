@@ -152,6 +152,7 @@ body.edge:not(.practice) #edgeCard{display:block;background:#192430;border:1px s
 .egoals{margin:6px 0;padding-left:22px;font-size:14px;line-height:1.6;color:#8fa6b6}.egoals .ok{color:#7fdcb4}.egoals .now{color:#fff;font-weight:600}
 body.edge:not(.practice) #edgeBar{display:block;position:fixed;z-index:20;left:0;right:0;bottom:0;max-width:760px;margin:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0f1a23;border-top:1px solid #47606f}
 #edgeTip{color:#ffdb8c;font-size:14px;line-height:1.4;min-height:20px;margin-bottom:6px}
+#edgeTipEn{color:#9fd0e6;font-size:13px;line-height:1.4;margin:-4px 0 6px}#edgeTipEn:empty{display:none}
 #edgeBar>div:last-child{display:flex;gap:6px}#edgeBar button{flex:1;font-size:13px;padding:6px 3px}#edgeBar #edgeOK{flex:1.7;background:#138a63;border-color:#3fd6a2;color:#fff;font-weight:bold;font-size:15px}
 body.edge.big #right{overflow-x:auto;-webkit-overflow-scrolling:touch}body.edge.big #pendant{width:190%}
 body.edge #pendant .keys button{scroll-margin-top:calc(26svh + 60px);scroll-margin-bottom:120px}
@@ -236,9 +237,9 @@ body.practice #live{white-space:normal}
 <div id="simExtras">教学辅助 · Trainer <div id="mpg" class="keys"></div></div>
 <div id="msg" role="status"></div>
 </div></main>
-<div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
+<div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div id="edgeTipEn" lang="en"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=1"></script><script src="./course.js?v=7"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=2"></script><script src="./course.js?v=8"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
