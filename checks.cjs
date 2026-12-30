@@ -65,6 +65,25 @@ edgeRun({radius:false});seq('OK');for(let i=0;i<6&&(s.page!=='WORK'||s.tabFocus)
 go(id('edge'));seq('PICK2','TOOL RELEASE');assert.equal(s.hit,1);seq('undo');assert(!s.hit);seq('OK');assert.equal(s.step,0);
 // 刚才转过又停了，照样算这一步做到
 go(id('edge'));seq('PICK2','TOOL RELEASE');spin();seq('STOP','OK');assert.equal(s.step,2);
+// 每一课：能连着做的都连着做，不点确定，最后才点；一次都不能误判
+const oks={};
+for(let i=0;i<COURSE.LESSONS.length;i++){
+ const L=COURSE.LESSONS[i].steps;go(i);let n=0,ok=0;
+ for(;n<9000&&!s.done;n++){
+  if(s.path.length&&!s.hold&&!L[s.hit||0]?.scene&&!(L[s.hit||0]?.tip()[0]==='HOLD')){travel(.04);continue}
+  const at=Math.max(s.hit||0,s.step),x=L[at],y=L[at+1],stay=!x||(x.quiz||x.items||x.dial||x.after||x.scene)&&at>s.step;
+  let k='OK';
+  if(!stay){k=x.tip()[0];if(!x.check()){const wall=!y||y.quiz||y.items||y.dial||y.after||y.scene;k=wall||x.dial||x.after?'OK':y.tip()[0]}}
+  if(!k){travel(.04);continue}
+  if(k==='OK')ok++;press(k);assert(s.verdict?.[0]!=='bad',COURSE.LESSONS[i].id+' '+at+' '+s.verdict);
+ }
+ assert(s.done,COURSE.LESSONS[i].id+' 卡在 '+s.step+'/'+s.hit+' '+notice);oks[COURSE.LESSONS[i].id]=ok+'/'+L.length
+}
+console.log('连着做时点确定的次数',JSON.stringify(oks));
+// 量刀长：两把刀都量完再点一次确定
+go(id('length'));
+const measure=n=>{seq('@top','HANDLE','INC100');while(s.gap>200)seq('Z−');seq('INC10');while(s.gap>80)seq('Z−');for(let i=0;i<9&&(s.page!=='TOOL'||s.tabFocus||s.t!==n-1);i++)seq(s.page!=='TOOL'?'OFFSET':'↓');seq('TOOL OFFSET MEASURE')};
+measure(1);seq('NEXT TOOL');measure(2);assert.equal(s.step,0);assert.equal(s.tn,2);seq('OK');assert.equal(s.step,5,JSON.stringify([s.hit,s.slip,s.tools,s.verdict]));assert.equal(s.verdict[0],'ok');
 // 刀长不对、刀不对，启动时拦住
 go(id('prog'));seq('DIR','SELECT','MEM','PROG','START');assert(notice.includes('刀长'));assert(!s.line);
 // 急停、暂停

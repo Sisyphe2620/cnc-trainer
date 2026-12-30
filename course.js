@@ -299,7 +299,7 @@ const LESSONS=[
  steps:[
  {zh:'读报警',en:'Read the alarm',goal:'打开了 ALARMS 画面，看清楚报警内容',enter(){s.alarm='LOW AIR PRESSURE · 气压过低';s.fixed=false},why:'屏幕下面出现了红色报警 120。先不要按 RESET，按 ALARMS 看它写的是什么。看不懂的英文和号码，拍下来去查或者问师傅。',say:'There is a red alarm at the bottom of the screen, number 120. Do not press RESET yet. Press ALARMS and read it. If you do not understand it, take a photo and ask.',check:()=>!s.alarm?'报警被清掉了，但是你还没看清楚是什么。':s.page==='MESSAGE'?'':'还没有打开 ALARMS 画面。',tip:()=>['MESSAGE','看看报警写了什么']},
  {zh:'找到原因，再复位',en:'Fix the cause, then reset',air:1,goal:'原因已经排除，报警已经清除',why:'报警说气压太低。换刀和松刀都靠气压，气不够，刀可能夹不牢。去看一下气管，解决了再按 RESET。原因没解决就按，它马上又会报警。',say:'It says low air pressure. The machine uses air to clamp and release tools. Check the air line first. If you press RESET before fixing it, the alarm comes right back.',check:()=>!s.fixed?'原因还没有解决。先去检查气管。':s.alarm?'气压恢复了，按 RESET 清除报警，看红条消失。':'',tip:()=>s.fixed?['RESET','清除报警']:['@air','检查气管']},
- {zh:'切到一半，声音不对',en:'Stop the machine',goal:'进给停下，主轴停下',enter(){at(10,20,-3);inMem();s.sbk=false;s.auto=true;s.line=5;s.trace=blocks(54)[5];s.rpm=1200;s.cool=true;s.feed=50;s.depth=3000;s.length=0;s.ran=false;setTool('broken');s.tl=LEN.mill;const e=s.p.slice();e[0]+=40000;if(queue([e],'feed',true))s.pending=true},
+ {zh:'切到一半，声音不对',en:'Stop the machine',scene:1,goal:'进给停下，主轴停下',enter(){at(10,20,-3);inMem();s.sbk=false;s.auto=true;s.line=5;s.trace=blocks(54)[5];s.rpm=1200;s.cool=true;s.feed=50;s.depth=3000;s.length=0;s.ran=false;setTool('broken');s.tl=LEN.mill;const e=s.p.slice();e[0]+=40000;if(queue([e],'feed',true))s.pending=true},
   why:'刀断了，还在往前走！先按 FEED HOLD，停住进给，再按 RESET，停主轴。如果情况更紧急，直接拍红色的急停。',say:'The tool just broke, and the machine is still moving. Press FEED HOLD to stop the feed, then RESET to stop the spindle. In a real emergency, hit the red emergency stop.',
   check:()=>s.ran?'太晚了，它已经自己走完了。点「重做本步」，动作快一点。':s.path.length?s.hold?'进给停了，但是主轴还在转。按 RESET。':'它还在走！':s.rpm?'主轴还在转，按 RESET。':s.emergency||s.alarm?'急停按得对。现在松开急停，再按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:s.alarm?['RESET','清除报警']:s.ran?['retry','动作慢了，重做这一步']:s.path.length&&!s.hold?['HOLD','先停住进给']:['RESET','停主轴']},
  {zh:'抬刀，换一把新的',en:'Retract and replace the tool',tray:1,goal:'Z 抬高 20 mm 以上，装上新的立铣刀',enter(){s.tl=LEN.broken;s.newLen=122380;s.pick='';s.feed=100},why:'先把 Z 直直抬上来，不要横着走，断掉的刀可能还卡在槽里。然后把碎片清干净，看看工件伤了没有，再换上新刀。',say:'Raise Z straight up first. Do not move sideways. The broken piece may still be in the slot. Clean out the fragments, check the part, then load a new tool.',
@@ -486,11 +486,12 @@ function unsafe(){
 function enter(st=step()){s.q=null;s.seq=[];st?.enter?.()}
 // ---------- 自己练：边做边记 ----------
 // 可以一口气做好几步再点「确定」。s.hit 是已经做对的步数，s.slip 是做错的那一步和当时的原因。
-// 选择题、排序、检查清单、百分表和找键要一步一步点；报警课每一步都会改机床状态，也不能往前跑。
-const flow=st=>!!st&&cur.id!=='alarm'&&!(st.quiz||st.items||st.list||st.dial||st.after);
+// 选择题和排序：选对以后接着操作机床，也算这一步做完。百分表和找键要一步一步点。
+// scene 是突发情况（切到一半断刀），点了「确定」才会出现。
+const flow=st=>!!st&&!(st.quiz||st.items||st.dial||st.after||st.scene&&st!==step());
 // 碰边和碰纸，走过去的时候也会路过正确的位置，所以等你按键记录的那一刻才判断。
 const isTouch=st=>!!st.paper||st.axis!==undefined&&st.radius===undefined;
-const following=()=>!guided&&s.started&&!s.done&&!(s.alarm&&cur.id!=='start');
+const following=()=>!guided&&s.started&&!s.done&&!(s.alarm&&!['start','alarm'].includes(cur.id));
 function hit(){
  s.hit++;s.slip=null;
  const nx=cur.steps[s.hit];if(flow(nx))nx.enter?.();
@@ -508,7 +509,9 @@ function track(k=''){
 // 按键执行之前：这一按说明你认为前面那步已经做完了，就按这一刻的状态判断。
 function commit(k){
  if(!following()||s.path.length)return;
- const i=s.hit=Math.max(s.hit||0,s.step),st=cur.steps[i];if(!flow(st))return;
+ const i=s.hit=Math.max(s.hit||0,s.step),st=cur.steps[i];
+ if(i===s.step&&(st.quiz||st.items)&&!/^@(q|s|clr)/.test(k)&&!st.check()){hit();return}
+ if(!flow(st))return;
  const zero=k==='ZERO'&&s.page==='WORK'&&!s.tabFocus,len=k==='TOOL OFFSET MEASURE'&&s.page==='TOOL'&&!s.tabFocus;
  let mine=false,past;
  if(isTouch(st)){past=st.paper?len:zero;mine=past&&(st.paper||s.c===st.axis)}
@@ -525,7 +528,7 @@ function confirmAhead(){
  if(checkpoint)checkpoint.step=to;
  const ok=names.map(x=>'「'+x.zh+'」').join('')+'通过',okEn=names.map(x=>x.en).join('; ')+': passed';
  if(to===cur.steps.length){sound(true);s.verdict=['ok',ok+'<small class="en" lang="en">'+okEn+'</small>'];finish();return}
- if(!flow(step())){enter();checkpoint=copy(s)}
+ if(!flow(step())||step().scene){enter();checkpoint=copy(s)}
  if(slip){slipped(to,slip.bad,names.length?ok+'。':'',names.length?okEn+'. ':'');return}
  sound(true);s.verdict=['ok',ok+'<small class="en" lang="en">'+okEn+'</small>']
 }
@@ -614,6 +617,7 @@ function later(st){
  const next=[];for(let i=s.step+1;flow(cur.steps[i]);i++)next.push(cur.steps[i]);
  const face=[0,1].filter(a=>st.axis!==a&&next.some(x=>x.axis===a)).map(a=>btn(faces[a],'快速到'+side(a),'教学快进：抬高 → 横移 → 下降'));
  if(!st.paper&&next.some(x=>x.paper))face.push(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
+ if(next.some(x=>x.air))face.push(btn('@air',s.fixed?'气管已接好':'检查气管'));
  if(!st.gauge&&next.some(x=>x.gauge))face.push(btn('@meas',s.meas===null?'用深度尺量':'槽深 '+fmt(s.meas)+' mm','深度尺 Depth gauge'));
  return (!st.tray&&next.some(x=>x.tray)?tray(...toolBtns()):'')+(face.length?tray(...face):'')
 }
@@ -635,7 +639,7 @@ function extras(st){
  if(st.paper)h+=tray(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
  if(st.wait)h+=tray(btn('@wait','快进 10 分钟','主轴低速空转'));
  if(st.air)h+=tray(btn('@air',s.fixed?'气管已接好':'检查气管'));
- if(!guided&&flow(st))h+=later(st);
+ if(!guided&&(flow(st)||st.quiz||st.items))h+=later(st);
  if(st.dial)h+=tray(btn('@ccw','↺ 敲一下','逆时针 0.02'),btn('@dz','表盘归零'),btn('@cw','↻ 敲一下','顺时针 0.02'));
  if(st.gauge)h+=tray(btn('@meas',s.meas===null?'用深度尺量':'槽深 '+fmt(s.meas)+' mm','深度尺 Depth gauge'));
  return h
