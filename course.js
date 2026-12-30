@@ -166,8 +166,8 @@ const LESSONS=[
   say:'Make sure nobody is reaching into the machine. Release the emergency stop. Alarm 107 stays on the screen until you press RESET. On a real machine, you may need to press it more than once.',check:()=>s.emergency?'急停还按着。':s.alarm?'报警还在，按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:['RESET','清除报警']},
  {zh:'回零',en:'Home the axes',goal:'X、Y、Z 三个轴都回到机床原点',why:'哈斯开机后按 POWER UP，机床会自己先抬 Z，再走 X 和 Y，回到原点。先抬 Z 是为了不撞到台面上的东西。回零之后，它才知道自己在哪。',
   say:'On a Haas, press POWER UP. The machine raises Z first, then moves X and Y to the home position. Z goes first so nothing gets hit. After homing, the machine knows where it is.',check:()=>s.path.length?'还在走，等它停下来。':s.p.some(Boolean)?'三个轴还没有回到原点。按 POWER UP。':'',tip:()=>['POWER UP','三个轴自动回零']},
- {zh:'热机',en:'Warm up the spindle',goal:'主轴低速空转过 10 分钟，然后停下',wait:1,why:'冷的主轴直接高速转，轴承容易坏，做出来的尺寸也会慢慢变。所以先低速空转十来分钟。具体时间和转速，以车间规定和机床手册为准，很多机床里有现成的热机程序。',
-  say:'Running a cold spindle at high speed can damage the bearings, and part sizes will drift. Run it slowly for about ten minutes first. Follow your shop rules and the machine manual for the exact time and speed.',
+ {zh:'热机',en:'Warm up the spindle',goal:'主轴低速空转过 10 分钟，然后停下',wait:1,why:'冷的主轴直接高速转，轴承容易坏，做出来的尺寸也会慢慢变。所以先低速空转十来分钟。具体时间和转速，以车间规定和机床手册为准，很多机床里有现成的热机程序。输入的时候看屏幕：打的字先出现在左下角的 Input 栏，按 INSERT 才进到左边的 MDI 窗口，再按 CYCLE START 才会执行。',
+  say:'Running a cold spindle at high speed can damage the bearings, and part sizes will drift. Run it slowly for about ten minutes first. Follow your shop rules and the machine manual for the exact time and speed. Watch the screen as you type. The text first appears in the Input bar at the bottom left. Press INSERT to move it into the M D I window, then press CYCLE START to run it.',
   check:()=>!s.warm?'还没有热机。先让主轴用 S500M03 转起来，再点「快进 10 分钟」。':s.rpm?'热机完成了，把主轴停下来。':'',tip:()=>s.warm?['STOP','停主轴']:s.rpm>0&&s.rpm<=1000?['@wait','快进 10 分钟']:s.rpm?['STOP','转速不合适，先停']:mdi('S500M03','500 转，正转')}
  ]},
 {id:'clamp',name:'装夹和百分表找正',en:'Workholding',brief:'选垫铁、夹紧工件，用百分表把虎钳找正。',
