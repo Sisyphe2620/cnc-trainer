@@ -97,3 +97,6 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 - 依据:Haas NGC 手册 Control Display 和经销商 Productivity 2026 版铣床培训手册。模式栏只用 SETUP: ZERO / SETUP: JOG / EDIT: EDIT / EDIT: MDI / OPERATION: MEM。
 - 报警在 `alarmList()`:急停 107+102,低气压 120。模拟器自己的拦截标 SIM,不要写成哈斯报警。
 - RESET 不改模式和页面(和真机一样)。
+
+## 中英对照
+- 说明下面的英文直接用每步的 `say`(语音稿),由 `english.js` 的 `written()` 还原成书面写法。题目、选项、总结的英文在 `ENGLISH` 表,加新题时要补上,`checks.cjs` 会检查。

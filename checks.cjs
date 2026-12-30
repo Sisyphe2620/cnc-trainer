@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert'),vm=require('vm');
 const html=fs.readFileSync('mill.html','utf8');
 const nodes={},document={body:{classList:{toggle(){}}},getElementById(id){assert(html.includes('id="'+id+'"'));return nodes[id]??={setAttribute(){},classList:{toggle(){}},style:{},options:[],selectedIndex:0}},querySelectorAll(){return []},addEventListener(){},querySelector(){return null}};
-vm.runInNewContext(fs.readFileSync('ngc.js','utf8')+'\n'+fs.readFileSync('course.js','utf8')+'\n'+html.split('<script>')[1].split('</script>')[0]+
+vm.runInNewContext(fs.readFileSync('ngc.js','utf8')+'\n'+fs.readFileSync('english.js','utf8')+'\n'+fs.readFileSync('course.js','utf8')+'\n'+html.split('<script>')[1].split('</script>')[0]+
 `
 function go(i,solo=true){preferences[i]=!solo;$('mode').selectedIndex=i;reset();COURSE.begin()}
 function drain(){let n=0;while(s.path.length&&!s.hold&&n++<9000)travel(.04);assert(n<9000);render()}
@@ -18,6 +18,11 @@ for(let i=0;i<COURSE.LESSONS.length;i++)for(const solo of [false,true]){
 }
 // 选择题只有一个正确答案
 for(const l of COURSE.LESSONS)for(const x of l.steps){assert(x.zh&&x.why&&x.say&&x.goal,l.id+' '+x.zh);if(x.opts)assert.equal(x.opts.filter(o=>!o[1]).length,1,x.zh);if(x.items)assert.deepEqual([...x.show].sort(),x.items.map((_,i)=>i))}
+// 说明、题目、选项、总结都要有英文；显示的英文里不能留下语音写法
+for(const l of COURSE.LESSONS){
+ for(const z of [...l.sum,...l.steps.flatMap(x=>[x.ask,...(x.opts||[]).map(o=>o[0]),...(x.items||[])]).filter(Boolean)])assert(z in ENGLISH,'缺英文 '+z);
+ for(const t of [l.say,...l.steps.map(x=>x.say)])assert(!/ [GTMSXYZF] \d| point (zero|one|two|nine)|[GTMXYH] zero/.test(written(t)),written(t));
+}
 // 分中棒：选错刀、转速太快、过头、顶弯
 go(id('edge'));seq('PICK0','TOOL RELEASE','OK');assert.equal(s.step,0);seq('左侧');assert(notice.includes('分中棒'));
 seq('PICK2','TOOL RELEASE','OK','MDI',...'S5000M03','INSERT','START','OK');assert.equal(s.step,1);

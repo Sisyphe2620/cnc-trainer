@@ -359,7 +359,7 @@ const LESSONS=[
  ['+INPUT，在原来的数上累加','ENTER',['ENTER'],'这个最容易出错。法那科的 INPUT 是覆盖，+INPUT 是累加。哈斯的 ENTER 是累加，F1 才是覆盖。搞反了，尺寸就错了。','This is the easy one to get wrong. On Fanuc, INPUT replaces and plus INPUT adds. On Haas, ENTER adds and F 1 replaces.'],
  ['INPUT，把原来的数覆盖掉','F1',['F1'],'反过来，要覆盖的时候，哈斯按 F1。','To replace a value on Haas, press F 1.'],
  ['MESSAGE，看报警','ALARMS',['MESSAGE'],'法那科按 MESSAGE 看报警，哈斯按 ALARMS。两边都一样：先看清楚，再按 RESET。','On Fanuc, press MESSAGE. On Haas, press ALARMS. On both, read it before you press RESET.']
- ].map(([f,h,keys,why,say])=>({zh:'找对应的键',en:'Find the same key on Haas',ask:'法那科：'+f+'。在哈斯上按哪个键？',goal:'法那科：'+f,why:'在下面的哈斯面板上找到作用一样的键，按一下，再点确定。',say,after:why,enter(){s.lk='';s.buf='';s.mem=false;s.mode='ZERO';s.page=s.main='POS';s.tabFocus=false;if(keys[0]==='ZERO')Object.assign(s,{page:'WORK',r:0,c:0});if(['ENTER','F1'].includes(keys[0]))Object.assign(s,{page:'TOOL',t:0,w:1,buf:'-0.05'})},keys,
+ ].map(([f,h,keys,why,say])=>({zh:'找对应的键',en:'Find the same key on Haas',ask:'法那科：'+f+'。在哈斯上按哪个键？',goal:'法那科：'+f,why:'在下面的哈斯面板上找到作用一样的键，按一下，再点确定。',say:'Find the key that does the same job on the Haas panel. Press it, then confirm.',after:why,afterEn:say,enter(){s.lk='';s.buf='';s.mem=false;s.mode='ZERO';s.page=s.main='POS';s.tabFocus=false;if(keys[0]==='ZERO')Object.assign(s,{page:'WORK',r:0,c:0});if(['ENTER','F1'].includes(keys[0]))Object.assign(s,{page:'TOOL',t:0,w:1,buf:'-0.05'})},keys,
   check:()=>!s.lk?'还没有按键。':keys.includes(s.lk)?'':'你按的是 '+(names[s.lk]||s.lk)+'，不是这个。',tip:()=>[keys[0],h]}))
  .concat([quiz('小数点','Decimal points','两边都要养成写小数点的习惯。有的机床上，X10 不写小数点，会被当成 0.010 毫米。写成 X10. 就不会错。','On either control, always type the decimal point. On some machines, X 10 without a decimal is read as zero point zero one zero millimeters.','走到 X 10 毫米，怎么写最稳妥？',[['X10','有的机床会当成 0.010 毫米。'],['X10.',''],['X1000','这样可能会走 1000 毫米。']])])}
 ];
@@ -487,7 +487,7 @@ function confirmStep(){
  const st=step();if(!st)return;
  const bad=st.check();
  if(bad){s.verdict=['bad',bad];misses++;sound(false);return}
- sound(true);s.step++;s.verdict=['ok',st.after||'「'+st.zh+'」通过'];showHint=false;s.buf='';
+ sound(true);s.step++;s.verdict=['ok',(st.after||'「'+st.zh+'」通过')+'<small class="en" lang="en">'+(st.after?written(st.afterEn):st.en+': passed')+'</small>'];showHint=false;s.buf='';
  if(s.step===cur.steps.length){
   s.done=true;(passed[cur.id]??={})[usedGuide||guided?'guide':'free']=1;
   try{localStorage.setItem('haasCourse',JSON.stringify(passed))}catch{}
@@ -524,7 +524,7 @@ function voice(lang){
 const outro={zh:'这一课完成了。',en:'Well done. You finished this lesson.'};
 function speak(lang,text){
  try{
-  const st=step(),u=new SpeechSynthesisUtterance(text||(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why+(st.ask||''):st.say));
+  const st=step(),u=new SpeechSynthesisUtterance(text||(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why+(st.ask||''):st.say+(st.after?' '+ENGLISH[st.ask]:'')));
   speechSynthesis.cancel();u.lang=lang==='zh'?'zh-CN':'en-US';u.rate=lang==='zh'?1:.9;
   const v=voice(lang);if(v)u.voice=v;speechSynthesis.speak(u)
  }catch{}
@@ -536,7 +536,7 @@ const sheet='<table class="esheet"><tr><th colspan="2">程序单 Setup sheet</th
 const vs='<table class="esheet"><tr><th>要做的事</th><th>法那科</th><th>哈斯</th></tr>'+[['程序列表','PROG → DIR','LIST PROGRAM'],['零点、刀补','OFS/SET','OFFSET'],['设工件零点','X0 → 测量','PART ZERO SET'],['覆盖数值','INPUT','F1'],['累加数值','+INPUT','ENTER'],['自动运行','MEM / AUTO','MEMORY'],['看报警','MESSAGE','ALARMS']].map(r=>'<tr><td>'+r.join('</td><td>')+'</td></tr>').join('')+'</table>';
 const drift='<table class="esheet"><tr><th>第几件</th><td>1</td><td>10</td><td>20</td><td>30</td></tr><tr><th>槽深</th><td>3.00</td><td>2.99</td><td>2.97</td><td>2.96</td></tr></table>';
 // 第 1 课的示意图：左边正常，右边不正常。
-const pair=(name,ok,bad,okText,badText,where)=>'<figure class="epic"><svg viewBox="0 0 320 170" role="img" aria-label="'+name+'：左边正常，'+okText+'；右边不正常，'+badText+'"><rect x="1" y="1" width="156" height="168" rx="8" fill="#10241f" stroke="#3fd6a2"/><rect x="163" y="1" width="156" height="168" rx="8" fill="#2a1815" stroke="#ff8a73"/><g transform="translate(79 0)">'+ok+'</g><g transform="translate(241 0)">'+bad+'</g><g font-size="13" font-weight="600" text-anchor="middle"><text x="79" y="160" fill="#8df0c4">✓ '+okText+'</text><text x="241" y="160" fill="#ffb5a5">✗ '+badText+'</text></g></svg><figcaption>'+where+'</figcaption></figure>';
+const pair=(name,ok,bad,okText,badText,where)=>'<figure class="epic"><svg viewBox="0 0 320 170" role="img" aria-label="'+name+'：左边正常，'+okText+'；右边不正常，'+badText+'"><rect x="1" y="1" width="156" height="168" rx="8" fill="#10241f" stroke="#3fd6a2"/><rect x="163" y="1" width="156" height="168" rx="8" fill="#2a1815" stroke="#ff8a73"/><g transform="translate(79 0)">'+ok+'</g><g transform="translate(241 0)">'+bad+'</g><g font-size="13" font-weight="600" text-anchor="middle"><text x="79" y="160" fill="#8df0c4">✓ '+okText+'</text><text x="241" y="160" fill="#ffb5a5">✗ '+badText+'</text></g></svg><figcaption>'+where+(ENGLISH[where]?'<span class="en" lang="en">'+ENGLISH[where]+'</span>':'')+'</figcaption></figure>';
 const dialPic=psi=>{
  const at=(v,q)=>{const a=(-135+v*270/160)*Math.PI/180;return (q*Math.sin(a)).toFixed(1)+' '+(58-q*Math.cos(a)).toFixed(1)};
  return '<path d="M-62 118H62" stroke="#8fa0aa" stroke-width="9"/><rect x="-7" y="96" width="14" height="20" fill="#b58d3c"/><rect x="28" y="112" width="24" height="28" rx="5" fill="#a9cddd" opacity=".8"/><rect x="25" y="104" width="30" height="12" rx="2" fill="#5b6b75"/><circle cy="58" r="44" fill="#f7f4e8" stroke="#6d7c86" stroke-width="5"/><path d="M'+at(85,33)+'A33 33 0 0 1 '+at(90,33)+'" stroke="#18a058" stroke-width="8" fill="none"/>'+[0,40,80,120,160].map(v=>'<path d="M'+at(v,38)+'L'+at(v,31)+'" stroke="#222" stroke-width="2"/><text x="'+at(v,22).split(' ')[0]+'" y="'+(+at(v,22).split(' ')[1]+3)+'" font-size="9" text-anchor="middle" fill="#222">'+v+'</text>').join('')+'<path d="M0 58L'+at(psi,32)+'" stroke="#d0261c" stroke-width="3" stroke-linecap="round"/><circle cy="58" r="4" fill="#222"/><text y="85" font-size="9" text-anchor="middle" fill="#222">psi</text>'
@@ -550,14 +550,17 @@ const pics=[
 ];
 const btn=(k,zh,sub='',cls='')=>'<button data-key="'+k+'" class="'+cls+'">'+zh+(sub?'<small>'+sub+'</small>':'')+'</button>';
 const tray=(...b)=>'<div class="etray">'+b.join('')+'</div>';
+// 中文下面的英文小字。
+const en=zh=>ENGLISH[zh]?'<small class="en" lang="en">'+ENGLISH[zh]+'</small>':'';
+const enP=text=>'<p class="en" lang="en">'+written(text)+'</p>';
 function extras(st){
  let h='';
  if(st.job||(st.ask&&cur.id==='prog'))h+=sheet.replace('@H@',cur.id==='prog'?'· 刀长 -174.620':'');
  if(st.radius)h+=radius;
  if(st.drift)h+=drift;
- if(st.ask)h+='<p class="eask">'+st.ask+'</p>';
- if(st.opts)h+='<div class="eopts">'+st.opts.map((o,i)=>'<button data-key="@q'+i+'" aria-pressed="'+(s.q===i)+'">'+o[0]+'</button>').join('')+'</div>';
- if(st.items)h+='<div class="eopts">'+st.show.map(i=>{const n=s.seq.indexOf(i);return '<button data-key="@s'+i+'" aria-pressed="'+(n>=0)+'">'+(n>=0?'<b>'+(n+1)+'</b> ':'')+st.items[i]+'</button>'}).join('')+'</div>'+tray(btn('@clr','重新排'));
+ if(st.ask)h+='<p class="eask">'+st.ask+en(st.ask)+'</p>';
+ if(st.opts)h+='<div class="eopts">'+st.opts.map((o,i)=>'<button data-key="@q'+i+'" aria-pressed="'+(s.q===i)+'">'+o[0]+en(o[0])+'</button>').join('')+'</div>';
+ if(st.items)h+='<div class="eopts">'+st.show.map(i=>{const n=s.seq.indexOf(i);return '<button data-key="@s'+i+'" aria-pressed="'+(n>=0)+'">'+(n>=0?'<b>'+(n+1)+'</b> ':'')+st.items[i]+en(st.items[i])+'</button>'}).join('')+'</div>'+tray(btn('@clr','重新排'));
  if(st.list)h+='<div class="eopts">'+st.list.map((o,i)=>{
   const en=st.listEn[i],n=s.seen[i],full=en[0]+(n?': '+en[n>1?2:1]:'');
   return '<div class="eitem"><button data-key="@i'+i+'" aria-pressed="'+!!n+'">'+o[0]+(n?'：'+o[n>1?2:1]:'')+'<small lang="en">'+full+'</small></button><button data-say="en" data-text="'+full+'" aria-label="听英文：'+en[0]+'">🔊</button></div>'+(n&&pics[i]||'')
@@ -574,10 +577,10 @@ function extras(st){
 function card(){
  const st=step(),n=cur.steps.length,verdict=s.verdict?'<p class="ev '+s.verdict[0]+'">'+(s.verdict[0]==='ok'?'✓ ':'✗ 这次没通过。')+s.verdict[1]+'</p>':'';
  const say='<span class="es"><button data-say="en">🔊 EN</button><button data-say="zh">🔊 中文</button><button data-say="">停</button></span>';
- if(!s.started)return '<div class="eh"><b>这节课要解决什么？</b>'+say+'</div>'+(cur.map?map:'')+'<p>'+cur.zh+'</p>'+(cur.vs?vs:'')+(cur.job?sheet.replace('@H@',''):'')+'<button class="ego" id="edgeStart">'+(guided?'开始跟我学':'开始自己练')+' · 共 '+n+' 步</button>';
- if(!st){const more=LESSONS.indexOf(cur)<LESSONS.length-1;return '<div class="eh"><b>✓ 这一课完成了</b>'+say+'</div>'+verdict+'<p>点「确定」没通过 '+misses+' 次'+(hints?'，看提示 '+hints+' 次':'')+'。</p><ol class="esum">'+cur.sum.map(x=>'<li>'+x+'</li>').join('')+'</ol><button class="ego" id="edgeNext">'+(guided?'接着自己练一遍':'再练一遍')+'</button>'+(more?'<button class="ego alt" id="edgeAfter">下一课</button>':'')}
- if(!guided)return '<div class="eh"><b>自己练：每一步做到就点「确定」</b></div>'+verdict+'<ol class="egoals">'+cur.steps.map((x,i)=>'<li class="'+(i<s.step?'ok':i===s.step?'now':'')+'">'+(i<s.step?'✓ ':'')+x.goal+'</li>').join('')+'</ol>'+extras(st);
- return '<div class="eh"><b><i>'+(s.step+1)+' / '+n+'</i>'+st.zh+'</b>'+say+'</div><small>'+st.en+'</small>'+verdict+'<p>'+st.why+'</p>'+extras(st)
+ if(!s.started)return '<div class="eh"><b>这节课要解决什么？</b>'+say+'</div>'+(cur.map?map:'')+'<p>'+cur.zh+'</p>'+enP(cur.say)+(cur.vs?vs:'')+(cur.job?sheet.replace('@H@',''):'')+'<button class="ego" id="edgeStart">'+(guided?'开始跟我学':'开始自己练')+' · 共 '+n+' 步</button>';
+ if(!st){const more=LESSONS.indexOf(cur)<LESSONS.length-1;return '<div class="eh"><b>✓ 这一课完成了</b>'+say+'</div>'+verdict+'<p>点「确定」没通过 '+misses+' 次'+(hints?'，看提示 '+hints+' 次':'')+'。</p><ol class="esum">'+cur.sum.map(x=>'<li>'+x+en(x)+'</li>').join('')+'</ol><button class="ego" id="edgeNext">'+(guided?'接着自己练一遍':'再练一遍')+'</button>'+(more?'<button class="ego alt" id="edgeAfter">下一课</button>':'')}
+ if(!guided)return '<div class="eh"><b>自己练：每一步做到就点「确定」</b></div>'+verdict+'<ol class="egoals">'+cur.steps.map((x,i)=>'<li class="'+(i<s.step?'ok':i===s.step?'now':'')+'">'+(i<s.step?'✓ ':'')+x.goal+'<small class="en" lang="en">'+x.en+'</small></li>').join('')+'</ol>'+extras(st);
+ return '<div class="eh"><b><i>'+(s.step+1)+' / '+n+'</i>'+st.zh+'</b>'+say+'</div><small>'+st.en+'</small>'+verdict+'<p>'+st.why+'</p>'+enP(st.say)+extras(st)
 }
 function open(i,solo){hush();$('mode').selectedIndex=i;if(solo)preferences[i]=false;reset();document.body.scrollIntoView?.()}
 function render(){
