@@ -182,9 +182,9 @@ const LESSONS=[
   enter(){setTool('dial');at(-5,51,1);s.span=null},
   check:()=>!s.span||s.span[1]-s.span[0]<60000?'敲完以后还没有完整走一遍。沿 X 走 60 mm 以上才看得出来。':Math.abs(s.tilt)>10?'两头差得还太多，虎钳没有正。再轻轻敲一下，再走一遍。':'',
   tip:()=>{const far=s.span&&s.span[1]-s.span[0]>=60000;return far&&Math.abs(s.tilt)>10?[s.tilt>0?'@cw':'@ccw','两头差了 '+fmt(Math.abs(s.tilt))+'，往回敲']:s.mode!=='HANDLE'?['HANDLE','进入手轮模式']:s.inc!==1000?['INC1000','每格 1 mm']:[s.dir<0?'X−':'X+','按住，沿钳口走一遍，看表针']}},
- quiz('选垫铁','Choose the parallels','钳口深 40 毫米，工件厚 20 毫米。垫铁垫在下面，决定工件露出来多少。露太少，刀会切到钳口；夹太少，工件会飞。这次要铣 3 毫米深的槽。',
+ {...quiz('选垫铁','Choose the parallels','钳口深 40 毫米，工件厚 20 毫米。垫铁垫在下面，决定工件露出来多少。露太少，刀会切到钳口；夹太少，工件会飞。这次要铣 3 毫米深的槽。',
   'The vise jaws are forty millimeters deep, and the part is twenty millimeters thick. The parallels set how much of the part sticks out. Too little, and the tool hits the jaws. Too much, and the grip is weak.','用多高的垫铁？',
-  [['20 mm：工件和钳口一样平','工件一点都没露出来，刀容易切到钳口。'],['32 mm：露出 12，夹住 8',''],['38 mm：露出 18，夹住 2','只夹住 2 毫米，太少了，切的时候工件会飞出来。']],'选出夹得住、又切得到的垫铁'),
+  [['20 mm：工件和钳口一样平','工件一点都没露出来，刀容易切到钳口。'],['32 mm：露出 12，夹住 8',''],['38 mm：露出 18，夹住 2','只夹住 2 毫米，太少了，切的时候工件会飞出来。']],'选出夹得住、又切得到的垫铁'),enter(){setTool('')}},
  sort('夹紧工件','Clamp the part','先擦干净，铁屑垫在下面工件就歪了。然后先轻夹，用胶锤把工件敲实，再夹紧。最后推一推垫铁：推不动，说明工件坐实了。',
   'Clean everything first. A single chip under the part will tilt it. Snug the vise, tap the part down with a soft hammer, then tighten. Finally, try to move the parallels. If they do not move, the part is seated.',
   ['擦干净钳口、垫铁和工件','放上垫铁和工件','轻轻夹住','用胶锤敲实','夹紧虎钳','推一推垫铁，确认不动'],[4,1,3,0,5,2],'按正确顺序夹好工件'),
@@ -635,7 +635,19 @@ function draw(cyl,phase){
  const steel=0xbac8cd,brass=0xd8b04c,tool=s.tool;
  if(tool==='drill'){cyl.flutes(0,3,28,2,phase,1.8,0xf0c765);cyl(0,0,28,3,7,brass,phase,20)}
  if(tool==='broken'){cyl(1,0,11.5,2,3,0x4d5e69,phase,5,3);cyl.flutes(13.4,5,8.6,4,phase);cyl(0,0,22,5,13,steel,phase)}
- if(tool==='dial'){cyl(0,0,0,1.5,12,brass,0,10);cyl(0,0,12,9,8,0xf4f1e4,0,24);cyl(0,0,20,3,15,steel,0,12)}
+ // 磁力表座吸在主轴端面，表头贴着固定钳口（后钳口）内侧面。主轴在 Y51，钳口面在 Y40。
+ if(tool==='dial'){
+  const n=[.36,-.8,.48],c=[0,-19,8],at3=(p,k)=>p.map((v,i)=>v+n[i]*k),up=[-.197,.438,.877],rt=[.912,.41,0],a=dialRead()*3.6*Math.PI/180;
+  const on=(r,t,k)=>at3(c.map((v,i)=>v+r*(rt[i]*Math.sin(t)+up[i]*Math.cos(t))),k);
+  cyl.box(-13,-11,50,26,22,16,0x2f6fb5);cyl.rod([13,0,58],[17,0,58],4,0xe24838);
+  cyl.rod([0,-4,50],[15,-8,33],1.7,steel);cyl.rod([15,-11,33],[15,-5,33],3.4,0x33434e);cyl.rod([15,-8,33],[0,-15,12],1.7,steel);
+  cyl.rod([0,-16,14],[0,-16,-6],3,0x4d5e69);
+  cyl.rod(at3(c,-2),at3(c,3),11.5,0x4d5e69,28);cyl.rod(at3(c,3),at3(c,3.4),10,0xf4f1e4,28);
+  for(let i=0;i<12;i++)cyl.rod(on(7.8,i*Math.PI/6,3.7),on(9.3,i*Math.PI/6,3.7),.25,0x22303a,4);
+  cyl.rod(at3(c,4),on(8,a,4),.5,0xc0261d,6);
+  cyl.rod([0,-16,-6],[0,-12.6,-19],.8,steel);
+  cyl(0,-12.6,-20.6,.6,1.6,0xe24838,0,12,1.6);cyl(0,-12.6,-19,1.6,1.6,0xe24838,0,12,.6)
+ }
  if(tool==='finder'){
   const [x,y]=offset(phase*1.7).map(v=>v/700);
   cyl(x,y,0,5,10,0x1fa3b3,phase);cyl(0,0,10,3,1,0x14202a,phase);cyl(0,0,11,5,24,steel,phase)
@@ -649,6 +661,8 @@ function init(i){
  Object.assign(s,{step:0,started:false,pick:'',speed0:0,verdict:null,q:null,seq:[],seen:[],meas:null,tn:1,rack:null,rackMax:0,swap:0,newLen:0,ran:false,held:false,simmed:false,warm:false,fixed:false,tilt:0,dz:0,span:null,dir:1,wear0:0,lk:'',h:false});
  setTool('');cur.init()
 }
-return {LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
+// 装夹这一课，毛坯放上去之前虎钳是空的。
+const empty=()=>cur.id==='clamp'&&s.step<3&&!s.done;
+return {empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
  files:{54:'SLOT  T1 D10 END MILL',55:'FACE  T3 D40 FACE MILL',56:'DRILL T2 D6',57:'SLOT-OLD  DO NOT USE'}}
 })();
