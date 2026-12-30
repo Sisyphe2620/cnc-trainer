@@ -140,6 +140,10 @@ body.edge:not(.practice) #edgeCard{display:block;background:#192430;border:1px s
 #edgeCard .es{display:flex;gap:4px}#edgeCard .es button{min-height:34px;font-size:12px;padding:4px 8px}
 #edgeCard .etray{display:flex;gap:6px;margin-top:8px}#edgeCard .etray button{flex:1}
 #edgeCard .etray button[aria-pressed=true]{background:#146779;border-color:#5fd0dd}
+#headBtn{position:absolute;z-index:3;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0;background:none;border:0;box-shadow:none;touch-action:none;cursor:pointer}#headBtn[hidden]{display:none}
+#headBtn.mark{outline:0!important;border:0!important;box-shadow:none!important;background:none!important}
+#headBtn i{position:absolute;inset:6px;border-radius:50%;border:3px solid transparent}#headBtn.mark i{border-color:#ff9800;box-shadow:0 0 0 3px #ff980055}#headBtn:active i{background:#0005}
+#headBtn span{position:absolute;top:52px;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 10px/14px system-ui;color:#fff;background:#0f1a23d9;border-radius:4px;padding:0 5px}
 #edgeCard .mark,#edgeOK.mark{outline:3px solid #ff9800;outline-offset:1px}
 #edgeCard .ego.alt{margin-top:8px;background:#253343;color:#fff}
 .eitem{display:flex;gap:6px}.eitem>:first-child{flex:1}.eitem>:last-child{flex:none;width:48px;text-align:center;padding:4px}.eitem small{display:block;font-size:13px;color:#bfe3f0;margin-top:2px}
@@ -164,6 +168,7 @@ body.edge #pendant .keys button{scroll-margin-top:calc(26svh + 60px);scroll-marg
 <main><div id="left"><div id="scene">
 <canvas id="cnc" aria-label="三维加工区，拖动旋转，双指缩放"></canvas>
 <div id="alarm"></div><div id="edgeZoom" hidden><svg id="edgeSvg" viewBox="0 0 130 92" aria-label="放大图"></svg><span id="edgeSide"></span></div><div id="live"></div>
+<button id="headBtn" data-key="TOOL RELEASE" aria-label="主轴头上的 TOOL RELEASE 按钮" hidden><i></i><span>TOOL RELEASE</span></button>
 <div id="coachLine"></div>
 <div id="cameras"><button id="projection" title="切换透视 / 正交">透视</button><button data-cam="iso">刀尖</button><button data-cam="all">整机</button><button data-cam="top">俯视</button><button data-cam="front">正视</button><button data-cam="in">＋</button><button data-cam="out">−</button></div>
 <div id="grip" role="slider" aria-orientation="vertical" aria-valuemin="145" tabindex="0" aria-label="画面高度">拖动调高 · 双击复原</div></div><div id="guidebox">
@@ -240,7 +245,7 @@ body.practice #live{white-space:normal}
 </div></main>
 <div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div id="edgeTipEn" lang="en"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeFast" data-key="@ff" hidden>快进 ⏩</button><button id="edgeWarm" data-key="@wait" hidden>快进 10 分钟 ⏩</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=2"></script><script src="./course.js?v=13"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=3"></script><script src="./course.js?v=14"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
@@ -639,6 +644,21 @@ function render(){
  Array.from($('mode').options).forEach((o,i)=>{if(passed[COURSE.LESSONS[i].id]&&!o.text.endsWith('✓'))o.text+=' ✓'})
 }
 let perspective=true;
+// 主轴头上的 TOOL RELEASE：按住松刀，把刀柄推上去，松手夹紧。feed.p 是推上去的进度。
+let feed=null;
+const headView=()=>!workshop&&!!COURSE.step()?.tray&&local()[2]>=20000;
+const canFeed=()=>!s.off&&!s.alarm&&!s.emergency&&!s.path.length&&!s.rpm&&!!s.pick&&s.pick!==s.tool&&(!s.rack||!!s.tn);
+function feedTick(dt){
+ if(!feed)return;
+ const was=feed.p;feed.p=clamp(was+(feed.held?dt/.9:-dt*3),0,1);dirty=true;
+ if(feed.p===1&&was<1){notice='推到底了，松开按钮就夹紧';render()}
+ if(!feed.held&&!feed.p)feed=null
+}
+function feedEnd(ok){
+ if(!feed?.held)return;
+ if(ok&&feed.p===1){feed=null;press('TOOL RELEASE');return}
+ feed.held=false;if(ok){fail('松得太早，刀柄还没推到底。按住按钮，等刀柄推到底再松手');render()}
+}
 function viewportHeight(value,screen){
  return clamp(value,145,Math.max(160,Math.floor(screen*.75)))
 }
@@ -705,17 +725,24 @@ function createScene(canvas,fallback=false){
  else{panX=panY=0;wide=v==='all';yaw=['front','top'].includes(v)?0:-.55;pitch=v==='front'?.04:v==='top'?Math.PI/2:wide?.36:.55;span=wide?1640:148}
  dirty=true
  });
+ let headOn=false;
  return function draw(dt){
+ const hv=headView();
+ if(hv!==headOn){headOn=hv;panX=panY=0;wide=false;span=148;yaw=hv?-.3:-.55;pitch=hv?.1:.55}
+ const head=hv&&!wide;
  const width=Math.round(canvas.clientWidth*Math.min(devicePixelRatio||1,2)),height=Math.round(canvas.clientHeight*Math.min(devicePixelRatio||1,2));
  if(!width||!height)return;
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
- const scale=(!workshop&&!wide&&s.tool==='dial'?.74:1)*Math.min(width,height*1.58)*2/(workshop?span*workshop.span/148:wide?span:Math.max(span,Math.hypot(...local())/480));
+ const scale=(head?.36:!workshop&&!wide&&s.tool==='dial'?.74:1)*Math.min(width,height*1.58)*2/(head?span:workshop?span*workshop.span/148:wide?span:Math.max(span,Math.hypot(...local())/480));
  const P=local().map(n=>n/1000),[u,v,h]=P,dial=!workshop&&!wide&&s.tool==='dial';
  const base=origin(target()).map((n,i)=>([-320000,-215000,-540000][i]-n)/1000);
  const focus=workshop?workshop.focus:wide?[0,0,-136-s.p[2]/1000]:[clamp(30-u,-Math.abs(u)*.5,Math.abs(u)*.5)*.45,clamp(20-v,-Math.abs(v)*.5,Math.abs(v)*.5)*.45,-.43*Math.max(0,h-4)];
  if(dial)focus[2]=20;
+ if(head){focus[0]=focus[1]=0;focus[2]=80}
+ let shift=null;
  const ca=Math.cos(yaw),sa=Math.sin(yaw),ce=Math.cos(pitch),se=Math.sin(pitch);
  function project(x,y,z){
+ if(shift){x+=shift[0];y+=shift[1];z+=shift[2]}
  x-=focus[0];y-=focus[1];z-=focus[2];
  const d=sa*x+ca*y;
  const p=cameraPoint(ca*x-sa*y,se*d+ce*z,ce*d-se*z,width,height,scale);
@@ -793,6 +820,8 @@ function createScene(canvas,fallback=false){
  box(x-56,y-60,z-100,172,160,42,dark);
  box(x-50,y-40,z-58,160,120,26,steel)
  }
+ if(head&&span<=210){box(-118,-104,112,236,454,200,0xcdd9de);box(-91,-110,130,182,6,16,0x257a87)}
+ if(hv){cyl.rod([45,-104,157],[45,-107,157],12,dark,24);cyl.rod([45,-107,157],[45,feed?.held?-108:-111,157],8.5,0xd8372b,24)}
  for(const f of [-22,40]){
  box(x-17,y+f,z-32,94,22,12,iron);
  box(x-17,y+f,z-20,94,22,8,steel);
@@ -814,17 +843,32 @@ function createScene(canvas,fallback=false){
  }else if(!COURSE.empty())box(x,y,z-20,60,40,20,gold);
  if(!COURSE.empty()){box(x,y,z+.015,12,.45,.1,0xe24838);box(x,y,z+.015,.45,12,.1,0x169269);
  cyl(x,y,z+.1,1,.18,0xf8ecba)}
- const tool=COURSE.draw(cyl,phase);
+ // 手里托着的刀柄：先在主轴下面等着，按住按钮才推上去。主轴里有旧刀，就先拿下来。
+ const hold=hv&&s.pick&&s.pick!==s.tool,fp=feed?.p||0,low=-Math.min(34,Math.max(1,h-1)),swap=hold&&s.tool;
+ const holder=tool=>{
+ COURSE.draw(cyl,phase,tool);
  if(tool==='mill'){cyl.flutes(0,5,22,4,phase);cyl(0,0,22,5,13,steel,phase)}
  if(tool&&tool!=='dial')for(let j=0;j<6;j++){
  const a=phase+j*Math.PI/3;
  cyl(11*Math.cos(a),11*Math.sin(a),37,1.4,7,iron,0,8)
  }
  if(tool&&tool!=='dial'){cyl(0,0,31,10,14,dark,phase,24,14);cyl(0,0,45,13,21,steel,phase,32,19)}
+ if(shift&&tool){cyl(0,0,66,16,22,0xdfe7ea,0,28,10);cyl(0,0,88,4,7,steel,0,12)}
+ };
+ if(!hold)holder(s.tool);
+ else if(swap&&fp<.4){shift=[0,-90*fp/.4,low*Math.min(1,fp/.2)];if(!fp)shift=null;holder(s.tool);shift=[-62,-30,low];holder(s.pick)}
+ else{const q=swap?(fp-.4)/.6:fp;shift=[0,0,low*(1-q)];holder(s.pick)}
+ shift=null;
  cyl(0,0,66,22,9,iron,phase);cyl(0,0,75,20,18,steel,phase,32,28);
  cyl(0,0,93,38,21,dark,phase);cyl(0,0,114,55,15,steel);
  if(s.cool)for(const side of [-1,1])for(let j=0;j<22;j++){const t=((j+Date.now()/70)%22)/22;cyl(side*(25-19*t),-7,45-43*t,1,1.4,0x55c8ef,0,6)}
  }
+ const hb=$('headBtn');
+ if(hv){
+ const p=project(45,-111,157),X=(1+p[0]/p[3])/2,Y=(1-p[1]/p[3])/2;
+ hb.hidden=!(p[3]>1&&ca>.25&&X>.03&&X<.97&&Y>.03&&Y<.97);
+ hb.style.left=canvas.offsetLeft+X*canvas.clientWidth+'px';hb.style.top=canvas.offsetTop+Y*canvas.clientHeight+'px'
+ }else hb.hidden=true;
  if(gl){
  gl.viewport(0,0,width,height);gl.clearColor(.06,.109,.15,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/7)
@@ -859,6 +903,16 @@ function bindMachine(){
  };
  move.onpointerup=move.onpointercancel=move.onlostpointercapture=e=>{if(holding?.id===e.pointerId)holding=null};
  move.onclick=e=>{if(e.detail)e.stopPropagation()};
+ const hb=$('headBtn');
+ hb.onpointerdown=e=>{
+ e.preventDefault();hb.setPointerCapture(e.pointerId);
+ if(canFeed()){feed={held:true,p:0,id:e.pointerId};notice='按住别松，刀柄正在推上去';render()}
+ else if(s.pick&&s.pick===s.tool)notice='这把刀已经装好了',render();
+ else press('TOOL RELEASE')
+ };
+ hb.onpointerup=e=>{if(feed?.id===e.pointerId)feedEnd(true)};
+ hb.onpointercancel=e=>{if(feed?.id===e.pointerId)feedEnd(false)};
+ hb.onclick=e=>{if(e.detail)e.stopPropagation()};
  const wheel=$('wheel'),angle=e=>{const rect=wheel.getBoundingClientRect();return Math.atan2(e.clientY-rect.top-rect.height/2,e.clientX-rect.left-rect.width/2)};
 let reading=0,delta=0;
 function dialMove(n){reading+=n;delta+=n;wheel.style.transform='rotate('+reading*3.6+'deg)';document.getElementById('mpgRead').textContent=String((reading%100+100)%100).padStart(2,'0')+' · '+(delta>0?'+':'')+delta+'格'}
@@ -875,14 +929,14 @@ function dialMove(n){reading+=n;delta+=n;wheel.style.transform='rotate('+reading
  const old=copy(s);manual(s.axis,steps*s.inc);historyLog.push({s:old,checkpoint});notice=s.alarm||'';showHint=false;render()
  };
  window.addEventListener('resize',()=>dirty=true);
- const suspend=()=>{workshop?.hold();holding=null;theta=null;if(s.path.length){s.hold=true;render()}};
+ const suspend=()=>{workshop?.hold();feedEnd(false);holding=null;theta=null;if(s.path.length){s.hold=true;render()}};
  window.addEventListener('blur',suspend);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
  function tick(time){
  requestAnimationFrame(tick);
  if(time-last<24)return;
  const dt=Math.min(.06,(time-last)/1000);last=time;
- workshop?.tick(dt);
+ workshop?.tick(dt);feedTick(dt);
  if(holding){
  if(s.off||s.alarm||s.emergency||s.path.length||!['JOG','RAPID','HANDLE'].includes(s.mode))holding=null;
  else if(time>=holding.next){const k=holding.k;holding.next=time+48;press(k);if(s.face>=0&&s.gap<=100&&s.face===axes.indexOf(k[0]))holding=null}

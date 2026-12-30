@@ -73,7 +73,7 @@ function setZero(a){
 function raise(){
  return s.mode!=='HANDLE'?['HANDLE','进入手轮模式']:s.inc!==1000?['INC1000','每格 1 mm，抬得快一点']:['Z+','按住 Z+，抬到顶面以上 20 mm']
 }
-const load=(t,i)=>s.rpm?['STOP','先停主轴']:local()[2]<20000?raise():s.pick!==t?['PICK'+i,'选'+picks[i][1]]:['TOOL RELEASE','装进主轴'];
+const load=(t,i)=>s.rpm?['STOP','先停主轴']:local()[2]<20000?raise():s.pick!==t?['PICK'+i,'选'+picks[i][1]]:['TOOL RELEASE','按住主轴头正面的红色按钮，刀柄推到底再松手'];
 function paperTip(){
  if(s.rpm)return ['STOP','先停主轴'];
  if(s.face!==2||s.gap>5000||s.gap<0)return ['@top','快速到工件上方 5 mm'];
@@ -196,9 +196,9 @@ const LESSONS=[
  say:'The machine knows where its own axes are, but it does not know where you put the part. Setting work zero tells it where the front left corner of the part is. That position is stored in G 54. The tool we use to find the edges is called an edge finder.',
  sum:['分中棒突然跳开，才是刚好碰到边。','记下中心以后，要加半径 5。','换边之前，先抬 Z。'],init(){},steps:[
  {zh:'装上分中棒',en:'Load the edge finder',goal:'主轴里装的是分中棒',
-  why:'要找工件的边，得用一根又直又圆、直径准确的棒去碰它。钻头头是尖的，铣刀有刀刃，碰上去既不准，又会划伤工件。分中棒就是专门干这个的：下面那节测头能左右滑动，直径正好 10 毫米。',
-  say:'To find an edge, we need a round, accurate tool. A drill has a pointed tip, and an end mill has cutting edges, so neither works. An edge finder has a sliding tip that is exactly ten millimeters across. Pick the edge finder, then press TOOL RELEASE to load it.',
-  tray:1,tip:()=>load('finder',2),check:()=>s.tool==='finder'?'':!s.tool?'主轴里还是空的。先在下面选一把，再按面板上的 TOOL RELEASE 装上去。':s.tool==='drill'?'这是麻花钻。头是尖的，碰边时没有准确的尺寸可用。换一把。':'这是立铣刀。侧面是刀刃，会切到工件，不适合拿来找边。换一把。'},
+  why:'要找工件的边，得用一根又直又圆、直径准确的棒去碰它。钻头头是尖的，铣刀有刀刃，碰上去既不准，又会划伤工件。分中棒就是专门干这个的：下面那节测头能左右滑动，直径正好 10 毫米。<br><b>装上主轴有两种情况：</b><br><b>① 手动装：</b>主轴停着，一只手托住刀柄，另一只手按住 TOOL RELEASE，把刀柄推到底，再松开按钮，就夹紧了。这个按钮有两个，主轴头正面一个，操作面板上一个，作用一样。这一课练的就是这种。<br><b>② 已经放在刀库里：</b>不用手装。按 MDI，输入刀号和换刀指令，比如放在 5 号位就输入 T5M06，按 INSERT，再按 CYCLE START，机床会自己换上来。',
+  say:'To find an edge, we need a round, accurate tool. A drill has a pointed tip, and an end mill has cutting edges, so neither works. An edge finder has a sliding tip that is exactly ten millimeters across. Pick the edge finder. There are two ways to get it into the spindle. One, load it by hand. With the spindle stopped, support the holder with one hand and hold TOOL RELEASE with the other. Push the holder all the way up, then let go of the button to clamp it. There are two TOOL RELEASE buttons, one on the front of the spindle head and one on the control panel. They do the same job. This is what you practice in this lesson. Two, if it is already in the tool changer, you do not load it by hand. Press MDI, type the tool number and the tool change code, for example T 5 M 06, press INSERT, then CYCLE START. The machine loads it for you.',
+  tray:1,tip:()=>load('finder',2),check:()=>s.tool==='finder'?'':!s.tool?'主轴里还是空的。先在下面选一把，再按住主轴头上的 TOOL RELEASE 装上去。':s.tool==='drill'?'这是麻花钻。头是尖的，碰边时没有准确的尺寸可用。换一把。':'这是立铣刀。侧面是刀刃，会切到工件，不适合拿来找边。换一把。'},
  {zh:'让它低速转起来',en:'Spin at 400 to 1000 RPM',goal:'主轴正转，400 到 1000 转之间',
   why:'测头一转就会左右晃。等会儿就靠看这个晃动来判断碰没碰到边。转太慢看不清，转太快测头会被甩坏，一般几百转就够，以分中棒的说明书为准。S600 是每分钟 600 转，M03 是主轴正转。',
   say:'When the spindle turns, the loose tip wobbles. We watch that wobble to find the edge. S 600 means 600 R P M, and M zero 3 means spindle forward. Press MDI, type S 600 M 03, press INSERT, then CYCLE START.',
@@ -411,7 +411,7 @@ function pre(k){
  return false
 }
 function key(k){
- if(/^PICK\d$/.test(k)){s.pick=picks[+k[4]][0];notice='选了'+label(s.pick)+'，按 TOOL RELEASE 装进主轴';return true}
+ if(/^PICK\d$/.test(k)){s.pick=picks[+k[4]][0];notice='选了'+label(s.pick)+'，按住 TOOL RELEASE 装进主轴';$('scene').scrollIntoView?.({block:'nearest',behavior:'smooth'});return true}
  if(k==='POWER UP'){const [x,y]=s.p;s.ff=false;queue([[x,y,0],[0,0,0]],'rapid');return true}
  if(k==='NEXT TOOL'){if(s.rackMax)change(s.tn%s.rackMax+1);else fail('这一课不用换刀');return true}
  if(k==='TOOL RELEASE'){
@@ -525,7 +525,7 @@ function voice(lang){
 const outro={zh:'这一课完成了。',en:'Well done. You finished this lesson.'};
 function speak(lang,text){
  try{
-  const st=step(),u=new SpeechSynthesisUtterance(text||(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why+(st.ask||''):st.say+(st.after?' '+ENGLISH[st.ask]:'')));
+  const st=step(),u=new SpeechSynthesisUtterance(text||(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why.replace(/<[^>]+>/g,'')+(st.ask||''):st.say+(st.after?' '+ENGLISH[st.ask]:'')));
   speechSynthesis.cancel();u.lang=lang==='zh'?'zh-CN':'en-US';u.rate=lang==='zh'?1:.9;
   const v=voice(lang);if(v)u.voice=v;speechSynthesis.speak(u)
  }catch{}
@@ -634,8 +634,8 @@ function zoom(phase=0){
  }
  $('edgeSvg').innerHTML=svg;$('edgeSide').textContent=text
 }
-function draw(cyl,phase){
- const steel=0xbac8cd,brass=0xd8b04c,tool=s.tool;
+function draw(cyl,phase,tool=s.tool){
+ const steel=0xbac8cd,brass=0xd8b04c;
  if(tool==='drill'){cyl.flutes(0,3,28,2,phase,1.8,0xf0c765);cyl(0,0,28,3,7,brass,phase,20)}
  if(tool==='broken'){cyl(1,0,11.5,2,3,0x4d5e69,phase,5,3);cyl.flutes(13.4,5,8.6,4,phase);cyl(0,0,22,5,13,steel,phase)}
  // 磁力表座吸在主轴端面，表头贴着固定钳口（后钳口）内侧面。主轴在 Y51，钳口面在 Y40。
