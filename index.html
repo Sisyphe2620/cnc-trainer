@@ -3784,22 +3784,31 @@ function showMenu(open){
     html+=sec(m,m==='lathe'?'🔧 车床 Lathe 课程':'🔧 铣床 Mill 课程',nd+'/'+lst.length,
       `<p class="sub">${m==='mill'?'刀转、工件不动 · 做方形零件、槽、孔':'工件转、刀不转 · 做圆形零件(轴、销)'}</p>${lessonRows(m)}<p class="sub" style="margin-top:10px">先「跟我学」:气泡会指着要按的键,并说明为什么。学完再「自己练」。📖 理论课有卡片、配图、语音和小测验。</p>`);
   }
+  // 和 course.js 里 LESSONS 的顺序、id 保持一致
   const haasLessons=[
-    ['工件找零 · G54','找出工件左侧、前侧和顶面，设置 G54 工件零点。'],
-    ['第二工位 · G55','设置第二个工位的零点，保留第一工位的 G54 数据。'],
-    ['刀长与磨损 · H01','练习输入 1 号刀的长度补偿和磨损补偿。'],
-    ['综合实操 · Setup','综合练习工件找零、刀具补偿和单段验证。'],
-    ['铣槽演示 · Slot','观察铣刀的下刀、走槽和退刀过程，再自己练习。']
+    ['start','开机、回零、热机','上班第一件事：检查机器、开机、回零、热机。'],
+    ['clamp','装夹和百分表找正','选垫铁、夹紧工件，用百分表把虎钳找正。'],
+    ['edge','分中棒找 X、Y · G54','换上分中棒，找出工件左边和前边，设好 G54 的 X、Y 零点。'],
+    ['tools','装刀、换刀和刀库','把刀装进刀库，弄清刀号，再叫出来核对。'],
+    ['length','量刀长 · H01 H02','每把刀隔着一张纸碰工件顶面，记下刀长。'],
+    ['g55','第二工位 · G55','台面上有两个虎钳时，怎么给第二个设零点。'],
+    ['prog','调程序、看图形模拟','选对程序，核对刀具和刀长，先在屏幕上走一遍。'],
+    ['first','首件试切','单段、低倍率，手放在暂停键上，切出第一件。'],
+    ['wear','量首件、改磨损','尺寸不对时，不改程序，改磨损值。'],
+    ['alarm','报警、断刀、重新开始','出问题时怎么停、怎么查、怎么安全地重新开始。'],
+    ['batch','批量生产','换件、抽检、看尺寸变化、清铁屑、交班。'],
+    ['exam','综合考核','从空机床到合格的零件，自己做一遍。'],
+    ['fanuc','哈斯和法那科对比','换到法那科的机床，哪些一样，哪些不一样。']
   ];
   let haasPassed={};
-  try{haasPassed=JSON.parse(localStorage.getItem('vmc01passed'))||{}}catch{}
-  html+=sec('haas','🔧 铣床实操 · Haas NGC',haasLessons.filter((_,i)=>haasPassed[i]).length+'/'+haasLessons.length,
-    '<p class="sub">工件坐标 · 刀具补偿 · 单段验证 · 铣槽</p>'+
+  try{haasPassed=JSON.parse(localStorage.getItem('haasCourse'))||{}}catch{}
+  html+=sec('haas','🔧 铣床实操 · Haas NGC',haasLessons.filter(([id])=>haasPassed[id]).length+'/'+haasLessons.length,
+    '<p class="sub">从开机到批量生产，按上班的顺序学。先「跟我学」，再「自己练」。</p>'+
     '<div class="lv"><h3>入门课 · Haas NGC 控制面板认键</h3><p>Panel Keys · 认识显示键、手轮和操作键。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html">认按键</a><a class="btn" href="./haas-intro.html?practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?practice=solo">自己练</a></div></div>'+
-    '<div class="lv"><h3>菜单课 · Haas NGC 菜单导航</h3><p>Menu Navigation · 工件偏置、刀具统计、系统版本与报警。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html?lesson=menus">自由探索</a><a class="btn" href="./haas-intro.html?lesson=menus&amp;practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?lesson=menus&amp;practice=solo">自己练</a></div></div>'+
-    haasLessons.map(([name,intro],i)=>`<div class="lv"><h3><span class="kd">🎮 操作</span> 第${i+1}课 · ${name}${haasPassed[i]?'<em>✔ 已完成</em>':''}</h3><p>${intro}</p><div class="btnrow">
-    <a class="btn" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=guide">跟我学${haasPassed['guide'+i]?' ✓':''}</a>
-    <a class="btn sec" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=solo">自己练${haasPassed['free'+i]?' ✓':''}</a></div></div>`).join(''));
+    '<div class="lv"><h3>菜单课 · Haas NGC 菜单导航</h3><p>Menu Navigation · 上机最常用的几个画面，学会快速找到。</p><div class="btnrow haas-intro-actions"><a class="btn sec" href="./haas-intro.html?lesson=menus">自由探索</a><a class="btn" href="./haas-intro.html?lesson=menus&amp;practice=guide">跟我学</a><a class="btn sec" href="./haas-intro.html?lesson=menus&amp;practice=solo">自己练</a></div></div>'+
+    haasLessons.map(([id,name,intro],i)=>`<div class="lv"><h3><span class="kd">🎮 操作</span> 第${i+1}课 · ${name}${haasPassed[id]?'<em>✔ 已完成</em>':''}</h3><p>${intro}</p><div class="btnrow">
+    <a class="btn" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=guide">跟我学${haasPassed[id]?.guide?' ✓':''}</a>
+    <a class="btn sec" style="text-align:center;text-decoration:none" href="./mill.html?lesson=${i+1}&amp;practice=solo">自己练${haasPassed[id]?.free?' ✓':''}</a></div></div>`).join(''));
   html+='<div class="acc"><a class="acch" style="text-decoration:none;box-sizing:border-box" href="./mill.html?free"><span>🛠️ 自由加工</span><i>↗</i></a></div>';
   for(const g of LABMOD.groups()){
     const n=g[2].filter(i=>p[i[0]]).length;

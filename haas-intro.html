@@ -105,23 +105,15 @@ const keyPurpose={
  "R100": "将 G00 快速移动速度设为最大快移速度的 100%。"
 };
 const tasks=menus?[
- ['找到 G54，进入工件偏置表','Enter Work Offsets at G54',fresh('OFFSET',1)],
- ['从 G54 找到 G55','Select G55',fresh('OFFSET',1,0,1),fresh('OFFSET',1)],
- ['从 G55 回到首把刀的刀补行','Return to T1',fresh('OFFSET'),fresh('OFFSET',1,0,1)],
- ['查看机床坐标','View machine position',fresh('POS',2),fresh('PROG')],
- ['查看本次开机计时','Find Power On Time',fresh('CURRENT',1)],
- ['找到当前有效代码','Find Active Codes',fresh('CURRENT',3),fresh('CURRENT',1)],
- ['进入刀具使用统计','Open Tool Usage',fresh('CURRENT',4,2),fresh('OFFSET',1)],
- ['从使用统计切换到刀具表','Switch to Tool Table',fresh('CURRENT',4),fresh('CURRENT',4,2)],
- ['从刀具表进入攻丝计算器','Find the tapping calculator',fresh('CURRENT',5,2),fresh('CURRENT',4)],
- ['找到系统软件版本所在行','Locate Software Version',fresh('DIAG',0,1),fresh('CURRENT',5,2)],
- ['查看输入输出页','Open I/O',fresh('DIAG',0,2),fresh('DIAG',0,1)],
- ['从诊断切到维护','Find Maintenance',fresh('DIAG',1),fresh('DIAG',0,2)],
- ['查看历史报警','Open Alarm History',fresh('MESSAGE',2),fresh('DIAG')],
- ['从历史报警回到留言页','Read Messages',fresh('MESSAGE',1),fresh('MESSAGE',2)],
- ['查看 MyHaas 连接状态','Find MyHaas',fresh('SETTINGS',1,2)],
- ['进入内存中的程序列表','List programs in Memory',fresh('DIR'),fresh('SETTINGS',1,2)],
- ['从程序列表返回程序画面','Return to Program',fresh('PROG'),fresh('DIR')]
+ // [题目, 英文, 目标画面, 起点画面, 什么时候用]
+ ['打开工件零点表，停在 G54','Work offsets, G54',fresh('OFFSET',1),undefined,'装好工件、找完边以后，零点就写在这里。第 3 课会用到。'],
+ ['从 G54 移到 G55','Select G55',fresh('OFFSET',1,0,1),fresh('OFFSET',1),'台面上有第二个虎钳时，用 G55 这一行。'],
+ ['打开刀具表，停在 T1','Tool offsets, T1',fresh('OFFSET'),fresh('OFFSET',1,0,1),'量完刀长、改磨损，都在这张表里。'],
+ ['查看机床坐标 Machine','Machine position',fresh('POS',2),fresh('PROG'),'想知道轴离机床原点多远时看这里。'],
+ ['打开程序列表','List programs in Memory',fresh('DIR'),fresh('OFFSET'),'开工前选程序，从这里进。'],
+ ['回到程序画面','Return to Program',fresh('PROG'),fresh('DIR'),'运行时要看着这个画面，知道走到哪一段。'],
+ ['看现在有没有报警','Active alarm',fresh('MESSAGE'),fresh('PROG'),'机床停了、灯亮了，先来这里看原因。'],
+ ['查看以前的报警','Alarm history',fresh('MESSAGE',2),fresh('MESSAGE'),'报警已经清掉了，还想知道刚才是什么，就看历史。']
 ]:buttons.map(b=>b.dataset.key)
  // Skip the marked function row, arrows, jog increments and character keys.
  .filter(k=>!/^(?:F[1-4]|INC10{0,3}|[↑↓←→⬅➡A-Z0-9;().-])$/.test(k))
@@ -252,7 +244,7 @@ function draw(){
  const route=[keys[n.p],tab,sub].filter(Boolean).join(' › ');
  document.querySelectorAll('nav button').forEach((el,j)=>{el.className=j===mode?'on':'';el.onclick=()=>start(j)});
  const tip=next==='↑'?(n.r?'退到上一行':'返回上一级标签'):next==='↓'?(n.d===2?'移到下一行':n.d===0&&read(n).subs.length?'进入子标签栏':'进入内容区'):['←','→'].includes(next)?'切换同一级选项':info[next];
- $('article').innerHTML=(mode?'<small>'+(q+1)+' / '+order.length+(menus?' · '+en:'')+'</small><br>'+(menus?cn:'<span class="keyName">'+en+'　'+info[tasks[order[q]][2]]+'</span><span class="purpose">'+keyPurpose[tasks[order[q]][2]]+'</span>')+(done?'<br><b>✓ '+(last?'全部完成':'正确')+'</b>':mode===1?(menus?'<br><b><strong class="next-label">下一步</strong>　'+keys[next]+' · '+tip+'</b>':''):''):menus?'试试按两次 DIAGNOSTIC，再用 → 和 ↓ 进入 System。':'按任意键查看名称和用途。')+'<i>'+msg+'</i><small>'+route+' · '+['标签','子标签','内容'][n.d]+'</small>';
+ $('article').innerHTML=(mode?'<small>'+(q+1)+' / '+order.length+(menus?' · '+en:'')+'</small><br>'+(menus?cn+(mode===1?'<span class="purpose">'+tasks[order[q]][4]+'</span>':''):'<span class="keyName">'+en+'　'+info[tasks[order[q]][2]]+'</span><span class="purpose">'+keyPurpose[tasks[order[q]][2]]+'</span>')+(done?'<br><b>✓ '+(last?'全部完成':'正确')+'</b>':mode===1?(menus?'<br><b><strong class="next-label">下一步</strong>　'+keys[next]+' · '+tip+'</b>':''):''):menus?'试试按两次 DIAGNOSTIC，再用 → 和 ↓ 进入 System。':'按任意键查看名称和用途。')+'<i>'+msg+'</i><small>'+route+' · '+['标签','子标签','内容'][n.d]+'</small>';
  $('#status').textContent='Setup: Jog     /     '+keys[n.p]+'     ·     SIM';
  $('#screen').innerHTML=n.p==='POS'?NGC.positions(n.t):n.p==='PROG'?'<div class="ngRow">O01001 (DEMO)<br>G90 G54<br>M30</div>':NGC.menu(n);
  buttons.forEach(b=>{b.classList.toggle('hint',(mode===1||(!menus&&mode===2&&hintShown))&&b.dataset.key===next);b.classList.toggle('chosen',!mode&&b.dataset.key===chosen)});
