@@ -177,8 +177,8 @@ const LESSONS=[
  init(){setTool('');s.tilt=70;s.dz=0},
  steps:[
  {zh:'虎钳找正',en:'Square the vise with an indicator',goal:'百分表沿钳口走 60 mm 以上，读数变化不超过 0.01 mm',dial:1,
-  why:'把百分表吸在主轴上，表头碰着固定钳口，先把表盘归零，然后只动 X 轴，沿着钳口走一遍。表针在动，就说明钳口是歪的。歪了就轻轻敲一下虎钳，重新归零，再走一遍，直到表针基本不动。',
-  say:'Mount the indicator on the spindle, touch the fixed jaw, and set the dial to zero. Then move only the X axis along the jaw. If the needle moves, the vise is not square. Tap the vise lightly, zero the dial, and sweep again until the needle barely moves.',
+  why:'把百分表吸在主轴上，表头碰着固定钳口，先把表盘归零，然后只动 X 轴，沿着钳口走一遍。表针在动，就说明钳口是歪的。歪了就轻轻敲一下虎钳，重新归零，再走一遍，直到走完一遍，表针变化不超过 0.01 毫米（不同厂家要求不同，以实际要求为准）。',
+  say:'Mount the indicator on the spindle, touch the fixed jaw, and set the dial to zero. Then move only the X axis along the jaw. If the needle moves, the vise is not square. Tap the vise lightly, zero the dial, and sweep again until the needle changes by no more than zero point zero one millimeters over the full sweep. Requirements differ from shop to shop, so follow the actual requirement.',
   enter(){setTool('dial');at(-5,51,1);s.span=null;s.dialed=false},
   check:()=>!s.span||s.span[1]-s.span[0]<60000?'敲完以后还没有完整走一遍。沿 X 走 60 mm 以上才看得出来。':Math.abs(s.tilt)>10?'两头差得还太多，虎钳没有正。再轻轻敲一下，再走一遍。':'',
   tip:()=>{const far=s.span&&s.span[1]-s.span[0]>=60000;return far&&Math.abs(s.tilt)>10?[s.tilt>0?'@cw':'@ccw','两头差了 '+fmt(Math.abs(s.tilt))+'，往回敲']:s.mode!=='HANDLE'?['HANDLE','进入手轮模式']:s.inc!==1000?['INC1000','每格 1 mm']:!s.dialed?['@dz','先把表盘归零，再开始走']:[s.dir<0?'X−':'X+','按住，沿钳口走一遍，看表针']}},
