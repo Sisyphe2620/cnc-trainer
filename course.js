@@ -156,6 +156,8 @@ const LESSONS=[
   why:'通电之前，先用眼睛看。台面上忘了一把扳手，轴一动就会撞上去。润滑油没了，导轨会磨坏。每一项都点一下，前三项会出现示意图，看看正常和不正常有什么区别。有问题的要处理掉。',
   say:'Look before you power on. A wrench left on the table can cause a crash as soon as an axis moves. Check each item, and fix anything that is wrong.',
   list:[['气压表','压力正常'],['润滑油','油位在刻度线以上'],['冷却液','液位正常'],['工作台面','上面有一把扳手！','扳手已经收走'],['防护门','开关正常']],
+  // 英文：[名称, 第一次点开的状态, 处理后的状态]
+  listEn:[['Air pressure gauge','Pressure is normal'],['Way lube oil','Oil level is above the line'],['Coolant','Coolant level is normal'],['Machine table','There is a wrench on it!','The wrench is put away'],['Safety door','Opens and closes normally']],
   check:()=>s.seen.filter(Boolean).length<5?'还有没检查的地方。':s.seen[3]<2?'工作台上还有一把扳手，再点一下把它拿走。':'',
   tip:()=>{const i=[0,1,2,3,4].find(j=>!s.seen[j]);return i!==undefined?['@i'+i,'检查这一项']:['@i3','把扳手拿走']}},
  {zh:'通电',en:'Power on',goal:'控制系统已经通电',why:'按绿色的 POWER ON。屏幕亮了以后会显示急停，这是正常的，因为红色的急停按钮还按着。',
@@ -520,9 +522,9 @@ function voice(lang){
  return vs.find(v=>v.name===pref[lang])||vs.find(v=>(lang==='zh'?/xiaoxiao|xiaoyi|ting-?ting|lili|huihui|普通话|婷婷|晓晓|晓伊/i:/samantha|aria|jenny|zira|google us english/i).test(v.name))||vs[0]
 }
 const outro={zh:'这一课完成了。',en:'Well done. You finished this lesson.'};
-function speak(lang){
+function speak(lang,text){
  try{
-  const st=step(),u=new SpeechSynthesisUtterance(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why+(st.ask||''):st.say);
+  const st=step(),u=new SpeechSynthesisUtterance(text||(!s.started?(lang==='zh'?cur.zh:cur.say):!st?outro[lang]+(lang==='zh'?cur.sum.join(''):''):lang==='zh'?st.zh+'。'+st.why+(st.ask||''):st.say));
   speechSynthesis.cancel();u.lang=lang==='zh'?'zh-CN':'en-US';u.rate=lang==='zh'?1:.9;
   const v=voice(lang);if(v)u.voice=v;speechSynthesis.speak(u)
  }catch{}
@@ -556,7 +558,10 @@ function extras(st){
  if(st.ask)h+='<p class="eask">'+st.ask+'</p>';
  if(st.opts)h+='<div class="eopts">'+st.opts.map((o,i)=>'<button data-key="@q'+i+'" aria-pressed="'+(s.q===i)+'">'+o[0]+'</button>').join('')+'</div>';
  if(st.items)h+='<div class="eopts">'+st.show.map(i=>{const n=s.seq.indexOf(i);return '<button data-key="@s'+i+'" aria-pressed="'+(n>=0)+'">'+(n>=0?'<b>'+(n+1)+'</b> ':'')+st.items[i]+'</button>'}).join('')+'</div>'+tray(btn('@clr','重新排'));
- if(st.list)h+='<div class="eopts">'+st.list.map((o,i)=>'<button data-key="@i'+i+'" aria-pressed="'+!!s.seen[i]+'">'+o[0]+(s.seen[i]?'：'+(s.seen[i]>1?o[2]:o[1]):'')+'</button>'+(s.seen[i]&&pics[i]||'')).join('')+'</div>';
+ if(st.list)h+='<div class="eopts">'+st.list.map((o,i)=>{
+  const en=st.listEn[i],n=s.seen[i],full=en[0]+(n?': '+en[n>1?2:1]:'');
+  return '<div class="eitem"><button data-key="@i'+i+'" aria-pressed="'+!!n+'">'+o[0]+(n?'：'+o[n>1?2:1]:'')+'<small lang="en">'+full+'</small></button><button data-say="en" data-text="'+full+'" aria-label="听英文：'+en[0]+'">🔊</button></div>'+(n&&pics[i]||'')
+ }).join('')+'</div>';
  if(st.tray)h+=tray(...picks.map(([id,zh,en],i)=>'<button data-key="PICK'+i+'" aria-pressed="'+(s.pick===id)+'">'+zh+'<small>'+en+'</small></button>'));
  if(st.axis!==undefined)h+=tray(btn(faces[st.axis],'快速到'+side(st.axis),'教学快进：抬高 → 横移 → 下降'));
  if(st.paper)h+=tray(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
