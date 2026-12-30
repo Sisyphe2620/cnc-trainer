@@ -245,7 +245,7 @@ body.practice #live{white-space:normal}
 </div></main>
 <div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div id="edgeTipEn" lang="en"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeFast" data-key="@ff" hidden>快进 ⏩</button><button id="edgeWarm" data-key="@wait" hidden>快进 10 分钟 ⏩</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=3"></script><script src="./course.js?v=14"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=3"><script src="./ngc.js?v=2"></script><script src="./english.js?v=3"></script><script src="./course.js?v=15"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
@@ -340,7 +340,8 @@ function travel(dt){
  if(!s.path.length){
  s.cut=false;COURSE.arrive();
  if(s.pending){s.pending=false;nextBlock()}
- else if(!notice.startsWith('换到'))notice=''
+ else if(!notice.startsWith('换到'))notice='';
+ COURSE.track()
  }
  }
 }
@@ -610,14 +611,16 @@ function press(k){
  else{s=copy(checkpoint);historyLog=[]}
  notice='';showHint=false;render();return
  }
- const before=task()[2],old=copy(s);
+ const before=task()[2],old=copy(s),mark=checkpoint;
+ if(k!=='OK')COURSE.commit(k);
  if(guided)usedGuide=true;
  if(k!=='OK')s.verdict=null;
  haas(k);
+ if(k!=='OK')COURSE.track(k);
  if(k==='OFF'||k==='E-STOP'||s.alarm||k==='RESET'){historyLog=[];showHint=false}
  else if(JSON.stringify(old)!==JSON.stringify(s)){
- if(!old.path.length)historyLog.push({s:old,checkpoint});if(historyLog.length>250)historyLog.shift();
- if(task()[2]!==before&&!s.done)checkpoint=copy(s);
+ if(!old.path.length)historyLog.push({s:old,checkpoint:mark});if(historyLog.length>250)historyLog.shift();
+ if(task()[2]!==before&&!s.done&&guided)checkpoint=copy(s);
  showHint=false
  }
  render()
@@ -926,7 +929,7 @@ function dialMove(n){reading+=n;delta+=n;wheel.style.transform='rotate('+reading
  if(workshop){workshop.key(steps>0?"MP":"MM",Math.abs(steps));return}
  if(s.off||s.mode!=='HANDLE'||s.alarm||s.emergency||s.path.length||s.line){press('MP');return}
 
- const old=copy(s);manual(s.axis,steps*s.inc);historyLog.push({s:old,checkpoint});notice=s.alarm||'';showHint=false;render()
+ const old=copy(s),mark=checkpoint;manual(s.axis,steps*s.inc);COURSE.track();historyLog.push({s:old,checkpoint:mark});notice=s.alarm||'';showHint=false;render()
  };
  window.addEventListener('resize',()=>dirty=true);
  const suspend=()=>{workshop?.hold();feedEnd(false);holding=null;theta=null;if(s.path.length){s.hold=true;render()}};

@@ -40,6 +40,31 @@ go(id('edge'));seq('PICK0','TOOL RELEASE','OK');assert.equal(s.step,0);seq('左�
 seq('PICK2','TOOL RELEASE','OK','MDI',...'S5000M03','INSERT','START','OK');assert.equal(s.step,1);
 seq('STOP','MDI',...'S600M03','INSERT','START','OK','左侧','HANDLE','INC100');for(let i=0;i<21;i++)seq('X+');assert.equal(s.gap,-100);seq('OK');assert.equal(s.step,2);
 for(let i=0;i<12;i++)seq('X+');assert(s.alarm);
+// 自己练：一口气做完再点一次确定，按过程判断，不按最后的状态判断
+const jog=(k,n)=>{for(let i=0;i<n;i++)seq(k)},spin=()=>seq('MDI',...'S600M03','INSERT','START');
+const edgeRun=({over=0,radius=true,stopped=false,rpm='S600M03'}={})=>{
+ go(id('edge'));seq('PICK2','TOOL RELEASE','MDI',...rpm,'INSERT','START');
+ if(stopped)seq('STOP');
+ seq('左侧','HANDLE','INC100');jog('X+',19);seq('INC10');jog('X+',10+over);
+ for(let i=0;i<6&&(s.page!=='WORK'||s.tabFocus);i++)seq(!s.tabFocus?'OFFSET':s.page!=='WORK'?'→':'↓');assert(s.page==='WORK'&&!s.tabFocus,JSON.stringify([s.page,s.tabFocus,s.alarm,s.gap,notice]));
+ seq('ZERO');if(radius)seq('←','5','ENTER','→');
+ if(stopped)spin();
+ seq('前侧','HANDLE','INC100');jog('Y+',19);seq('INC10');jog('Y+',10);
+ if(s.page!=='WORK')seq('OFFSET');seq('ZERO','←','5','ENTER');
+ seq('HANDLE','INC1000');jog('Z+',45);seq('STOP','MDI',...'G00X0Y0','INSERT','START');
+};
+edgeRun();assert.equal(s.step,0);assert.equal(s.hit,8,JSON.stringify([s.hit,s.slip,s.work[54]]));seq('OK');assert(s.done);assert.equal(s.verdict[0],'ok');
+edgeRun({over:5});seq('OK');assert.equal(s.step,2);assert(s.verdict[0]==='bad'&&s.verdict[1].startsWith('过头了')&&s.verdict[2].includes('第 3 步'),JSON.stringify(s.verdict));
+seq('retry');assert.equal(s.step,2);assert(s.rpm===600&&!s.work[54][0]);
+edgeRun({radius:false});seq('OK');assert.equal(s.step,3);assert(s.verdict[1].includes('还差半径'),JSON.stringify(s.verdict));
+edgeRun({stopped:true});seq('OK');assert.equal(s.step,2);assert(s.verdict[1].includes('没有转'),JSON.stringify(s.verdict));
+edgeRun({rpm:'S5000M03'});seq('OK');assert.equal(s.step,1);assert(s.verdict[1].includes('太快'),JSON.stringify(s.verdict));
+// 只改错的那一步：后面做对的不用重做
+edgeRun({radius:false});seq('OK');for(let i=0;i<6&&(s.page!=='WORK'||s.tabFocus);i++)seq(!s.tabFocus?'OFFSET':s.page!=='WORK'?'→':'↓');seq('←','←','5','ENTER','OK');assert(s.step>=7,JSON.stringify([s.step,s.hit,s.verdict,s.work[54]]));
+// 退一步以后，记录也跟着退
+go(id('edge'));seq('PICK2','TOOL RELEASE');assert.equal(s.hit,1);seq('undo');assert(!s.hit);seq('OK');assert.equal(s.step,0);
+// 刚才转过又停了，照样算这一步做到
+go(id('edge'));seq('PICK2','TOOL RELEASE');spin();seq('STOP','OK');assert.equal(s.step,2);
 // 刀长不对、刀不对，启动时拦住
 go(id('prog'));seq('DIR','SELECT','MEM','PROG','START');assert(notice.includes('刀长'));assert(!s.line);
 // 急停、暂停

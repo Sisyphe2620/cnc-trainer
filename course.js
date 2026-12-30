@@ -483,22 +483,77 @@ function unsafe(){
  if(err()>1000||err()<-150)return '刀长差得太多，真机上会撞刀，模拟器先拦住了';
  return ''
 }
-function enter(){s.q=null;s.seq=[];step()?.enter?.()}
+function enter(st=step()){s.q=null;s.seq=[];st?.enter?.()}
+// ---------- 自己练：边做边记 ----------
+// 可以一口气做好几步再点「确定」。s.hit 是已经做对的步数，s.slip 是做错的那一步和当时的原因。
+// 选择题、排序、检查清单、百分表和找键要一步一步点；报警课每一步都会改机床状态，也不能往前跑。
+const flow=st=>!!st&&cur.id!=='alarm'&&!(st.quiz||st.items||st.list||st.dial||st.after);
+// 碰边和碰纸，走过去的时候也会路过正确的位置，所以等你按键记录的那一刻才判断。
+const isTouch=st=>!!st.paper||st.axis!==undefined&&st.radius===undefined;
+const following=()=>!guided&&s.started&&!s.done&&!(s.alarm&&cur.id!=='start');
+function hit(){
+ s.hit++;s.slip=null;
+ const nx=cur.steps[s.hit];if(flow(nx))nx.enter?.();
+ checkpoint=copy(s);checkpoint.verdict=null
+}
+// 每次操作之后：接下来的步骤做对了就记下来。
+function track(k=''){
+ if(!following()||s.path.length||s.pending)return;
+ s.hit=Math.max(s.hit||0,s.step);
+ for(let st;flow(st=cur.steps[s.hit]);hit()){
+  if(!isTouch(st)){if(st.check())return}
+  else if(s.slip?.i===s.hit&&s.slip.mine||!['ZERO','ENTER','F1','TOOL OFFSET MEASURE'].includes(k)||cur.steps[s.hit+1]?.check())return
+ }
+}
+// 按键执行之前：这一按说明你认为前面那步已经做完了，就按这一刻的状态判断。
+function commit(k){
+ if(!following()||s.path.length)return;
+ const i=s.hit=Math.max(s.hit||0,s.step),st=cur.steps[i];if(!flow(st))return;
+ const zero=k==='ZERO'&&s.page==='WORK'&&!s.tabFocus,len=k==='TOOL OFFSET MEASURE'&&s.page==='TOOL'&&!s.tabFocus;
+ let mine=false,past;
+ if(isTouch(st)){past=st.paper?len:zero;mine=past&&(st.paper||s.c===st.axis)}
+ else if(st.radius!==undefined)past=zero&&s.c!==st.axis||faces.slice(0,2).includes(k)&&k!==faces[st.axis]||(k==='STOP'||k==='START'&&s.mode==='MDI')&&!!row()[st.axis];
+ else past=zero||len;
+ if(!past)return;
+ const bad=st.check();
+ if(bad){if(mine||s.slip?.i!==i)s.slip={i,bad,mine}}
+ else if(mine)hit()
+}
+function confirmAhead(){
+ const from=s.step,to=s.hit,slip=s.slip?.i===to?s.slip:null,names=cur.steps.slice(from,to);
+ s.step=to;s.slip=null;s.buf='';showHint=false;
+ if(checkpoint)checkpoint.step=to;
+ const ok=names.map(x=>'「'+x.zh+'」').join('')+'通过',okEn=names.map(x=>x.en).join('; ')+': passed';
+ if(to===cur.steps.length){sound(true);s.verdict=['ok',ok+'<small class="en" lang="en">'+okEn+'</small>'];finish();return}
+ if(!flow(step())){enter();checkpoint=copy(s)}
+ if(slip){slipped(to,slip.bad,names.length?ok+'。':'',names.length?okEn+'. ':'');return}
+ sound(true);s.verdict=['ok',ok+'<small class="en" lang="en">'+okEn+'</small>']
+}
+function slipped(i,bad,zh='',en=''){
+ const st=cur.steps[i];misses++;sound(false);
+ s.verdict=['bad',bad,zh+'第 '+(i+1)+' 步「'+st.zh+'」刚才没做对：',en+'Step '+(i+1)+', '+st.en+', was not right: ']
+}
+function finish(){
+ s.done=true;(passed[cur.id]??={})[usedGuide||guided?'guide':'free']=1;
+ try{localStorage.setItem('haasCourse',JSON.stringify(passed))}catch{}
+}
 function confirmStep(){
  const st=step();if(!st)return;
- const bad=st.check();
+ if(!guided&&s.hit>s.step){confirmAhead();if(globalThis.scrollTo)scrollTo({top:0,behavior:'smooth'});return}
+ const bad=st.check(),slip=!guided&&s.slip?.i===s.step?s.slip:null;
+ if(bad&&slip){s.slip=null;slipped(s.step,slip.bad);return}
  if(bad){s.verdict=['bad',bad];misses++;sound(false);return}
- sound(true);s.step++;s.verdict=['ok',(st.after||'「'+st.zh+'」通过')+'<small class="en" lang="en">'+(st.after?written(st.afterEn):st.en+': passed')+'</small>'];showHint=false;s.buf='';
+ s.slip=null;
+ sound(true);s.step++;s.hit=s.step;s.verdict=['ok',(st.after||'「'+st.zh+'」通过')+'<small class="en" lang="en">'+(st.after?written(st.afterEn):st.en+': passed')+'</small>'];showHint=false;s.buf='';
  if(s.step===cur.steps.length){
-  s.done=true;(passed[cur.id]??={})[usedGuide||guided?'guide':'free']=1;
-  try{localStorage.setItem('haasCourse',JSON.stringify(passed))}catch{}
- }else enter();
+  finish()
+ }else{enter();if(!guided){checkpoint=copy(s);track()}}
  if(globalThis.scrollTo)scrollTo({top:0,behavior:'smooth'});
  if(guided)globalThis.setTimeout?.(()=>speak('en'),350)
 }
 function advice(){
  const st=step();if(!st)return [];
- if(!st.check())return ['OK','你觉得做好了，就点确定'];
+ if(!guided&&s.hit>s.step||!st.check())return ['OK','你觉得做好了，就点确定'];
  const tip=st.tip();
  return s.path.length&&!s.hold&&!['HOLD','E-STOP','RESET'].includes(tip[0])?['',tip[0]?(st.home?'正在回零，看着它走。不想等就点「快进」':'正在移动，等它停下来'):tip[1]]:tip
 }
@@ -554,6 +609,15 @@ const tray=(...b)=>'<div class="etray">'+b.join('')+'</div>';
 // 中文下面的英文小字。
 const en=zh=>ENGLISH[zh]?'<small class="en" lang="en">'+ENGLISH[zh]+'</small>':'';
 const enP=text=>'<p class="en" lang="en">'+written(text)+'</p>';
+// 自己练可以往后做，后面几步要用的按钮先放出来。
+function later(st){
+ const next=[];for(let i=s.step+1;flow(cur.steps[i]);i++)next.push(cur.steps[i]);
+ const face=[0,1].filter(a=>st.axis!==a&&next.some(x=>x.axis===a)).map(a=>btn(faces[a],'快速到'+side(a),'教学快进：抬高 → 横移 → 下降'));
+ if(!st.paper&&next.some(x=>x.paper))face.push(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
+ if(!st.gauge&&next.some(x=>x.gauge))face.push(btn('@meas',s.meas===null?'用深度尺量':'槽深 '+fmt(s.meas)+' mm','深度尺 Depth gauge'));
+ return (!st.tray&&next.some(x=>x.tray)?tray(...toolBtns()):'')+(face.length?tray(...face):'')
+}
+const toolBtns=()=>picks.map(([id,zh,en],i)=>'<button data-key="PICK'+i+'" aria-pressed="'+(s.pick===id)+'">'+zh+'<small>'+en+'</small></button>');
 function extras(st){
  let h='';
  if(st.job||(st.ask&&cur.id==='prog'))h+=sheet.replace('@H@',cur.id==='prog'?'· 刀长 -174.620':'');
@@ -571,16 +635,17 @@ function extras(st){
  if(st.paper)h+=tray(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
  if(st.wait)h+=tray(btn('@wait','快进 10 分钟','主轴低速空转'));
  if(st.air)h+=tray(btn('@air',s.fixed?'气管已接好':'检查气管'));
+ if(!guided&&flow(st))h+=later(st);
  if(st.dial)h+=tray(btn('@ccw','↺ 敲一下','逆时针 0.02'),btn('@dz','表盘归零'),btn('@cw','↻ 敲一下','顺时针 0.02'));
  if(st.gauge)h+=tray(btn('@meas',s.meas===null?'用深度尺量':'槽深 '+fmt(s.meas)+' mm','深度尺 Depth gauge'));
  return h
 }
 function card(){
- const st=step(),n=cur.steps.length,verdict=s.verdict?'<p class="ev '+s.verdict[0]+'">'+(s.verdict[0]==='ok'?'✓ ':'✗ 这次没通过。')+s.verdict[1]+(s.verdict[0]==='bad'?'<small class="en" lang="en">Not yet. '+wrongEn(s.verdict[1])+'</small>':'')+'</p>':'';
+ const st=step(),n=cur.steps.length,verdict=s.verdict?'<p class="ev '+s.verdict[0]+'">'+(s.verdict[0]==='ok'?'✓ ':'✗ '+(s.verdict[2]||'这次没通过。'))+s.verdict[1]+(s.verdict[0]==='bad'?'<small class="en" lang="en">'+(s.verdict[3]||'Not yet. ')+wrongEn(s.verdict[1])+'</small>'+(s.verdict[2]?'<br>可以接着改，也可以点「重做本步」，回到这一步开始的时候。<small class="en" lang="en">Fix it from here, or tap "Redo step" to go back to the start of this step.</small>':''):'')+'</p>':'';
  const say='<span class="es"><button data-say="en">🔊 EN</button><button data-say="zh">🔊 中文</button><button data-say="">停</button></span>';
  if(!s.started)return '<div class="eh"><b>这节课要解决什么？</b>'+say+'</div>'+(cur.map?map:'')+'<p>'+cur.zh+'</p>'+enP(cur.say)+(cur.vs?vs:'')+(cur.job?sheet.replace('@H@',''):'')+'<button class="ego" id="edgeStart">'+(guided?'开始跟我学':'开始自己练')+' · 共 '+n+' 步</button>';
  if(!st){const more=LESSONS.indexOf(cur)<LESSONS.length-1;return '<div class="eh"><b>✓ 这一课完成了</b>'+say+'</div>'+verdict+'<p>点「确定」没通过 '+misses+' 次'+(hints?'，看提示 '+hints+' 次':'')+'。</p><ol class="esum">'+cur.sum.map(x=>'<li>'+x+en(x)+'</li>').join('')+'</ol><button class="ego" id="edgeNext">'+(guided?'接着自己练一遍':'再练一遍')+'</button>'+(more?'<button class="ego alt" id="edgeAfter">下一课</button>':'')}
- if(!guided)return '<div class="eh"><b>自己练：每一步做到就点「确定」</b></div>'+verdict+'<ol class="egoals">'+cur.steps.map((x,i)=>'<li class="'+(i<s.step?'ok':i===s.step?'now':'')+'">'+(i<s.step?'✓ ':'')+x.goal+'<small class="en" lang="en">'+x.en+'</small></li>').join('')+'</ol>'+extras(st);
+ if(!guided)return '<div class="eh"><b>自己练：可以一步一点「确定」，也可以连着做几步再点</b></div>'+verdict+'<ol class="egoals">'+cur.steps.map((x,i)=>'<li class="'+(i<s.step?'ok':i===s.step?'now':'')+'">'+(i<s.step?'✓ ':'')+x.goal+'<small class="en" lang="en">'+x.en+'</small></li>').join('')+'</ol>'+extras(st);
  return '<div class="eh"><b><i>'+(s.step+1)+' / '+n+'</i>'+st.zh+'</b>'+say+'</div><small>'+st.en+'</small>'+verdict+'<p>'+st.why+'</p>'+enP(st.say)+extras(st)
 }
 function open(i,solo){hush();$('mode').selectedIndex=i;if(solo)preferences[i]=false;reset();document.body.scrollIntoView?.()}
@@ -593,7 +658,7 @@ function render(){
  }
  $('edgeBar').hidden=!st;
  const ask=st&&(st.quiz||st.items)&&guided&&!showHint&&st.check(),[k,tip]=coaching()&&st&&!ask?advice():[];
- $('edgeTip').textContent=s.verdict?.[0]==='bad'?'✗ '+s.verdict[1]:notice.startsWith('⚠')?notice:ask?(st.quiz?'想一想，选一个，再点确定':'按先后顺序一个一个点，再点确定'):k?(k[0]==='@'?'':(names[k]||k)+' · ')+tip:tip||notice||(st?'目标：'+st.goal:'');
+ $('edgeTip').textContent=s.verdict?.[0]==='bad'?'✗ '+(s.verdict[2]||'')+s.verdict[1]:notice.startsWith('⚠')?notice:ask?(st.quiz?'想一想，选一个，再点确定':'按先后顺序一个一个点，再点确定'):k?(k[0]==='@'?'':(names[k]||k)+' · ')+tip:tip||notice||(st?'目标：'+st.goal:'');
  const oops=s.verdict?.[0]==='bad'?s.verdict[1]:notice.startsWith('⚠ ')?notice.slice(2):'';
  $('edgeTipEn').textContent=oops?wrongEn(oops):'';
  $('edgeOK').classList.toggle('mark',k==='OK');
@@ -666,6 +731,6 @@ function init(i){
 }
 // 装夹这一课，毛坯放上去之前虎钳是空的。
 const empty=()=>cur.id==='clamp'&&s.step<3&&!s.done;
-return {empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
+return {track,commit,empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
  files:{54:'SLOT  T1 D10 END MILL',55:'FACE  T3 D40 FACE MILL',56:'DRILL T2 D6',57:'SLOT-OLD  DO NOT USE'}}
 })();
