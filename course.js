@@ -153,7 +153,7 @@ const LESSONS=[
  init(){s.off=true;s.emergency=true;setTool('mill');s.rack={1:'mill'}},
  steps:[
  {zh:'开机前看一圈',en:'Walk-around check',goal:'五个地方都检查过，发现的问题已经处理',
-  why:'通电之前，先用眼睛看。台面上忘了一把扳手，轴一动就会撞上去。润滑油没了，导轨会磨坏。每一项都点一下，有问题的要处理掉。',
+  why:'通电之前，先用眼睛看。台面上忘了一把扳手，轴一动就会撞上去。润滑油没了，导轨会磨坏。每一项都点一下，前三项会出现示意图，看看正常和不正常有什么区别。有问题的要处理掉。',
   say:'Look before you power on. A wrench left on the table can cause a crash as soon as an axis moves. Check each item, and fix anything that is wrong.',
   list:[['气压表','压力正常'],['润滑油','油位在刻度线以上'],['冷却液','液位正常'],['工作台面','上面有一把扳手！','扳手已经收走'],['防护门','开关正常']],
   check:()=>s.seen.filter(Boolean).length<5?'还有没检查的地方。':s.seen[3]<2?'工作台上还有一把扳手，再点一下把它拿走。':'',
@@ -533,6 +533,19 @@ const radius='<svg viewBox="0 0 300 96" role="img" aria-label="分中棒中心�
 const sheet='<table class="esheet"><tr><th colspan="2">程序单 Setup sheet</th></tr><tr><td>程序</td><td>O1054 · 铣槽</td></tr><tr><td>零点</td><td>G54 · 工件左前角，顶面 Z0</td></tr><tr><td>刀具</td><td>T1 / H01 · Ø10 立铣刀 @H@</td></tr><tr><td>槽</td><td>X10 到 X50，Y20，深 3.00 ± 0.02</td></tr></table>';
 const vs='<table class="esheet"><tr><th>要做的事</th><th>法那科</th><th>哈斯</th></tr>'+[['程序列表','PROG → DIR','LIST PROGRAM'],['零点、刀补','OFS/SET','OFFSET'],['设工件零点','X0 → 测量','PART ZERO SET'],['覆盖数值','INPUT','F1'],['累加数值','+INPUT','ENTER'],['自动运行','MEM / AUTO','MEMORY'],['看报警','MESSAGE','ALARMS']].map(r=>'<tr><td>'+r.join('</td><td>')+'</td></tr>').join('')+'</table>';
 const drift='<table class="esheet"><tr><th>第几件</th><td>1</td><td>10</td><td>20</td><td>30</td></tr><tr><th>槽深</th><td>3.00</td><td>2.99</td><td>2.97</td><td>2.96</td></tr></table>';
+// 第 1 课的示意图：左边正常，右边不正常。
+const pair=(name,ok,bad,okText,badText,where)=>'<figure class="epic"><svg viewBox="0 0 320 170" role="img" aria-label="'+name+'：左边正常，'+okText+'；右边不正常，'+badText+'"><rect x="1" y="1" width="156" height="168" rx="8" fill="#10241f" stroke="#3fd6a2"/><rect x="163" y="1" width="156" height="168" rx="8" fill="#2a1815" stroke="#ff8a73"/><g transform="translate(79 0)">'+ok+'</g><g transform="translate(241 0)">'+bad+'</g><g font-size="13" font-weight="600" text-anchor="middle"><text x="79" y="160" fill="#8df0c4">✓ '+okText+'</text><text x="241" y="160" fill="#ffb5a5">✗ '+badText+'</text></g></svg><figcaption>'+where+'</figcaption></figure>';
+const dialPic=psi=>{
+ const at=(v,q)=>{const a=(-135+v*270/160)*Math.PI/180;return (q*Math.sin(a)).toFixed(1)+' '+(58-q*Math.cos(a)).toFixed(1)};
+ return '<path d="M-62 118H62" stroke="#8fa0aa" stroke-width="9"/><rect x="-7" y="96" width="14" height="20" fill="#b58d3c"/><rect x="28" y="112" width="24" height="28" rx="5" fill="#a9cddd" opacity=".8"/><rect x="25" y="104" width="30" height="12" rx="2" fill="#5b6b75"/><circle cy="58" r="44" fill="#f7f4e8" stroke="#6d7c86" stroke-width="5"/><path d="M'+at(85,33)+'A33 33 0 0 1 '+at(90,33)+'" stroke="#18a058" stroke-width="8" fill="none"/>'+[0,40,80,120,160].map(v=>'<path d="M'+at(v,38)+'L'+at(v,31)+'" stroke="#222" stroke-width="2"/><text x="'+at(v,22).split(' ')[0]+'" y="'+(+at(v,22).split(' ')[1]+3)+'" font-size="9" text-anchor="middle" fill="#222">'+v+'</text>').join('')+'<path d="M0 58L'+at(psi,32)+'" stroke="#d0261c" stroke-width="3" stroke-linecap="round"/><circle cy="58" r="4" fill="#222"/><text y="85" font-size="9" text-anchor="middle" fill="#222">psi</text>'
+};
+const oilPic=y=>'<rect x="-16" y="8" width="32" height="13" rx="3" fill="#39464f"/><rect x="-46" y="20" width="92" height="116" rx="9" fill="#e6ecea" opacity=".9"/><path d="M-43 '+y+'H43V127Q43 133 37 133H-37Q-43 133 -43 127Z" fill="#d99a26"/><path d="M-43 '+y+'H43" stroke="#a56c0c" stroke-width="2"/><g stroke="#b3261e" stroke-width="2"><path d="M14 42H43M14 108H43"/></g><g font-size="10" font-weight="700" fill="#222"><text x="-34" y="46">MAX 上线</text><text x="-34" y="112">MIN 下线</text></g>';
+const coolPic=y=>'<rect x="-70" y="40" width="140" height="94" rx="4" fill="#566975"/><rect x="-70" y="34" width="140" height="10" rx="2" fill="#3b4a54"/><rect x="-12" y="52" width="24" height="74" rx="4" fill="#dfe8ec"/><path d="M-10 '+y+'H10V121Q10 124 7 124H-7Q-10 124 -10 121Z" fill="#7fc6bd"/><g stroke="#ff5a45" stroke-width="2"><path d="M-18 64H18M-18 108H18"/></g><g font-size="10" fill="#fff"><text x="22" y="68">高</text><text x="22" y="112">低</text></g><path d="M-52 34V16H-30V24" stroke="#9fb0ba" stroke-width="6" fill="none"/><text x="-64" y="126" font-size="9" fill="#d5e2e9">水箱</text>';
+const pics=[
+ pair('气压表',dialPic(87),dialPic(45),'指针在绿色区','气压太低','在哪：哈斯立式铣床多在机床背面。绿色是 85 到 90 psi，大约 6 bar，具体以你那台的手册为准。太低：先别开机，查气管和气源。'),
+ pair('润滑油',oilPic(62),oilPic(118),'在两条线之间','低于下线','在哪：多在机床背面或侧面，半透明的小油箱。太低：按标签上的型号加，不能随便换别的油。'),
+ pair('冷却液',coolPic(74),coolPic(115),'液位够','液位太低','在哪：机床底部的大水箱，看液位窗或浮标。太低、发臭、漂着一层油，都要告诉师傅。不要和润滑油加错。')
+];
 const btn=(k,zh,sub='',cls='')=>'<button data-key="'+k+'" class="'+cls+'">'+zh+(sub?'<small>'+sub+'</small>':'')+'</button>';
 const tray=(...b)=>'<div class="etray">'+b.join('')+'</div>';
 function extras(st){
@@ -543,7 +556,7 @@ function extras(st){
  if(st.ask)h+='<p class="eask">'+st.ask+'</p>';
  if(st.opts)h+='<div class="eopts">'+st.opts.map((o,i)=>'<button data-key="@q'+i+'" aria-pressed="'+(s.q===i)+'">'+o[0]+'</button>').join('')+'</div>';
  if(st.items)h+='<div class="eopts">'+st.show.map(i=>{const n=s.seq.indexOf(i);return '<button data-key="@s'+i+'" aria-pressed="'+(n>=0)+'">'+(n>=0?'<b>'+(n+1)+'</b> ':'')+st.items[i]+'</button>'}).join('')+'</div>'+tray(btn('@clr','重新排'));
- if(st.list)h+='<div class="eopts">'+st.list.map((o,i)=>'<button data-key="@i'+i+'" aria-pressed="'+!!s.seen[i]+'">'+o[0]+(s.seen[i]?'：'+(s.seen[i]>1?o[2]:o[1]):'')+'</button>').join('')+'</div>';
+ if(st.list)h+='<div class="eopts">'+st.list.map((o,i)=>'<button data-key="@i'+i+'" aria-pressed="'+!!s.seen[i]+'">'+o[0]+(s.seen[i]?'：'+(s.seen[i]>1?o[2]:o[1]):'')+'</button>'+(s.seen[i]&&pics[i]||'')).join('')+'</div>';
  if(st.tray)h+=tray(...picks.map(([id,zh,en],i)=>'<button data-key="PICK'+i+'" aria-pressed="'+(s.pick===id)+'">'+zh+'<small>'+en+'</small></button>'));
  if(st.axis!==undefined)h+=tray(btn(faces[st.axis],'快速到'+side(st.axis),'教学快进：抬高 → 横移 → 下降'));
  if(st.paper)h+=tray(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));

@@ -142,6 +142,7 @@ body.edge:not(.practice) #edgeCard{display:block;background:#192430;border:1px s
 #edgeCard .etray button[aria-pressed=true]{background:#146779;border-color:#5fd0dd}
 #edgeCard .mark,#edgeOK.mark{outline:3px solid #ff9800;outline-offset:1px}
 #edgeCard .ego.alt{margin-top:8px;background:#253343;color:#fff}
+#edgeCard .epic{margin:0 0 6px}#edgeCard .epic svg{margin:4px 0;max-width:none}.epic figcaption{font-size:13px;line-height:1.55;color:#cfe2ee}
 .esheet{font-size:13px;margin:8px 0;border-collapse:collapse}.esheet :is(td,th){border:1px solid #3b5264;padding:5px 7px;text-align:left}.esheet th{color:#9fc0d6}
 #edgeCard .eask{color:#ffdb8c;font-weight:600}.eopts{display:grid;gap:6px;margin:8px 0}.eopts button{text-align:left;padding:10px 12px;line-height:1.4}.eopts button[aria-pressed=true]{background:#146779;border-color:#5fd0dd}.eopts b{color:#ffcf67}.esum{padding-left:22px;line-height:1.7;font-size:15px}
 #edgeCard .ego{width:100%;background:#ffc14c;color:#221807;font-weight:bold;min-height:46px}
@@ -235,7 +236,7 @@ body.practice #live{white-space:normal}
 </div></main>
 <div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=d9aedc6"><script src="./ngc.js"></script><script src="./course.js?v=2"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=d9aedc6"><script src="./ngc.js"></script><script src="./course.js?v=3"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
