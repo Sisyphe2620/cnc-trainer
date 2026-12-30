@@ -237,7 +237,7 @@ body.practice #live{white-space:normal}
 </div></main>
 <div id="edgeBar" hidden><div id="edgeTip" role="status"></div><div><button id="edgeUndo" data-key="undo">退一步</button><button data-key="retry">重做本步</button><button id="edgeBig">放大面板</button><button id="edgeHint" data-key="hint">提示</button><button id="edgeOK" data-key="OK">确定 Confirm</button></div></div>
 <footer>教学模拟 · 菜单、预定位、联锁和程序执行均有简化。请勿用本页替代具体机床手册和现场培训。</footer>
-<link rel="stylesheet" href="./ngc.css?v=d9aedc6"><script src="./ngc.js"></script><script src="./course.js?v=4"></script><script>
+<link rel="stylesheet" href="./ngc.css?v=2"><script src="./ngc.js?v=2"></script><script src="./course.js?v=5"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), axes='XYZ', faces=['左侧','前侧','顶面'], groups=[54,55,56,57,58,59], fmt=n=>(n/1000).toFixed(3);
 let lesson,s,historyLog,checkpoint,errors,hints,showHint,notice,passed;
@@ -261,7 +261,7 @@ function reset(){
  const i=Math.max(0,$('mode').selectedIndex);
  lesson=COURSE.LESSONS[i].base??4;
  guided=preferences[i]??true;usedGuide=false;
- s=null;s={since:Date.now(),tab:0,file:0,probe:false,p:here(),rel:here(),incremental:false,mdi:'',trail:[],path:[],light:true,emergency:false,alarm:'',rpm:0,cool:false,mode:'JOG',inc:10,axis:0,feed:100,rapid:25,spin:100,h:false,depth:0,length:0,work:{},tools:Array.from({length:6},()=>[0,0]),page:'POS',active:54,r:0,c:0,t:0,w:0,face:-1,gap:1000,buf:'',program:null,mem:false,sbk:false,line:0,trace:'',done:false};
+ s=null;s={since:Date.now(),tab:0,file:0,probe:false,p:here(),rel:here(),incremental:false,mdi:'',trail:[],path:[],light:true,emergency:false,alarm:'',rpm:0,cool:false,mode:'ZERO',inc:10,axis:0,feed:100,rapid:25,spin:100,h:false,depth:0,length:0,work:{},tools:Array.from({length:6},()=>[0,0]),page:'POS',active:54,r:0,c:0,t:0,w:0,face:-1,gap:1000,buf:'',program:null,mem:false,sbk:false,line:0,trace:'',done:false};
  for(const g of groups)s.work[g]=[0,0,0];
  try{passed=JSON.parse(localStorage.getItem('haasCourse')||'{}')||{}}catch{passed={}}
  historyLog=[];errors=[];hints=0;showHint=false;notice='';
@@ -317,6 +317,7 @@ function queue(points,speed,cut=false){
 }
 function travel(dt){
  if(!s.path.length||s.hold||s.emergency||s.alarm)return;
+ if(s.line||s.pending)s.cycle=(s.cycle||0)+dt;
  const dest=s.path[0],d=dest.map((v,i)=>v-s.p[i]),dist=Math.hypot(...d);
  const rate=s.speed==='rapid'?s.rapid*1600:s.speed==='mdi'?s.feed*s.mdiRate/100:s.feed*(s.line===5?100:40);
  if(!rate)return;
@@ -336,7 +337,7 @@ function travel(dt){
  }
 }
 function manual(axis,amount){
- if(!['JOG','HANDLE','RAPID','REF'].includes(s.mode))return fail('选择 JOG、HANDLE、RAPID 或 REF');
+ if(!['JOG','HANDLE','RAPID','REF'].includes(s.mode))return fail('先按 HANDLE JOG');
  s.axis=axis;
  if(s.mode==='REF'){
  if(amount<0)return fail('本模拟器参考点位于正向');
@@ -351,11 +352,11 @@ function manual(axis,amount){
 function approach(i){
  const p=[[-7000,20000,-3000],[30000,-7000,-3000]][i];
  const z=offsetPt(0,0,20000)[2],q=offsetPt(...p);
- s.mode='JOG';s.mem=false;s.axis=i;s.buf='';s.trace='';
+ if(s.mode!=='HANDLE')s.mode='ZERO';s.mem=false;s.axis=i;s.buf='';s.trace='';
  queue([[s.p[0],s.p[1],Math.max(z,s.p[2])],[q[0],q[1],Math.max(z,s.p[2])],q],'rapid')
 }
 function nextBlock(){
- if(++s.line===blocks(s.program).length){s.auto=false;s.line=0;s.ran=true;s.rpm=0;s.cool=false;notice='M30 · 程序结束';return}
+ if(++s.line===blocks(s.program).length){s.auto=false;s.line=0;s.ran=true;s.rpm=0;s.cool=false;s.m30=(s.m30||0)+1;notice='M30 · 程序结束';return}
  notice=s.trace;
  if(s.auto&&!s.sbk)executeBlock()
 }
@@ -379,7 +380,8 @@ function executeBlock(){
 }
 function executeMDI(){
  const cmd=s.mdi;
- if(s.buf||!cmd)return fail('请按 INPUT 登记单段');
+ if(s.buf||!cmd)return fail('请按 INSERT 登记单段');
+ s.mdiLast=cmd;
  if(COURSE.run(cmd))return;
  if(cmd.startsWith('G5'))s.active=Number(cmd.slice(1));
  else if(cmd==='G90'||cmd==='G91')s.incremental=cmd==='G91';
@@ -407,7 +409,7 @@ function haas(k){
  notice='';
  if(COURSE.pre(k))return;
  if(k==='OFF'){processKey('RESET');s.rpm=0;s.cool=false;s.off=true;return}
- if(k==='ON'){s.off=false;return}
+ if(k==='ON'){if(s.off){s.off=false;s.mode='ZERO';s.mem=s.sbk=false;s.page='POS'}return}
  if(s.off)return fail('请按 POWER ON');
  if(['POS','PROG','MESSAGE'].includes(k))s.tab=0;
  if(s.path.length&&!s.emergency&&!s.alarm&&['F-10','F100','F+10','S-10','S100','S+10','R5','R25','R50','R100'].includes(k))return overrideKey(k);
@@ -457,39 +459,54 @@ function haas(k){
  if(k==='F2'||k==='F3'||k==='F4'||k==='F1'||k==='ENTER'||k==='INSERT'||k==='ORIGIN'||k==='SELECT'||(/^[A-Z]$/.test(k)&&!'OGXYZF'.includes(k)))return fail('本训练页未启用此功能');
  processKey(k)
 }
+// 哈斯的报警编号和英文名。模拟器自己的拦截不是哈斯报警，用 SIM 标出来。
+function alarmList(){
+ if(s.emergency||/急停/.test(s.alarm))return [[107,'EMERGENCY OFF','急停按下，或刚松开还没复位'],[102,'SERVOS OFF','伺服断电']];
+ if(s.alarm.startsWith('LOW AIR'))return [[120,'LOW AIR PRESSURE OR FLOW','气压过低']];
+ return s.alarm?[['SIM',s.alarm,'模拟器拦截，不是哈斯报警']]:[]
+}
+const clock=t=>Math.floor(t/3600)+':'+[t/60%60,t%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':');
+const modeText=()=>s.mem?'OPERATION: MEM':['JOG','HANDLE'].includes(s.mode)?'SETUP: JOG':s.mode==='MDI'?'EDIT: MDI':s.mode==='EDIT'?'EDIT: EDIT':'SETUP: ZERO';
 function drawLCD(){
  const dest=s.path[0]||s.p,values=[0,1,2].map(i=>[axes[i],absi(i),dest[i]-s.p[i],s.p[i],s.p[i]-s.rel[i]]);
- const tabs=menuTabs[s.page],tab=s.tab||0;
- let title=names[s.page]||s.page,body='';
- if(tabs)title=tabs.map((v,i)=>i===tab?'【'+v+'】':v).join('  ');
- if(s.page==='POS'){
- body=tab===4?table(['','Work','To Go','Machine','Operator'],values):'<div class="pos">'+table(['Axis',posTabs[tab]+' (mm)'],values.map(v=>[v[0],v[tab+1]]),s.axis,0)+'</div>';
- }else if(s.page==='WORK'||s.page==='TOOL'){
- const w=s.page==='WORK';title=w?'Tool     【Work】   F4':'【Tool】    Work    F4';
- body=w?table(['Work','X','Y','Z'],groups.map(g=>['G'+g,...row(g)]),s.r,s.c):table(['Tool','Length Geometry','Wear'],s.tools.map((v,i)=>['H0'+(i+1),...v]),s.t,s.w)
- }else if(s.page==='DIR')body=groups.slice(0,4).map((g,i)=>'<div class="'+(s.file===i?'sel':'')+'">'+prog(g)+'　'+COURSE.files[g]+'</div>').join('');
- else if(s.page==='GRAPH')body=COURSE.graph();
- else if(s.page==='PROG')body=s.mode==='MDI'?'MDI<br>'+(s.mdi||'INSERT → CYCLE START'):s.program?'<b>'+prog(s.program)+'</b>'+blocks(s.program).map((b,i)=>'<div class="'+(s.line===i&&!s.done?'sel':'')+'">'+b+'</div>').join(''):'No active program';
- else if(s.page==='CURRENT')body=[(s.incremental?'G91':'G90')+' G'+s.active+' '+(s.h?'G43':'G49')+' '+(s.cool?'M08':'M09'),'Session '+Math.floor((Date.now()-s.since)/1000)+' s',table(['Tool','Length','Wear'],[['T1',...s.tools[0]]])][tab];
- else if(s.page==='SETTINGS')body=tab?'Feed '+s.feed+'%　Rapid '+s.rapid+'%　Spindle '+s.spin+'%':'9 · Dimensioning　MM · Read only';
- else if(s.page==='DIAG')body=tab?'E-STOP '+Number(s.emergency)+'　HOLD '+Number(s.hold)+'　COOL '+Number(s.cool):table(['Axis','Machine'],values.map(v=>[v[0],v[3]]));
- else if(s.page==='MESSAGE')body=tab?errors.slice(-6).join('<br>'):s.alarm||'No active alarms';
- $('lcd').style.visibility=s.off?'hidden':'visible';
- $('status').textContent=(s.mem?'Operation: MEM':'Setup: '+(names[s.mode]||s.mode))+'　'+(s.program?prog(s.program):'—')+'　G'+s.active+(s.sbk?'　SINGLE BLOCK':'');
- if(s.page==='POS'){
- const lines=s.mode==='MDI'?[s.mdi||'—']:s.program?blocks(s.program):['—'];
- const code=(s.program?prog(s.program):s.mode==='MDI'?'MDI':'PROGRAM')+'<br>'+lines.map((line,i)=>'<div class="'+(s.line===i?'sel':'')+'">'+NGC.escape(line)+'</div>').join('');
- body=NGC.positions(tab,values,code,s.rpm,s.feed,s.rapid,s.active,fmt(s.inc),s.axis);
- title=''
- }else if(s.nav&&s.nav.p===s.page){
- title=NGC.names[s.page]||s.page;
- body=NGC.menu(s.nav,{'Active Alarm':[s.alarm||'No active alarms'],'Alarm History':errors.length?errors.slice(-6):['No alarm history'],'Active Codes':[(s.incremental?'G91':'G90')+' G'+s.active,s.h?'G43':'G49',s.cool?'M08':'M09'],Mechanisms:['Main spindle   '+s.rpm+' RPM','Coolant   '+(s.cool?'ON':'OFF')],Timers:['Power On Time    '+Math.floor((Date.now()-s.since)/1000)+' s','Cycle Start Time','Feed Time','M30 Counter #1','M30 Counter #2'],'Tool Table':s.tools.map((v,j)=>'T'+(j+1)+'    H '+fmt(v[0]))});
- }else if(['TOOL','WORK'].includes(s.page)){
- title='Offsets';body=NGC.menu(NGC.fresh('OFFSET',+(s.page==='WORK'),0,0,s.tabFocus?0:2),null,s.tabFocus?body.replaceAll('class="sel"',''):body)
+ const alarms=alarmList(),key=alarms.map(a=>a[0]+a[1]).join();
+ if(key!==s.lastAlarm){if(key)s.alarmLog=[...alarms.map(a=>[new Date().toTimeString().slice(0,8),...a]),...(s.alarmLog||[])].slice(0,12);s.lastAlarm=key}
+ if(s.page!=='PROG')s.main=s.page;
+ const page=s.main||'POS',nav=s.nav?.p===page?s.nav:NGC.fresh(page),jog=['JOG','HANDLE'].includes(s.mode)&&!s.mem;
+ const val=v=>fmt(v),name=g=>'O'+prog(g).slice(1).padStart(5,'0');
+ let title='Positions',main='',legend=null;
+ if(page==='POS')main=NGC.bigPos(s.tab||0,values,jog?s.axis:-1,s.active);
+ else if(page==='WORK'||page==='TOOL'){
+  const w=page==='WORK',on=!s.tabFocus;title='Offsets';
+  main=NGC.bar(['Tool','Work'],+w,!on)+(w?
+   NGC.cells(['G Code','X Axis','Y Axis','Z Axis','Work Material'],[['G52',0,0,0].map((v,i)=>i?val(v):v).concat('No Material Selected'),...groups.map(g=>['G'+g,...row(g).map(val),'No Material Selected'])],on?s.r+1:-1,s.c+1):
+   NGC.cells(['Tool Offset','Length Geometry(H)','Length Wear(H)','Diameter Geometry(D)','Diameter Wear(D)'],s.tools.map((v,i)=>[(i+1)+(s.tool&&s.tn===i+1?' Spindle':''),val(v[0]),val(v[1]),val(0),val(0)]),on?s.t:-1,s.w+1));
+  legend=[['F1','Set Value'],['ENTER','Add To Value'],['F4',w?'Tool Offsets':'Work Offset']]
+ }else if(page==='DIR'){
+  title='List Programs';
+  main=NGC.bar(['Memory','USB','Net Share'],0,false)+'<div class="nxDir">Current Directory: Memory/</div>'+NGC.cells(['','O #','Comment','File Name','Size'],groups.slice(0,4).map((g,i)=>[s.program===g?'*':'',name(g),'('+COURSE.files[g].replace(/  +/g,' ')+')',name(g)+'.nc',blocks(g).join('\n').length+' B']),s.file);
+  legend=[['SELECT PROG','Active program'],['F2','Copy'],['F3','File'],['F4','Menu']]
+ }else if(page==='GRAPH'){title='Graphics';main=COURSE.graph();legend=[['F2','Zoom'],['F3','Slower'],['F4','Faster']]}
+ else{
+  title=({CURRENT:'Current Commands',MESSAGE:'Alarms And Messages',DIAG:'Diagnostics',SETTINGS:'Settings And Graphics',HELP:'Help'})[page]||page;
+  const at=NGC.read(nav).tab;
+  const own=page!=='MESSAGE'?null:at==='Active Alarm'?(alarms.length?NGC.cells(['Number','Alarm','说明'],alarms,0):'<div class="nxDir">No active alarms</div>'):at==='Alarm History'?(s.alarmLog?.length?NGC.cells(['Time','Number','Alarm','说明'],s.alarmLog,0):'<div class="nxDir">No alarm history</div>'):null;
+  main=NGC.menu(nav,{'Active Codes':[(s.incremental?'G91':'G90')+' G'+s.active,s.h?'G43 H01':'G49',s.cool?'M08':'M09'],Mechanisms:['Main Spindle    '+s.rpm+' RPM','Coolant    '+(s.cool?'ON':'OFF')],Timers:['Power On Time    '+clock((Date.now()-s.since)/1000),'This Cycle    '+clock(s.cycle||0),'M30 Counter #1    '+(s.m30||0),'M30 Counter #2    '+(s.m30||0)],'Tool Table':s.tools.map((v,j)=>'T'+(j+1)+'    Pocket '+(s.tool&&s.tn===j+1?'Spindle':j+1))},own||null)
  }
- $('tabs').textContent=title;$('screen').innerHTML=body;
- $('lamp').textContent='S '+Math.round(s.rpm*s.spin/100)+' RPM　Feed '+s.feed+'%　Rapid '+s.rapid+'%　Jog '+fmt(s.inc)+' mm';
- $('entry').textContent='Input　'+s.buf+'▮'
+ const lines=s.mode==='MDI'&&!s.mem?(s.mdi||s.mdiLast||'').split('\n').filter(Boolean):s.program?blocks(s.program):[];
+ const text=(s.program&&(s.mem||s.mode!=='MDI')?'<div>'+name(s.program)+' ('+COURSE.files[s.program].replace(/  +/g,' ')+') ;</div>':'')+lines.map((l,i)=>'<div class="'+((s.mem?s.line===i:i===0)?'sel':'')+'">'+NGC.escape(l)+' ;</div>').join('');
+ const motion=/G01/.test(s.trace)||s.line>4?'G01':'G00';
+ $('lcd').classList.toggle('ngc',true);
+ $('lcd').style.visibility=s.off?'hidden':'visible';
+ $('status').textContent=$('tabs').textContent=$('lamp').textContent=$('entry').textContent='';
+ $('screen').innerHTML=NGC.screen({
+  mode:modeText(),time:new Date().toTimeString().slice(0,8),
+  progTitle:s.mode==='MDI'&&!s.mem?'MDI':s.program?name(s.program)+'.nc':'Program',progActive:s.page==='PROG',program:text,
+  codes:[motion,'G17',s.incremental?'G91':'G90','G21','G40',s.h?'G43 H01':'G49','G'+s.active,s.rpm>0?'M03':s.rpm<0?'M04':'M05',s.cool?'M08':'M09'].join(' '),
+  title,main,legend,rpm:Math.round(s.rpm*s.spin/100),feed:s.feed,spin:s.spin,rapid:s.rapid,g:s.active,pos:values,axis:jog?s.axis:-1,
+  tool:s.tn?'T'+s.tn:'—',cool:s.cool,cycle:clock(s.cycle||0),m30:s.m30,alarms,input:s.buf,
+  icons:[s.emergency&&['E-STOP','red'],s.hold&&['FEED HOLD','amber'],s.path.length&&!s.hold&&s.mem&&['RUNNING','green'],s.sbk&&['SINGLE BLK','amber'],jog&&s.mode==='HANDLE'&&['JOG '+axes[s.axis]+' '+fmt(s.inc),'blue'],s.rapid<100&&['RAPID '+s.rapid+'%','amber']].filter(Boolean)
+ })
 }
 
 function processKey(k){
@@ -498,7 +515,7 @@ function processKey(k){
  s.emergency=true;interlock('急停 · EMERGENCY STOP');return
  }
  if(s.emergency)return fail('先解除急停');
- if(k==='RESET'){cancelMotion();s.alarm='';s.mdi='';s.incremental=false;s.mode='EDIT';s.cool=false;s.rpm=0;s.h=false;return operate(k)}
+ if(k==='RESET'){cancelMotion();s.alarm='';s.mdi='';s.incremental=false;s.cool=false;s.rpm=0;s.h=false;return operate(k)}
  if(s.alarm&&k!=='MESSAGE')return fail('报警中，按 RESET 复位');
  if(k==='HOLD'){if(s.path.length)s.hold=true;return}
  if(k==='SBK'&&s.path.length){s.sbk=true;s.auto=false;return}
@@ -526,7 +543,7 @@ function processKey(k){
  if(k==='SBK'){s.sbk=!s.sbk;return}
  if(k==='START'){
  if(!s.mem||!s.program||s.page!=='PROG'||s.buf)return fail('要先选好程序，在 MEMORY 模式、PROGRAM 画面下启动，输入栏清空');
- if(!s.line){const bad=COURSE.unsafe();if(bad)return fail(bad)}
+ if(!s.line){const bad=COURSE.unsafe();if(bad)return fail(bad);s.cycle=0}
  s.auto=!s.sbk;executeBlock();return
  }
  if(['POS','PROG','CAN'].includes(k))return operate(k);
@@ -559,7 +576,7 @@ function fail(msg){notice='⚠ '+msg;errors.push(msg)}
 function stop(){s.line=0;s.trace=''}
 function operate(k){
  notice='';
- if(k==='RESET'){s.tab=0;stop();s.buf='';s.page='POS';s.mem=false;s.sbk=false;return}
+ if(k==='RESET'){stop();s.buf='';return}
  if(['POS','PROG'].includes(k)){s.page=k;s.view='';s.buf='';return}
  if(k==='CAN'){s.buf=s.buf.slice(0,-1);return}
  
@@ -807,7 +824,7 @@ function createScene(canvas,fallback=false){
 function readMotion(){
  const moving=s.path.length&&!s.hold;
  $('live').textContent=s.p.map((n,i)=>axes[i]+' '+fmt(n)).join('  ')+'  mm';
- $('alarm').textContent=(s.alarm|| (s.hold?'HOLD':moving?'RUN':s.mode))+' · '+(s.rpm?Math.round(s.rpm*s.spin/100)+' RPM':'S0')+(s.cool?'  M08':'');
+ $('alarm').textContent=(s.alarm?(alarmList()[0][0]==='SIM'?'':'ALARM '+alarmList()[0][0]+' ')+alarmList()[0][1]:s.hold?'FEED HOLD':moving?'RUN':s.off?'POWER OFF':modeText())+' · '+(s.rpm?Math.round(s.rpm*s.spin/100)+' RPM':'S0')+(s.cool?'  M08':'');
  $('wheeltext').textContent='MPG '+axes[s.axis]+' ×'+s.inc;
  $('estop').classList.toggle('hit',s.emergency);
 }
@@ -1180,6 +1197,7 @@ M30`;mount()
  $('alarm').textContent=state;
  $('live').textContent='T'+(tool+1)+' G'+modal.g+' '+pos;
  $('feedback').textContent=$('msg').textContent=state;
+ $('lcd').classList.toggle('ngc',false);$('lcd').style.visibility=off?'hidden':'visible';
  $('status').textContent=mode+'   G'+modal.g+'   T'+(tool+1)+'   H'+(modal.H||'–')+(single?'   SINGLE':'');
  $('tabs').textContent=kinds[t.type]+' Ø'+t.d+'   S'+s.rpm+'   F'+modal.F;
  const lines=$('nc').value.split('\n');
@@ -1187,7 +1205,7 @@ M30`;mount()
  page==='POS'?pos+'\n毛坯坐标\n'+p.map(v=>v.toFixed(3)).join('  '):
  pos+'\n'+(locked?program.slice(pc,pc+4).map(({line,n},i)=>(i?'  ':'▶ ')+n+' '+line).join('\n'):lines.slice(-5).join('\n'));
  if(page===browse?.p&&page==='POS')$('screen').innerHTML=NGC.positions(browse.t,p.map((v,j)=>[axes[j],(v-o[j])*1000,0,v*1000,v*1000]),lines.slice(-5).map(NGC.escape).join('<br>'),s.rpm,feed,speed,modal.g,step,axis);
- else if(page===browse?.p)$('screen').innerHTML=NGC.menu(browse,{'Tool Offsets':job.tools.map((v,i)=>'H0'+(i+1)+'    '+v.H),'Work Offsets':Object.entries(job.offsets).map(([g,v])=>'G'+g+'    '+v.join('   ')),Memory:['Current editor buffer'],Mechanisms:['Spindle    '+s.rpm,'Coolant    '+(s.cool?'ON':'OFF')],'Active Codes':['G'+modal.g,'T'+(tool+1)]});
+ else if(page===browse?.p)$('screen').innerHTML=NGC.menu(browse,{Tool:job.tools.map((v,i)=>'H0'+(i+1)+'    '+v.H),Work:Object.entries(job.offsets).map(([g,v])=>'G'+g+'    '+v.join('   ')),Memory:['Current editor buffer'],Mechanisms:['Spindle    '+s.rpm,'Coolant    '+(s.cool?'ON':'OFF')],'Active Codes':['G'+modal.g,'T'+(tool+1)]});
  $('entry').textContent='> '+buf;
  $('lamp').textContent='FEED '+feed+'%   RAPID '+speed+'% '+(s.cool?' M08':'');
  $('wheeltext').textContent=axes[axis]+' '+step+' mm';

@@ -91,3 +91,9 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 - 进度存 `localStorage.haasCourse`:`{课程id:{guide:1,free:1}}`。
 - 改完运行 `node checks.cjs`:会把每一课两种模式都走一遍。
 - 菜单课在 `haas-intro.html` 的 `tasks`。
+
+## 液晶屏(Haas NGC)
+- 整块屏幕由 `ngc.js` 的 `NGC.screen()` 画,样式在 `ngc.css` 末尾;`mill.html` 的 `drawLCD()` 和 `haas-intro.html` 共用。自由加工仍用旧样式。
+- 依据:Haas NGC 手册 Control Display 和经销商 Productivity 2026 版铣床培训手册。模式栏只用 SETUP: ZERO / SETUP: JOG / EDIT: EDIT / EDIT: MDI / OPERATION: MEM。
+- 报警在 `alarmList()`:急停 107+102,低气压 120。模拟器自己的拦截标 SIM,不要写成哈斯报警。
+- RESET 不改模式和页面(和真机一样)。

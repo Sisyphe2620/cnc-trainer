@@ -141,7 +141,7 @@ const wearStep=(want,extra)=>({zh:'改磨损值',en:'Adjust the wear offset',goa
 
 const at=(x,y,z)=>{s.p=origin(target()).map((v,i)=>v+[x*1000,y*1000,z*1000+tl()][i]);s.rel=s.p.slice()};
 const zeroed=()=>{const o=origin(54);s.work[54]=[o[0],o[1],0]};
-const inMem=()=>{s.program=54;s.mode='MEM';s.mem=true;s.page='PROG'};
+const inMem=()=>{s.program=54;s.mode='MEM';s.mem=true;s.main='POS';s.page='PROG'};
 // ---------- 课程 ----------
 const slotRun={why:'第一刀最危险，所以用单段：按一次 CYCLE START 只走一段。每段走完看一眼：刀离工件还有多远，下一段要去哪，心里有数了再按。',
  say:'The first cut is the riskiest. In single block, each press of CYCLE START runs only one line. After each line, check where the tool is and where it goes next.'};
@@ -160,10 +160,10 @@ const LESSONS=[
   listEn:[['Air pressure gauge','Pressure is normal'],['Way lube oil','Oil level is above the line'],['Coolant','Coolant level is normal'],['Machine table','There is a wrench on it!','The wrench is put away'],['Safety door','Opens and closes normally']],
   check:()=>s.seen.filter(Boolean).length<5?'还有没检查的地方。':s.seen[3]<2?'工作台上还有一把扳手，再点一下把它拿走。':'',
   tip:()=>{const i=[0,1,2,3,4].find(j=>!s.seen[j]);return i!==undefined?['@i'+i,'检查这一项']:['@i3','把扳手拿走']}},
- {zh:'通电',en:'Power on',goal:'控制系统已经通电',why:'按绿色的 POWER ON。屏幕亮了以后会显示急停，这是正常的，因为红色的急停按钮还按着。',
-  say:'Press the green POWER ON button. The screen will show an emergency stop. That is normal, because the red button is still pressed in.',check:()=>s.off?'屏幕还没有亮。按左边绿色的 POWER ON。':'',tip:()=>['ON','通电']},
- {zh:'松急停，清报警',en:'Release E-stop and reset',goal:'急停已经松开，没有报警',why:'确认没有人把手伸在机床里，再松开急停。松开以后报警还在，要按 RESET 清掉。',
-  say:'Make sure nobody is reaching into the machine. Release the emergency stop, then press RESET to clear the alarm.',check:()=>s.emergency?'急停还按着。':s.alarm?'报警还在，按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:['RESET','清除报警']},
+ {zh:'通电',en:'Power on',goal:'控制系统已经通电',why:'按绿色的 POWER ON。屏幕亮了以后，最下面会出现红色报警：107 EMERGENCY OFF（急停）和 102 SERVOS OFF（伺服断电）。这是正常的，因为红色的急停按钮还按着。',
+  say:'Press the green POWER ON button. A red alarm appears at the bottom of the screen: 107, emergency off, and 102, servos off. That is normal, because the red button is still pressed in.',check:()=>s.off?'屏幕还没有亮。按左边绿色的 POWER ON。':'',tip:()=>['ON','通电']},
+ {zh:'松急停，清报警',en:'Release E-stop and reset',goal:'急停已经松开，没有报警',why:'确认没有人把手伸在机床里，再松开急停。松开以后，屏幕下面的红色报警 107 还在，要按 RESET 清掉，红条才会消失。真机上有时要多按一两次。',
+  say:'Make sure nobody is reaching into the machine. Release the emergency stop. Alarm 107 stays on the screen until you press RESET. On a real machine, you may need to press it more than once.',check:()=>s.emergency?'急停还按着。':s.alarm?'报警还在，按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:['RESET','清除报警']},
  {zh:'回零',en:'Home the axes',goal:'X、Y、Z 三个轴都回到机床原点',why:'哈斯开机后按 POWER UP，机床会自己先抬 Z，再走 X 和 Y，回到原点。先抬 Z 是为了不撞到台面上的东西。回零之后，它才知道自己在哪。',
   say:'On a Haas, press POWER UP. The machine raises Z first, then moves X and Y to the home position. Z goes first so nothing gets hit. After homing, the machine knows where it is.',check:()=>s.path.length?'还在走，等它停下来。':s.p.some(Boolean)?'三个轴还没有回到原点。按 POWER UP。':'',tip:()=>['POWER UP','三个轴自动回零']},
  {zh:'热机',en:'Warm up the spindle',goal:'主轴低速空转过 10 分钟，然后停下',wait:1,why:'冷的主轴直接高速转，轴承容易坏，做出来的尺寸也会慢慢变。所以先低速空转十来分钟。具体时间和转速，以车间规定和机床手册为准，很多机床里有现成的热机程序。',
@@ -258,7 +258,7 @@ const LESSONS=[
   [['T1，Ø10 立铣刀',''],['T2，Ø6 麻花钻','程序里是 H01，不是 H02。'],['随便哪把，程序会自己认','机床只认号码，不会认刀。']],'说出程序用的是哪把刀'),
  {zh:'核对刀长',en:'Check the tool length',goal:'刀具表 H01 和程序单一致',job:1,why:'打开刀具表，和程序单上的数字一位一位对。上一班的人把两个数字输反了。差的这 27 毫米，会让刀直接扎进工件。用 F1 覆盖成正确的数。',say:'Open the tool offset page and compare every digit with the setup sheet. Someone on the last shift swapped two digits. Twenty seven millimeters of error would drive the tool into the part. Press F 1 to replace the number.',
   check:()=>s.tools[0][0]===-174620?s.tools[0][1]?'磨损栏被改动了，应该是 0。':'':s.tools[0][0]===-147620?'程序单上是 -174.620，表里是 -147.620。再仔细看一遍。':'还是不对，程序单上是 -174.620。',tip:()=>toCell('TOOL',0,0)||type('-174.62','程序单上的刀长',['F1','覆盖成这个数'])},
- {zh:'图形模拟',en:'Run graphics',goal:'在图形画面里把程序跑一遍',why:'按 MEMORY，再按 GRAPHICS 打开图形画面，然后按 CYCLE START。屏幕会画出刀走的路线，机床本身不动。',say:'Press MEMORY, then GRAPHICS, then CYCLE START. The screen draws the tool path. The machine itself does not move.',check:()=>s.simmed?'':'还没有跑图形模拟。打开 GRAPHICS，再按 CYCLE START。',tip:()=>selectProgram()||(!s.mem?['MEM','进入自动模式']:s.page!=='GRAPH'?['GRAPHICS','打开图形画面']:['START','在屏幕上跑一遍']),enter(){s.simmed=false}},
+ {zh:'图形模拟',en:'Run graphics',goal:'在图形画面里把程序跑一遍',why:'按 MEMORY，再按 GRAPHICS 打开图形画面，然后按 CYCLE START。屏幕会画出刀走的路线：绿线是快速移动，黑线是切削。机床本身不动。',say:'Press MEMORY, then GRAPHICS, then CYCLE START. The screen draws the tool path. Green lines are rapid moves, and black lines are cutting moves. The machine itself does not move.',check:()=>s.simmed?'':'还没有跑图形模拟。打开 GRAPHICS，再按 CYCLE START。',tip:()=>selectProgram()||(!s.mem?['MEM','进入自动模式']:s.page!=='GRAPH'?['GRAPHICS','打开图形画面']:['START','在屏幕上跑一遍']),enter(){s.simmed=false}},
  quiz('看懂图形','Read the graphics','图上是从上往下看的工件。看刀从哪里开始、走到哪里，和图纸对一对。','The picture shows the part from above. See where the tool starts and stops, and compare it with the drawing.','图纸上的槽是从 X10 到 X50，在 Y20。图形画得对吗？',
   [['对，从左边 X10 走到右边 X50',''],['不对，它走到工件外面去了','再看一遍，路线两头都在工件里面。'],['看不看都行，反正会切','图形不对还启动，就会撞或者做废。']])
  ]},
@@ -297,8 +297,8 @@ const LESSONS=[
  sum:['先读报警，再按 RESET。','断刀以后，新刀要重新量刀长。','从程序头重新开始，不要从中间接着切。'],
  init(){zeroed();setTool('mill');s.tools[0]=[-174620,0];s.rapid=25},
  steps:[
- {zh:'读报警',en:'Read the alarm',goal:'打开了 ALARMS 画面，看清楚报警内容',enter(){s.alarm='LOW AIR PRESSURE · 气压过低';s.fixed=false},why:'屏幕上出现了报警。先不要按 RESET，按 ALARMS 看它写的是什么。看不懂的英文和号码，拍下来去查或者问师傅。',say:'There is an alarm. Do not press RESET yet. Press ALARMS and read it. If you do not understand it, take a photo and ask.',check:()=>!s.alarm?'报警被清掉了，但是你还没看清楚是什么。':s.page==='MESSAGE'?'':'还没有打开 ALARMS 画面。',tip:()=>['MESSAGE','看看报警写了什么']},
- {zh:'找到原因，再复位',en:'Fix the cause, then reset',air:1,goal:'原因已经排除，报警已经清除',why:'报警说气压太低。换刀和松刀都靠气压，气不够，刀可能夹不牢。去看一下气管，解决了再按 RESET。原因没解决就按，它马上又会报警。',say:'It says low air pressure. The machine uses air to clamp and release tools. Check the air line first. If you press RESET before fixing it, the alarm comes right back.',check:()=>!s.fixed?'原因还没有解决。先去检查气管。':s.alarm?'气压恢复了，按 RESET 清除报警。':'',tip:()=>s.fixed?['RESET','清除报警']:['@air','检查气管']},
+ {zh:'读报警',en:'Read the alarm',goal:'打开了 ALARMS 画面，看清楚报警内容',enter(){s.alarm='LOW AIR PRESSURE · 气压过低';s.fixed=false},why:'屏幕下面出现了红色报警 120。先不要按 RESET，按 ALARMS 看它写的是什么。看不懂的英文和号码，拍下来去查或者问师傅。',say:'There is a red alarm at the bottom of the screen, number 120. Do not press RESET yet. Press ALARMS and read it. If you do not understand it, take a photo and ask.',check:()=>!s.alarm?'报警被清掉了，但是你还没看清楚是什么。':s.page==='MESSAGE'?'':'还没有打开 ALARMS 画面。',tip:()=>['MESSAGE','看看报警写了什么']},
+ {zh:'找到原因，再复位',en:'Fix the cause, then reset',air:1,goal:'原因已经排除，报警已经清除',why:'报警说气压太低。换刀和松刀都靠气压，气不够，刀可能夹不牢。去看一下气管，解决了再按 RESET。原因没解决就按，它马上又会报警。',say:'It says low air pressure. The machine uses air to clamp and release tools. Check the air line first. If you press RESET before fixing it, the alarm comes right back.',check:()=>!s.fixed?'原因还没有解决。先去检查气管。':s.alarm?'气压恢复了，按 RESET 清除报警，看红条消失。':'',tip:()=>s.fixed?['RESET','清除报警']:['@air','检查气管']},
  {zh:'切到一半，声音不对',en:'Stop the machine',goal:'进给停下，主轴停下',enter(){at(10,20,-3);inMem();s.sbk=false;s.auto=true;s.line=5;s.trace=blocks(54)[5];s.rpm=1200;s.cool=true;s.feed=50;s.depth=3000;s.length=0;s.ran=false;setTool('broken');s.tl=LEN.mill;const e=s.p.slice();e[0]+=40000;if(queue([e],'feed',true))s.pending=true},
   why:'刀断了，还在往前走！先按 FEED HOLD，停住进给，再按 RESET，停主轴。如果情况更紧急，直接拍红色的急停。',say:'The tool just broke, and the machine is still moving. Press FEED HOLD to stop the feed, then RESET to stop the spindle. In a real emergency, hit the red emergency stop.',
   check:()=>s.ran?'太晚了，它已经自己走完了。点「重做本步」，动作快一点。':s.path.length?s.hold?'进给停了，但是主轴还在转。按 RESET。':'它还在走！':s.rpm?'主轴还在转，按 RESET。':s.emergency||s.alarm?'急停按得对。现在松开急停，再按 RESET。':'',tip:()=>s.emergency?['E-STOP','松开急停']:s.alarm?['RESET','清除报警']:s.ran?['retry','动作慢了，重做这一步']:s.path.length&&!s.hold?['HOLD','先停住进给']:['RESET','停主轴']},
@@ -350,7 +350,7 @@ const LESSONS=[
 {id:'fanuc',name:'哈斯和法那科对比',en:'Haas vs Fanuc',brief:'换到法那科的机床，哪些一样，哪些不一样。',vs:1,
  zh:'哈斯用自己的 NGC 系统，很多别的牌子用法那科。G 代码大部分一样，做事的顺序也一样，主要是按键的名字和位置不同。下面我说法那科的键，你在哈斯面板上找对应的键。不同机床厂的法那科面板也会有差别，以实际机床为准。',
  say:'Haas machines use their own control, called N G C. Many other brands use Fanuc. Most G codes are the same, and so is the workflow. The main difference is the names and places of the keys. I will name the Fanuc key, and you find the same key on the Haas panel.',
- sum:['顺序一样：零点、刀长、程序、首件。','法那科：INPUT 覆盖，+INPUT 累加。','哈斯：F1 覆盖，ENTER 累加。'],init(){},
+ sum:['顺序一样：零点、刀长、程序、首件。','法那科：INPUT 覆盖，+INPUT 累加。','哈斯：F1 覆盖，ENTER 累加。'],init(){zeroed();setTool('mill');s.program=54;s.tools[0]=[-174620,-20]},
  steps:[
  ['PROG 加 DIR，看程序列表','LIST PROGRAM',['DIR'],'法那科按 PROG，再按 DIR 软键看列表。哈斯有一个专门的键。','On Fanuc, press PROG, then the DIR soft key. Haas has one key for the program list.'],
  ['OFS/SET，看零点和刀补','OFFSET',['OFFSET'],'法那科的键叫 OFS/SET，或者 OFFSET SETTING，工件零点和刀补都在里面。哈斯叫 OFFSET。','On Fanuc, it is called offset setting. On Haas, it is OFFSET.'],
@@ -359,7 +359,7 @@ const LESSONS=[
  ['+INPUT，在原来的数上累加','ENTER',['ENTER'],'这个最容易出错。法那科的 INPUT 是覆盖，+INPUT 是累加。哈斯的 ENTER 是累加，F1 才是覆盖。搞反了，尺寸就错了。','This is the easy one to get wrong. On Fanuc, INPUT replaces and plus INPUT adds. On Haas, ENTER adds and F 1 replaces.'],
  ['INPUT，把原来的数覆盖掉','F1',['F1'],'反过来，要覆盖的时候，哈斯按 F1。','To replace a value on Haas, press F 1.'],
  ['MESSAGE，看报警','ALARMS',['MESSAGE'],'法那科按 MESSAGE 看报警，哈斯按 ALARMS。两边都一样：先看清楚，再按 RESET。','On Fanuc, press MESSAGE. On Haas, press ALARMS. On both, read it before you press RESET.']
- ].map(([f,h,keys,why,say])=>({zh:'找对应的键',en:'Find the same key on Haas',ask:'法那科：'+f+'。在哈斯上按哪个键？',goal:'法那科：'+f,why:'在下面的哈斯面板上找到作用一样的键，按一下，再点确定。',say,after:why,enter(){s.lk=''},
+ ].map(([f,h,keys,why,say])=>({zh:'找对应的键',en:'Find the same key on Haas',ask:'法那科：'+f+'。在哈斯上按哪个键？',goal:'法那科：'+f,why:'在下面的哈斯面板上找到作用一样的键，按一下，再点确定。',say,after:why,enter(){s.lk='';s.buf='';s.mem=false;s.mode='ZERO';s.page=s.main='POS';s.tabFocus=false;if(keys[0]==='ZERO')Object.assign(s,{page:'WORK',r:0,c:0});if(['ENTER','F1'].includes(keys[0]))Object.assign(s,{page:'TOOL',t:0,w:1,buf:'-0.05'})},keys,
   check:()=>!s.lk?'还没有按键。':keys.includes(s.lk)?'':'你按的是 '+(names[s.lk]||s.lk)+'，不是这个。',tip:()=>[keys[0],h]}))
  .concat([quiz('小数点','Decimal points','两边都要养成写小数点的习惯。有的机床上，X10 不写小数点，会被当成 0.010 毫米。写成 X10. 就不会错。','On either control, always type the decimal point. On some machines, X 10 without a decimal is read as zero point zero one zero millimeters.','走到 X 10 毫米，怎么写最稳妥？',[['X10','有的机床会当成 0.010 毫米。'],['X10.',''],['X1000','这样可能会走 1000 毫米。']])])}
 ];
@@ -395,7 +395,7 @@ function widget(k){
  else if(k==='@top'){
   if(busy)return;if(s.rpm)return fail('先停主轴');if(!s.tool||s.tool==='finder')return fail('先装上要量的刀');
   if(s.emergency||s.alarm||s.off)return fail('先清除报警');
-  const q=offsetPt(30000,34000,5000),z=Math.max(s.p[2],offsetPt(0,0,20000)[2]);s.mem=false;s.mode='JOG';s.line=0;
+  const q=offsetPt(30000,34000,5000),z=Math.max(s.p[2],offsetPt(0,0,20000)[2]);s.mem=false;if(s.mode!=='HANDLE')s.mode='ZERO';s.line=0;
   queue([[s.p[0],s.p[1],z],[q[0],q[1],z],q],'rapid')
  }
 }
@@ -404,7 +404,7 @@ function pre(k){
  if(k==='OK'){confirmStep();return true}
  if(k[0]==='@'&&k.length>1){widget(k);return true}
  if(k.length>1||!/[A-Z0-9.\-]/.test(k))s.lk=k;
- if(step()?.after){notice='按了 '+(names[k]||k);return true}
+ if(step()?.after&&!step().keys.includes(k)&&!['DIR','OFFSET','MEM','MESSAGE','POS','PROG','CURRENT','CAN','E-STOP','RESET','ON','OFF'].includes(k)){notice='按了 '+(names[k]||k);return true}
  if(k==='HOLD'&&s.path.length&&!s.hold&&s.line===4)s.held=true;
  if(k==='RESET'){s.swap=0;if(s.alarm.startsWith('LOW AIR')&&!s.fixed){fail('原因还没解决，按了 RESET 又马上报警');return true}}
  return false
@@ -633,7 +633,8 @@ function draw(cyl,phase){
  }
  return tool
 }
-const graph=()=>'<svg viewBox="-6 -6 72 52" style="height:100%;width:100%"><rect width="60" height="40" fill="#e9dcc0" stroke="#555" stroke-width=".5"/><text x="1" y="39" font-size="3">X0 Y0</text>'+(s.simmed?'<path d="M10 20H50" stroke="#7fb8d8" stroke-width="10" stroke-linecap="round"/><path d="M30 20H10" stroke="#c22" stroke-width=".5" stroke-dasharray="1.5"/><path d="M10 20H50" stroke="#0a5" stroke-width=".8"/><text x="8" y="12" font-size="3">X10</text><text x="48" y="12" font-size="3">X50</text>':'')+'</svg>';
+// 哈斯图形画面：进给走黑线，快移走绿线。
+const graph=()=>'<div class="nxGraph"><svg viewBox="-8 -5 76 50"><rect width="60" height="40" fill="#f3ecd9" stroke="#777" stroke-width=".4"/><path d="M0 40h7M0 40v-7" stroke="#c22" stroke-width=".6"/><text x="1" y="38.6" font-size="2.6">X0 Y0</text>'+(s.simmed?'<path d="M60 -3L10 20" stroke="#0a9a3c" stroke-width=".7"/><path d="M10 20H50" stroke="#000" stroke-width=".9"/><text x="7" y="17" font-size="3">X10</text><text x="47" y="17" font-size="3">X50</text>':'')+'</svg><div class="nxDir">1 = G17 (XY)　2 = G18　3 = G19　'+(s.simmed?'Program Complete':'Press CYCLE START')+'</div></div>';
 function init(i){
  cur=LESSONS[i];misses=0;shown=lastKey='';
  Object.assign(s,{step:0,started:false,pick:'',speed0:0,verdict:null,q:null,seq:[],seen:[],meas:null,tn:1,rack:null,rackMax:0,swap:0,newLen:0,ran:false,held:false,simmed:false,warm:false,fixed:false,tilt:0,dz:0,span:null,dir:1,wear0:0,lk:'',h:false});
