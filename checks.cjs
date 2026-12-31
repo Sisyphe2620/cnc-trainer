@@ -84,6 +84,15 @@ console.log('连着做时点确定的次数',JSON.stringify(oks));
 go(id('length'));
 const measure=n=>{seq('@top','HANDLE','INC100');while(s.gap>200)seq('Z−');seq('INC10');while(s.gap>80)seq('Z−');for(let i=0;i<9&&(s.page!=='TOOL'||s.tabFocus||s.t!==n-1);i++)seq(s.page!=='TOOL'?'OFFSET':'↓');seq('TOOL OFFSET MEASURE')};
 measure(1);seq('NEXT TOOL');measure(2);assert.equal(s.step,0);assert.equal(s.tn,2);seq('OK');assert.equal(s.step,5,JSON.stringify([s.hit,s.slip,s.tools,s.verdict]));assert.equal(s.verdict[0],'ok');
+// U 盘课：每种做错都要认得出来
+const usb=()=>{go(id('usb'));seq('@usb','DIR')},toUSB=()=>seq('→','→','↓');
+go(id('usb'));seq('DIR','→','→','→');assert(s.usb.tab==='Net Share');assert(!COURSE.usbPage(g=>'O'+g).includes('>USB<'));
+usb();toUSB();assert(s.usb.tab==='USB'&&s.usb.list);seq('F2','ENTER','OK');assert(s.verdict[0]==='ok');seq('OK');assert(s.verdict[1].startsWith('复制错了'));
+usb();toUSB();seq('↓','F2','ENTER');assert(notice.includes('.nc'));assert.equal(s.usb.mem.length,3);
+usb();toUSB();seq('↓','↓','F2','↓','ENTER','OK','OK');assert(s.verdict[1].includes('User Data'));
+usb();toUSB();seq('↓','↓','F2','ENTER','SELECT','OK','OK');assert(s.verdict[1].startsWith('选中的是 U 盘'),JSON.stringify(s.verdict));seq('@usb');assert(!s.program);
+usb();toUSB();seq('↓','↓','F2','ENTER','↑','↑','↑','←','←','↓','SELECT');assert(s.program===54&&s.usb.src==='Memory',JSON.stringify([s.usb,s.program]));
+seq('@q1','@usb');assert(s.program===54);seq('START');assert(!s.path.length);
 // 刀长不对、刀不对，启动时拦住
 go(id('prog'));seq('DIR','SELECT','MEM','PROG','START');assert(notice.includes('刀长'));assert(!s.line);
 // 急停、暂停

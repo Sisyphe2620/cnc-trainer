@@ -84,7 +84,7 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 
 - 如何看程序单(`showSheet`, key `sheet`/`sheetSeen`):加拿大/北美英寸制 setup sheet(SVG `shSvg`,9 个标注 `SH_ITEMS`),四页:认识 / 上机前 8 步 `SH_STEPS` / 术语·单位(`SH_TERMS`、in⇄mm 换算、第三角投影) / 练习 `SH_QZ`(答对 3 题打勾)。在 LAB_GROUPS 的「工具与工艺」,`hubDone` 现为 11 项。
 
-## 铣床实操 · Haas NGC(13 课)
+## 铣床实操 · Haas NGC(14 课)
 - 课程和引擎都在 `course.js`(`COURSE`),由 `mill.html` 在主脚本前加载。面板、三维画面、程序执行在 `mill.html`。课程表里的名字和 id 在 `index.html` 的 `haasLessons`,要和 `COURSE.LESSONS` 顺序一致。
 - 每课:`zh/say` 开场讲解,`sum` 总结,`init()` 起始状态,`steps`。每步:`why` 中文讲解,`say` 英文语音,`goal` 自己练目标,`check()` 点「确定」时判断(空字符串=通过,否则是错在哪),`tip()` 下一个键。常用步骤有现成的函数:`quiz` `sort` `edgeStep` `zeroStep` `paperStep` `measureStep` `runStep` `gauge` `wearStep`。
 - 刀长用 Haas 手册的做法:隔纸碰顶面,按 TOOL OFFSET MEASURE 记进 H,G54 的 Z 保持 0。纸厚按 0.1 mm,所以首件会浅 0.04~0.09,用磨损补。

@@ -116,7 +116,14 @@ const ENGLISH={
 'X10':'','X10.':'','X1000':'',
 '在哪：哈斯立式铣床多在机床背面。绿色是 85 到 90 psi，大约 6 bar，具体以你那台的手册为准。太低：先别开机，查气管和气源。':'Where: usually on the back of a Haas vertical mill. Green is 85 to 90 psi, about 6 bar. Follow your machine manual. Too low: do not start. Check the air line and supply.',
 '在哪：多在机床背面或侧面，半透明的小油箱。太低：按标签上的型号加，不能随便换别的油。':'Where: usually a small clear tank on the back or side. Too low: add the oil type shown on the label. Do not use a different oil.',
-'在哪：机床底部的大水箱，看液位窗或浮标。太低、发臭、漂着一层油，都要告诉师傅。不要和润滑油加错。':'Where: the large tank at the bottom. Check the sight window or float. If it is low, smells bad, or has oil on top, tell your lead. Do not mix it up with way lube.'
+'在哪：机床底部的大水箱，看液位窗或浮标。太低、发臭、漂着一层油，都要告诉师傅。不要和润滑油加错。':'Where: the large tank at the bottom. Check the sight window or float. If it is low, smells bad, or has oil on top, tell your lead. Do not mix it up with way lube.',
+'复制进来以后，下一步做什么？':'The program is in the machine. What comes next?',
+'直接按 CYCLE START':'Press CYCLE START right away',
+'核对程序号、刀具、零点和版本，再跑图形模拟':'Check the number, tool, work offset, and version, then run graphics',
+'把 Memory 里别的程序都删掉':'Delete all the other programs in Memory',
+'U 盘插好了，才会出现 USB 这一栏。':'The USB tab appears only when a stick is plugged in.',
+'只有 .nc 文件能复制到 Memory，程序号要一位一位对。':'Only .nc files go to Memory. Check the program number digit by digit.',
+'选中的要是 Memory 里的那一份，再拔 U 盘。':'Select the copy in Memory, then unplug the stick.',
 };
 // 语音稿为了读得准，把 G54 写成 G 54、0.05 写成 zero point zero five。显示时还原成书面写法。
 const written=text=>{
@@ -124,12 +131,32 @@ const written=text=>{
  return text.replace(/\bM D I\b/g,'MDI').replace(/\bN G C\b/g,'NGC').replace(/\bR P M\b/g,'RPM').replace(/\bM E M\b/g,'MEM')
  .replace(/plus or minus /g,'± ')
  .replace(new RegExp('(minus )?\\b('+w+') point ((?:'+w+')(?: (?:'+w+'))*)','gi'),(m,neg,a,b)=>(neg?'-':'')+N[a.toLowerCase()]+'.'+b.split(' ').map(x=>N[x.toLowerCase()]).join(''))
- .replace(/\bO 1 0 5 4\b/g,'O1054').replace(/\bG zero zero\b/g,'G00').replace(/\bM thirty\b/g,'M30').replace(/\bZ ten\b/g,'Z10')
+ .replace(/\bO (\d) (\d) (\d) (\d)\b/g,'O$1$2$3$4').replace(/\bG zero zero\b/g,'G00').replace(/\bM thirty\b/g,'M30').replace(/\bZ ten\b/g,'Z10')
  .replace(/\b([GTSHM]) zero (\d)\b/g,'$10$2').replace(/\b([XYZ]) zero\b/g,'$10')
  .replace(/\b([GTFSHMX]) (\d+)\b/g,'$1$2').replace(/\bplus INPUT\b/g,'+INPUT')
 };
 // 点「确定」没通过，或按错键时的提示。整句对得上的放 WRONG，带数字、刀名的放 WRONG_RE。
 const WRONG={
+'还不知道里面的内容对不对，直接启动可能撞机。':'You do not know if the content is right. Starting now could cause a crash.',
+'那些可能是别人正在用的，不能随便删。':'Someone else may be using them. Do not delete them.',
+'U 盘还没插上。':'The USB stick is not plugged in yet.',
+'还没打开程序列表。按 LIST PROGRAM。':'The program list is not open. Press LIST PROGRAM.',
+'现在不在 USB 这一栏。用左右键移到 USB。':'You are not on the USB tab. Use the left and right arrows to move to USB.',
+'已经到 USB 这一栏了，再按 ↓ 进入文件列表。':'You are on the USB tab. Press the down arrow to enter the file list.',
+'O1054 还没复制到 Memory。':'O1054 is not in Memory yet.',
+'复制错了。O1045 和 O1054 只差两个数字的顺序。程序单上写的是 O1054，回到 USB 栏重新复制。':'Wrong file. O1045 and O1054 differ only in the order of two digits. The setup sheet says O1054. Go back to the USB tab and copy the right one.',
+'复制到 User Data 里了。要放到 Memory，再复制一次。':'It was copied to User Data. It needs to go to Memory. Copy it again.',
+'还没有选程序。光标停在 O1054 上，按 SELECT PROGRAM。':'No program is selected. Move to O1054 and press SELECT PROGRAM.',
+'选错了，程序单上写的是 O1054。':'Wrong program. The setup sheet says O1054.',
+'选中的是 U 盘里的那一份，拔了 U 盘就没了。回到 Memory 栏，选内存里的 O1054。':'You selected the copy on the USB stick. It is gone when you unplug it. Go back to the Memory tab and select O1054 there.',
+'U 盘还插着。':'The USB stick is still plugged in.',
+'当前程序不是内存里的 O1054 了，先选回来。':'The active program is no longer O1054 in Memory. Select it again first.',
+'先按 ↓ 进入文件列表':'Press the down arrow to enter the file list first.',
+'这一栏是空的':'This tab is empty.',
+'先按 ↑ 回到最上面那一排，再左右移动':'Press the up arrow to go back to the tabs, then move left or right.',
+'这个文件不能复制到 Memory，只有 .nc 程序可以':'This file cannot be copied to Memory. Only .nc programs can.',
+'这不是程序文件，不能选中':'This is not a program file. You cannot select it.',
+'这一课只练导入，不用启动':'This lesson is only about loading the program. Do not start it.',
 '先选一个答案。':'Pick an answer first.','还没排完。':'You have not finished the order yet.',
 '主轴里没有分中棒，先回去装上。':'There is no edge finder in the spindle. Go back and load it.',
 '分中棒没有转。不转就看不到晃动，也就看不出碰没碰到边。':'The edge finder is not turning. Without the wobble, you cannot see when it touches.',

@@ -2,6 +2,7 @@
 // 位置单位是微米。每一步：why 中文讲解，say 英文语音，goal 自己练的目标，
 // check() 点「确定」时判断（空字符串 = 通过），tip() 返回 [下一个键, 说明]。
 const COURSE=(()=>{
+const FILES={45:'SLOT  T3 D10 END MILL',54:'SLOT  T1 D10 END MILL',55:'FACE  T3 D40 FACE MILL',56:'DRILL T2 D6',57:'SLOT-OLD  DO NOT USE'};
 const axes='XYZ',TIP=5000,WOBBLE=500,TOL=20,CRUSH=1000;
 const LEN={mill:125380,drill:140200,finder:125380,dial:125380,broken:112000};
 const picks=[['drill','麻花钻 Ø6','Drill'],['mill','立铣刀 Ø10','End mill'],['finder','分中棒 Ø10','Edge finder']];
@@ -81,6 +82,71 @@ function paperTip(){
  if(s.gap<40)return s.inc!==10?['INC10','换成每格 0.01 mm']:['Z+','压太紧了，抬一点'];
  if(s.gap>100)return s.inc!==100?['INC100','每格 0.1 mm']:['Z−','按住 Z− 往下，靠近那张纸'];
  return s.inc!==10?['INC10','快到了，换成每格 0.01 mm']:['Z−','一下一下点，到纸有点涩']
+}
+// ---------- U 盘导入（哈斯的 LIST PROGRAM 设备管理器）----------
+const STICK=['O1045.nc','O1054.mcam','O1054.nc','SETUP.pdf'];
+const usbTabs=()=>['Memory','User Data',...(s.usb.in?['USB']:[]),'Net Share'];
+const usbFiles=()=>({Memory:s.usb.mem,'User Data':s.usb.data,USB:STICK})[s.usb.tab]||[];
+const usbId=f=>/\.nc$/.test(f)?+f.slice(3,5):0;
+function usbTab(t){
+ const u=s.usb,tabs=usbTabs();
+ if(t==='USB'&&!u.in)return ['@usb','插上 U 盘'];
+ if(s.page!=='DIR')return ['DIR','打开程序列表'];
+ if(u.tab!==t)return u.list?['↑','回到最上面那一排']:[tabs.indexOf(t)>tabs.indexOf(u.tab)?'→':'←','移到 '+t];
+ if(!u.list)return ['↓','进入文件列表']
+}
+function usbFile(){
+ const d=usbFiles().indexOf('O1054.nc')-s.usb.r;
+ if(d)return [d>0?'↓':'↑','移到 O1054.nc']
+}
+function usbPage(name){
+ const u=s.usb,tabs=usbTabs(),files=usbFiles();
+ return NGC.bar(tabs,tabs.indexOf(u.tab),!u.list)+'<div class="nxDir">Current Directory: '+u.tab+'/</div>'+NGC.cells(['','O #','Comment','File Name','Size'],
+  files.map(f=>{const id=usbId(f);return [id&&s.program===id&&u.src===u.tab?'*':'',id?name(id):'',id?'('+FILES[id].replace(/  +/g,' ')+')':'',f,id?blocks(id).join('\n').length+' B':f.endsWith('pdf')?'212 KB':'1.8 MB']}),u.list?u.r:-1)+
+  (u.pop===null?'':'<div class="nxPop"><b>Copy '+files[u.r]+' To</b>'+['Memory','User Data'].map((v,i)=>'<div class="'+(i===u.pop?'cur':'')+'">'+v+'/</div>').join('')+'</div>')
+}
+function usbKey(k){
+ const u=s.usb;
+ if(k==='START'){fail('这一课只练导入，不用启动');return true}
+ if(k==='DIR'){Object.assign(u,{tab:'Memory',list:false,r:0,pop:null});s.page='DIR';s.buf='';return true}
+ if(s.page!=='DIR'||!['↑','↓','←','→','F2','ENTER','SELECT','CAN'].includes(k)){if(s.page==='DIR'&&!k.startsWith('@'))u.pop=null;return false}
+ const files=usbFiles(),f=files[u.r];
+ if(u.pop!==null){
+  if(k==='↑'||k==='↓')u.pop=+(k==='↓');
+  else if(k==='CAN')u.pop=null;
+  else if(k==='ENTER'){
+   const to=u.pop?u.data:u.mem;
+   if(!u.pop&&!usbId(f)){fail('这个文件不能复制到 Memory，只有 .nc 程序可以');u.pop=null;return true}
+   if(!to.includes(f)){to.push(f);to.sort()}
+   u.pop=null;notice=f+' 已复制到 '+(to===u.mem?'Memory':'User Data')
+  }
+  return true
+ }
+ if(!u.list){
+  const tabs=usbTabs(),i=tabs.indexOf(u.tab);
+  if(k==='←'||k==='→')u.tab=tabs[clamp(i+(k==='→'?1:-1),0,tabs.length-1)];
+  else if(k==='↓'){if(files.length){u.list=true;u.r=0}else fail('这一栏是空的')}
+  else if(k!=='↑'&&k!=='CAN')fail('先按 ↓ 进入文件列表');
+  return true
+ }
+ if(k==='↑'){if(u.r)u.r--;else u.list=false}
+ else if(k==='↓')u.r=Math.min(u.r+1,files.length-1);
+ else if(k==='←'||k==='→')fail('先按 ↑ 回到最上面那一排，再左右移动');
+ else if(k==='F2')u.pop=0;
+ else if(k==='ENTER')notice='只复制一个文件，不用勾选。光标停在上面，直接按 F2';
+ else if(k==='SELECT'){
+  if(!usbId(f))fail('这不是程序文件，不能选中');
+  else{s.program=usbId(f);u.src=u.tab;s.page='PROG';stop();notice=f+' 已选中'}
+ }
+ return true
+}
+function plug(){
+ const u=s.usb;u.in=!u.in;u.pop=null;
+ if(!u.in){
+  if(u.tab==='USB')Object.assign(u,{tab:'Memory',list:false,r:0});
+  if(u.src==='USB'){s.program=null;u.src=''}
+ }
+ notice=u.in?'U 盘插好了':'U 盘拔出来了'
 }
 function selectProgram(){
  if(s.program!==54){
@@ -247,6 +313,27 @@ const LESSONS=[
  zeroStep(1,{why:'还是 G55 这一行，这次是 Y 栏。',say:'Still the G 55 row, now the Y column.'}),liftStep,
  {...verifyStep(),why:'先在 MDI 里执行 G55，告诉机床现在用第二个零点，再走到 X0 Y0。如果忘了 G55，它会跑到第一个虎钳那边去。',say:'First run G 55 in M D I, so the machine uses the second zero. Then go to X zero, Y zero. If you forget G 55, it will go to the first vise.'}
  ]},
+{id:'usb',name:'用 U 盘导入程序',en:'Load a Program from USB',brief:'从 U 盘里挑对文件，复制到机床内存，再选中它。',
+ zh:'程序多半是编程员在电脑上做好的，用 U 盘或者网络送到机床。要做的事就三件：挑对文件，复制到 Memory，再选中它。最容易出错的是挑错文件，因为名字常常很像。',
+ say:'Programs are usually made on a computer, then sent to the machine on a USB stick or over the network. You do three things. Pick the right file, copy it to Memory, and select it. The most common mistake is picking the wrong file, because the names often look alike.',
+ sum:['U 盘插好了，才会出现 USB 这一栏。','只有 .nc 文件能复制到 Memory，程序号要一位一位对。','选中的要是 Memory 里的那一份，再拔 U 盘。'],
+ init(){zeroed();setTool('mill');s.tools[0]=[-174620,0];s.usb={in:false,tab:'Memory',list:false,r:0,pop:null,mem:['O1055.nc','O1056.nc','O1057.nc'],data:[],src:''}},
+ steps:[
+ {zh:'插上 U 盘',en:'Plug in the USB stick',goal:'U 盘插在控制面板上',usb:1,why:'USB 口在操作面板上，具体在哪一边，看你那台机床。只用车间允许的 U 盘，来路不明的不要插。点下面的按钮插上。',say:'The USB port is on the control pendant. The exact place depends on the machine. Use only a stick that your shop allows. Tap the button below to plug it in.',
+  check:()=>s.usb.in?'':'U 盘还没插上。',tip:()=>['@usb','插上 U 盘']},
+ {zh:'打开 USB 这一栏',en:'Open the USB tab',goal:'屏幕上打开了 U 盘的文件列表',why:'按 LIST PROGRAM。最上面一排是存放程序的地方：Memory 是机床内存，USB 是你的 U 盘。用左右键移到 USB，再按 ↓ 进入文件列表。没插 U 盘的时候，是看不到 USB 这一栏的。',say:'Press LIST PROGRAM. The tabs at the top are the places where files are stored. Memory is the machine. USB is your stick. Move to USB with the left and right arrows, then press the down arrow to enter the list. If no stick is plugged in, there is no USB tab.',
+  check:()=>!s.usb.in?'U 盘还没插上。':s.page!=='DIR'?'还没打开程序列表。按 LIST PROGRAM。':s.usb.tab!=='USB'?'现在不在 USB 这一栏。用左右键移到 USB。':s.usb.list?'':'已经到 USB 这一栏了，再按 ↓ 进入文件列表。',tip:()=>usbTab('USB')||['OK','']},
+ {zh:'挑对文件，复制到 Memory',en:'Copy the right file to Memory',goal:'O1054 已经在 Memory 里',job:1,why:'程序单上写的是 O1054。用上下键移到 O1054.nc，按 F2 复制，选 Memory，再按 ENTER。小心两个地方：O1045 只是数字换了位置；O1054.mcam 是电脑上编程用的文件，机床不认。只有 .nc 文件能放进 Memory。一次要复制好几个，真机上可以先用 ENTER 一个一个勾选，再按 F2。',say:'The setup sheet says O 1 0 5 4. Move to that .nc file with the up and down arrows. Press F 2 to copy, choose Memory, then press ENTER. Watch out for two things. O 1 0 4 5 has the same digits in a different order. The .mcam file is for the computer, and the machine cannot use it. Only .nc files can go into Memory. On a real machine, to copy several files, mark each one with ENTER first, then press F 2.',
+  check:()=>s.usb.mem.includes('O1054.nc')?'':s.usb.mem.includes('O1045.nc')?'复制错了。O1045 和 O1054 只差两个数字的顺序。程序单上写的是 O1054，回到 USB 栏重新复制。':s.usb.data.length?'复制到 User Data 里了。要放到 Memory，再复制一次。':'O1054 还没复制到 Memory。',
+  tip:()=>!s.usb.in?['@usb','插上 U 盘']:s.page==='DIR'&&s.usb.pop!==null?s.usb.pop?['↑','选 Memory']:['ENTER','复制到 Memory']:usbTab('USB')||usbFile()||['F2','复制这个文件']},
+ {zh:'回到 Memory，选中程序',en:'Select it in Memory',goal:'当前程序是 Memory 里的 O1054',job:1,why:'复制进来，还不等于选中。按 ↑ 回到最上面那一排，移到 Memory，再进入列表，光标停在 O1054 上，按 SELECT PROGRAM。在 USB 栏里直接选中也行得通，但是用的就是 U 盘里那一份，拔了就没了。',say:'Copying the program does not select it. Press the up arrow to go back to the tabs, move to Memory, and enter the list. Move to O 1 0 5 4 and press SELECT PROGRAM. You could select it on the USB tab, but then the machine uses the copy on the stick, and it is gone when you unplug it.',
+  check:()=>!s.program?'还没有选程序。光标停在 O1054 上，按 SELECT PROGRAM。':s.program!==54?'选错了，程序单上写的是 O1054。':s.usb.src!=='Memory'?'选中的是 U 盘里的那一份，拔了 U 盘就没了。回到 Memory 栏，选内存里的 O1054。':'',
+  tip:()=>s.page==='DIR'&&s.usb.pop!==null?['CAN','关掉复制窗口']:usbTab('Memory')||usbFile()||['SELECT','选中这个程序']},
+ quiz('进来了，先别启动','Check before you run','文件名对了，里面的内容也可能是旧版本。屏幕上能看到程序开头，先和程序单对一遍。下一课会练怎么核对。','Even with the right name, the file may be an old version. The start of the program is on the screen. Compare it with the setup sheet first. You practice this in the next lesson.','复制进来以后，下一步做什么？',
+  [['直接按 CYCLE START','还不知道里面的内容对不对，直接启动可能撞机。'],['核对程序号、刀具、零点和版本，再跑图形模拟',''],['把 Memory 里别的程序都删掉','那些可能是别人正在用的，不能随便删。']],'知道导入以后先核对，再运行'),
+ {zh:'拔出 U 盘',en:'Unplug the USB stick',goal:'U 盘拔掉了，O1054 还是当前程序',usb:1,why:'复制完了再拔，正在复制的时候不要拔。程序已经在 Memory 里，拔掉也不影响。U 盘带走，别留在机床上。',say:'Unplug the stick only after the copy is finished. The program is in Memory now, so it stays. Take the stick with you.',
+  check:()=>s.usb.in?'U 盘还插着。':s.program===54&&s.usb.src==='Memory'?'':'当前程序不是内存里的 O1054 了，先选回来。',tip:()=>s.usb.in?['@usb','拔出 U 盘']:usbTab('Memory')||usbFile()||['SELECT','选中这个程序']}
+ ]},
 {id:'prog',name:'调程序、看图形模拟',en:'Load and Prove the Program',brief:'选对程序，核对刀具和刀长，先在屏幕上走一遍。',
  zh:'程序选错、刀长输错，是撞机最常见的原因。所以按启动之前，要先核对，再让机床在屏幕上空跑一遍，看走的路线对不对。这时候刀是不动的。',
  say:'The wrong program and the wrong tool length are two common causes of a crash. So before you cut, check the setup, then run the program in graphics. The tool path is drawn on the screen, and nothing moves.',
@@ -387,6 +474,7 @@ function widget(k){
  else if(v==='i'){const it=step().list[i];s.seen[i]=Math.min((s.seen[i]||0)+1,it[2]?2:1)}
  else if(k==='@wait'){if(s.rpm<=0)fail('主轴没有转。先用 MDI 输入 S500M03');else if(s.rpm>1000)fail('热机要用低速，1000 转以下');else{s.warm=true;notice='10 分钟过去了，主轴热好了'}}
  else if(k==='@ff'){if(busy)s.ff=true}
+ else if(k==='@usb'){if(s.usb)plug()}
  else if(k==='@air'){s.fixed=true;notice='气管接头松了，已经插紧，气压恢复正常'}
  else if(k==='@dz'){s.dz+=dialRead();s.dialed=true;notice='表盘归零了，沿钳口走一遍'}
  else if(k==='@cw'||k==='@ccw'){s.tilt+=k==='@cw'?-20:20;s.dz=0;s.span=null;s.dialed=false;notice='敲了一下，先归零，再沿钳口走一遍'}
@@ -411,6 +499,7 @@ function pre(k){
  return false
 }
 function key(k){
+ if(s.usb&&usbKey(k))return true;
  if(/^PICK\d$/.test(k)){s.pick=picks[+k[4]][0];notice='选了'+label(s.pick)+'，按住 TOOL RELEASE 装进主轴';$('scene').scrollIntoView?.({block:'nearest',behavior:'smooth'});return true}
  if(k==='POWER UP'){const [x,y]=s.p;s.ff=false;queue([[x,y,0],[0,0,0]],'rapid');return true}
  if(k==='NEXT TOOL'){if(s.rackMax)change(s.tn%s.rackMax+1);else fail('这一课不用换刀');return true}
@@ -617,10 +706,13 @@ function later(st){
  const next=[];for(let i=s.step+1;flow(cur.steps[i]);i++)next.push(cur.steps[i]);
  const face=[0,1].filter(a=>st.axis!==a&&next.some(x=>x.axis===a)).map(a=>btn(faces[a],'快速到'+side(a),'教学快进：抬高 → 横移 → 下降'));
  if(!st.paper&&next.some(x=>x.paper))face.push(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
+ if(!st.usb&&next.some(x=>x.usb))face.push(usbBtn());
  if(next.some(x=>x.air))face.push(btn('@air',s.fixed?'气管已接好':'检查气管'));
  if(!st.gauge&&next.some(x=>x.gauge))face.push(btn('@meas',s.meas===null?'用深度尺量':'槽深 '+fmt(s.meas)+' mm','深度尺 Depth gauge'));
  return (!st.tray&&next.some(x=>x.tray)?tray(...toolBtns()):'')+(face.length?tray(...face):'')
 }
+const usbBtn=()=>btn('@usb',s.usb.in?'拔出 U 盘':'插上 U 盘',s.usb.in?'Unplug':'Plug in');
+const usbPic=()=>'<svg viewBox="0 0 320 110" role="img" aria-label="操作面板和 U 盘，U 盘'+(s.usb.in?'已插上':'还没插上')+'" style="display:block;width:100%;max-width:360px;margin:8px auto"><rect x="12" y="8" width="150" height="94" rx="8" fill="#d9d9d2"/><rect x="24" y="18" width="84" height="44" rx="3" fill="#26305e"/><g fill="#a9a9a2"><rect x="24" y="70" width="84" height="8" rx="2"/><rect x="24" y="84" width="84" height="8" rx="2"/></g><circle cx="136" cy="34" r="12" fill="#c92a2a"/><rect x="152" y="58" width="12" height="22" rx="2" fill="#20252b"/><g transform="translate('+(s.usb.in?0:58)+' 0)"><rect x="'+(s.usb.in?158:164)+'" y="62" width="18" height="14" fill="#c9d1d8"/><rect x="176" y="57" width="56" height="24" rx="4" fill="#2f6fb5"/><text x="204" y="73" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">USB</text></g></svg>';
 const toolBtns=()=>picks.map(([id,zh,en],i)=>'<button data-key="PICK'+i+'" aria-pressed="'+(s.pick===id)+'">'+zh+'<small>'+en+'</small></button>');
 function extras(st){
  let h='';
@@ -638,6 +730,7 @@ function extras(st){
  if(st.axis!==undefined)h+=tray(btn(faces[st.axis],'快速到'+side(st.axis),'教学快进：抬高 → 横移 → 下降'));
  if(st.paper)h+=tray(btn('@top','快速到工件上方','教学快进：抬高 → 横移 → 下降'));
  if(st.wait)h+=tray(btn('@wait','快进 10 分钟','主轴低速空转'));
+ if(st.usb)h+=usbPic()+tray(usbBtn());
  if(st.air)h+=tray(btn('@air',s.fixed?'气管已接好':'检查气管'));
  if(!guided&&(flow(st)||st.quiz||st.items))h+=later(st);
  if(st.dial)h+=tray(btn('@ccw','↺ 敲一下','逆时针 0.02'),btn('@dz','表盘归零'),btn('@cw','↻ 敲一下','顺时针 0.02'));
@@ -735,6 +828,6 @@ function init(i){
 }
 // 装夹这一课，毛坯放上去之前虎钳是空的。
 const empty=()=>cur.id==='clamp'&&s.step<3&&!s.done;
-return {track,commit,empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
- files:{54:'SLOT  T1 D10 END MILL',55:'FACE  T3 D40 FACE MILL',56:'DRILL T2 D6',57:'SLOT-OLD  DO NOT USE'}}
+return {usbPage,track,commit,empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
+ files:FILES}
 })();
