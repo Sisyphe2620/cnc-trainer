@@ -83,6 +83,36 @@ function paperTip(){
  if(s.gap>100)return s.inc!==100?['INC100','每格 0.1 mm']:['Z−','按住 Z− 往下，靠近那张纸'];
  return s.inc!==10?['INC10','快到了，换成每格 0.01 mm']:['Z−','一下一下点，到纸有点涩']
 }
+// ---------- 偏置表里按 ORIGIN：弹出清零菜单，选好以后还要按 Y 确认 ----------
+const CLEAR=['Clear Cell','Clear Column','Clear Row','Clear All'];
+function clearPop(){
+ return !s.clr?'':'<div class="nxPop"><b>'+(s.clr.ask?CLEAR[s.clr.r]+' · Zero? (Y/N)':'ORIGIN')+'</b>'+CLEAR.map((v,i)=>'<div class="'+(i===s.clr.r?'cur':'')+'">'+v+'</div>').join('')+'</div>'
+}
+function clearKey(k){
+ if(!['TOOL','WORK'].includes(s.page)||s.line){s.clr=null;return false}
+ if(!s.clr){
+  if(k!=='ORIGIN')return false;
+  if(s.tabFocus)fail('按 ↓ 进入表格再写入');else{s.clr={r:0,ask:false};s.buf=''}
+  return true
+ }
+ const {r,ask}=s.clr;
+ if(!ask&&(k==='↑'||k==='↓'))s.clr.r=clamp(r+(k==='↓'?1:-1),0,3);
+ else if(!ask&&k==='ENTER')s.clr.ask=true;
+ else if(ask&&k==='Y'){
+  const work=s.page==='WORK',rows=work?groups.map(g=>s.work[g]):s.tools,at=work?s.r:s.t,col=work?s.c:s.w;
+  rows.forEach((v,i)=>v.forEach((_,j)=>{if((r===1||r===3||i===at)&&(r===2||r===3||j===col))v[j]=0}));
+  stop();s.clr=null;notice='已清零 · '+CLEAR[r]
+ }
+ else if(k==='CAN'||ask&&k==='N')s.clr=null;
+ else if(/^([A-Z0-9.↑↓←→-]|F\d|ENTER|ORIGIN)$/.test(k))fail(ask?'按 Y 确认清零，按 N 取消':'先用 ↑ ↓ 选好，按 ENTER；不清了就按 CANCEL');
+ else{s.clr=null;return false}
+ return true
+}
+// 改刀长有两条路：F1 直接覆盖；或者 ORIGIN 清零，再输入数字按 ENTER。走到哪条就提示哪条。
+function lengthTip(){
+ if(s.clr&&s.page==='TOOL')return s.clr.ask?['Y','确认清零']:s.clr.r?['↑','移到 Clear Cell，只清这一格']:['ENTER','选 Clear Cell，只清这一格'];
+ return toCell('TOOL',0,0)||type('-174.62','程序单上的刀长',s.tools[0][0]?['F1','覆盖成这个数。想练另一种，就按 CANCEL 删掉数字，再按 ORIGIN']:['ENTER','现在是 0，加上去正好就是这个数'])
+}
 // ---------- U 盘导入（哈斯的 LIST PROGRAM 设备管理器）----------
 const STICK=['O1045.nc','O1054.mcam','O1054.nc','SETUP.pdf'];
 const usbTabs=()=>['Memory','User Data',...(s.usb.in?['USB']:[]),'Net Share'];
@@ -343,8 +373,8 @@ const LESSONS=[
  {zh:'找到程序',en:'Select the program',goal:'当前程序是 O1054',job:1,why:'程序单上写的是 O1054，铣槽。按 LIST PROGRAM 打开列表，用上下键找到它，再按 SELECT PROGRAM。名字像的程序很多，一定要对准号码。',say:'The setup sheet says O 1 0 5 4. Press LIST PROGRAM, move to it with the arrow keys, then press SELECT PROGRAM. Many programs have similar names, so match the number exactly.',check:()=>!s.program?'还没有选程序。':s.program===54?'':'选成了 '+prog(s.program)+'。程序单上写的是 O1054。',tip:()=>selectProgram()||['OK','']},
  quiz('核对刀具','Check the tool','程序第二段写着 G43 H01，意思是用 1 号刀的刀长。所以主轴里必须是 1 号刀，而且要和程序单上写的一样。','Line two has G 43 H zero 1. That means use the length of tool one. So the spindle must hold tool one, and it must match the setup sheet.','这个程序要用哪把刀？（看下面的程序单）',
   [['T1，Ø10 立铣刀',''],['T2，Ø6 麻花钻','程序里是 H01，不是 H02。'],['随便哪把，程序会自己认','机床只认号码，不会认刀。']],'说出程序用的是哪把刀'),
- {zh:'核对刀长',en:'Check the tool length',goal:'刀具表 H01 和程序单一致',job:1,why:'打开刀具表，和程序单上的数字一位一位对。上一班的人把两个数字输反了。差的这 27 毫米，会让刀直接扎进工件。用 F1 覆盖成正确的数。',say:'Open the tool offset page and compare every digit with the setup sheet. Someone on the last shift swapped two digits. Twenty seven millimeters of error would drive the tool into the part. Press F 1 to replace the number.',
-  check:()=>s.tools[0][0]===-174620?s.tools[0][1]?'磨损栏被改动了，应该是 0。':'':s.tools[0][0]===-147620?'程序单上是 -174.620，表里是 -147.620。再仔细看一遍。':'还是不对，程序单上是 -174.620。',tip:()=>toCell('TOOL',0,0)||type('-174.62','程序单上的刀长',['F1','覆盖成这个数'])},
+ {zh:'核对刀长',en:'Check the tool length',goal:'刀具表 H01 和程序单一致',job:1,why:'打开刀具表，和程序单上的数字一位一位对。上一班的人把两个数字输反了。差的这 27 毫米，会让刀直接扎进工件。改法有两种，用哪种都可以。<br><b>方法一</b>：输入正确的数，按 F1，直接覆盖。<br><b>方法二</b>：不用 F1。按 ORIGIN，选 Clear Cell，按 ENTER，再按 Y，这一格就变成 0。然后输入正确的数，按 ENTER 加上去。注意不要选 Clear All，那会把整张表都清掉。',say:'Open the tool offset page and compare every digit with the setup sheet. Someone on the last shift swapped two digits. Twenty seven millimeters of error would drive the tool into the part. There are two ways to fix it, and both are fine. One: type the correct number and press F 1 to replace the old one. Two: press ORIGIN, choose Clear Cell, press ENTER, then press Y. The cell is now zero. Type the correct number and press ENTER to add it. Do not choose Clear All, because it erases the whole table.',
+  check:()=>s.tools[0][0]===-174620?s.tools[0][1]?'磨损栏被改动了，应该是 0。':'':s.tools[0][0]===-147620?'程序单上是 -174.620，表里是 -147.620。再仔细看一遍。':!s.tools[0][0]?'已经清零了，还要输入 -174.620，再按 ENTER。':s.tools[0][0]===-322240?'没有清零就按了 ENTER，两个数加在一起了。先按 ORIGIN 清零，或者用 F1 覆盖。':'还是不对，程序单上是 -174.620。',tip:lengthTip},
  {zh:'图形模拟',en:'Run graphics',goal:'在图形画面里把程序跑一遍',why:'按 MEMORY，再按 GRAPHICS 打开图形画面，然后按 CYCLE START。屏幕会画出刀走的路线：绿线是快速移动，黑线是切削。机床本身不动。',say:'Press MEMORY, then GRAPHICS, then CYCLE START. The screen draws the tool path. Green lines are rapid moves, and black lines are cutting moves. The machine itself does not move.',check:()=>s.simmed?'':'还没有跑图形模拟。打开 GRAPHICS，再按 CYCLE START。',tip:()=>selectProgram()||(!s.mem?['MEM','进入自动模式']:s.page!=='GRAPH'?['GRAPHICS','打开图形画面']:['START','在屏幕上跑一遍']),enter(){s.simmed=false}},
  quiz('看懂图形','Read the graphics','图上是从上往下看的工件。看刀从哪里开始、走到哪里，和图纸对一对。','The picture shows the part from above. See where the tool starts and stops, and compare it with the drawing.','图纸上的槽是从 X10 到 X50，在 Y20。图形画得对吗？',
   [['对，从左边 X10 走到右边 X50',''],['不对，它走到工件外面去了','再看一遍，路线两头都在工件里面。'],['看不看都行，反正会切','图形不对还启动，就会撞或者做废。']])
@@ -500,6 +530,7 @@ function pre(k){
 }
 function key(k){
  if(s.usb&&usbKey(k))return true;
+ if(clearKey(k))return true;
  if(/^PICK\d$/.test(k)){s.pick=picks[+k[4]][0];notice='选了'+label(s.pick)+'，按住 TOOL RELEASE 装进主轴';$('scene').scrollIntoView?.({block:'nearest',behavior:'smooth'});return true}
  if(k==='POWER UP'){const [x,y]=s.p;s.ff=false;queue([[x,y,0],[0,0,0]],'rapid');return true}
  if(k==='NEXT TOOL'){if(s.rackMax)change(s.tn%s.rackMax+1);else fail('这一课不用换刀');return true}
@@ -828,6 +859,6 @@ function init(i){
 }
 // 装夹这一课，毛坯放上去之前虎钳是空的。
 const empty=()=>cur.id==='clamp'&&s.step<3&&!s.done;
-return {usbPage,track,commit,empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
+return {usbPage,clearPop,track,commit,empty,LESSONS,step,task:()=>s.done?['练习完成 ✓','Complete',99]:[step()?.zh||cur.name,step()?.en||cur.en,s.step],advice,pre,key,run,arrive,moved,unsafe,render,zoom,draw,graph,hush,speak,begin,init,CRUSH,
  files:FILES}
 })();

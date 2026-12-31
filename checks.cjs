@@ -25,7 +25,7 @@ for(const l of COURSE.LESSONS){
 }
 // 点错时的提示都要有英文
 for(const l of COURSE.LESSONS)for(const x of l.steps)for(const o of x.opts||[])if(o[1])assert(wrongEn(o[1]),'缺英文 '+o[1]);
-{let seed=7;const rnd=n=>(seed=seed*1103515245+12345&0x7fffffff)%n,keys=[...'STMGXYZ0135.-↑↓←→',...['MDI','INSERT','START','RESET','OFFSET','F1','F4','ENTER','ZERO','HANDLE','INC1000','INC100','X+','Y+','Z+','Z−','X−','STOP','CW','MEM','PROG','DIR','SELECT','SBK','TOOL RELEASE','PICK0','PICK1','PICK2','TOOL OFFSET MEASURE','NEXT TOOL','左侧','前侧','@top','@q0','@q1','@q2','@s0','@s2','@meas','@wait','HOLD','E-STOP','GRAPHICS','retry']];
+{let seed=7;const rnd=n=>(seed=seed*1103515245+12345&0x7fffffff)%n,keys=[...'STMGXYZ0135.-↑↓←→',...['MDI','INSERT','START','RESET','OFFSET','F1','F4','ENTER','ORIGIN','Y','N','ZERO','HANDLE','INC1000','INC100','X+','Y+','Z+','Z−','X−','STOP','CW','MEM','PROG','DIR','SELECT','SBK','TOOL RELEASE','PICK0','PICK1','PICK2','TOOL OFFSET MEASURE','NEXT TOOL','左侧','前侧','@top','@q0','@q1','@q2','@s0','@s2','@meas','@wait','HOLD','E-STOP','GRAPHICS','retry']];
  const miss=new Set();
  for(let i=0;i<COURSE.LESSONS.length;i++)for(let n=0;n<40;n++){
   go(i);const depth=rnd(COURSE.LESSONS[i].steps.length);
@@ -95,6 +95,16 @@ usb();toUSB();seq('↓','↓','F2','ENTER','↑','↑','↑','←','←','↓','
 seq('@q1','@usb');assert(s.program===54);seq('START');assert(!s.path.length);
 // 刀长不对、刀不对，启动时拦住
 go(id('prog'));seq('DIR','SELECT','MEM','PROG','START');assert(notice.includes('刀长'));assert(!s.line);
+// 改刀长：F1 覆盖和 ORIGIN 清零再累加，两种都要通过；提示会跟着走
+const N='-174.62',fix=solo=>{go(id('prog'),solo);while(s.step<2){const [k]=COURSE.advice();press(k)}seq('OFFSET');if(s.tabFocus)seq('↓');assert(s.page==='TOOL'&&s.tools[0][0]===-147620)};
+for(const solo of [true,false]){
+ fix(solo);seq(...N,'F1','OK');assert.equal(s.step,3);
+ fix(solo);seq('ORIGIN');assert($('screen').innerHTML.includes('Clear Cell'));seq('ENTER','Y');assert.equal(s.tools[0][0],0);seq(...N,'ENTER','OK');assert.equal(s.step,3);
+ fix(solo);seq('ORIGIN','↓');for(let i=0;i<20&&s.step<3;i++)seq(COURSE.advice()[0]);assert.equal(s.step,3);
+}
+fix();seq('ORIGIN','ENTER','N');assert(!s.clr&&s.tools[0][0]===-147620);seq('ORIGIN','CAN');assert(!s.clr);
+seq(...N,'ENTER','OK');assert(s.verdict[1].startsWith('没有清零'));seq('ORIGIN','ENTER','Y','OK');assert(s.verdict[1].startsWith('已经清零'));
+fix();s.tools[0][1]=-20;s.tools[1]=[5,6];seq('ORIGIN','↓','ENTER','Y');assert.deepEqual(copy(s.tools.slice(0,2)),[[0,-20],[0,6]]);seq('ORIGIN','↓','↓','↓','ENTER','Y');assert(s.tools.every(v=>!v[0]&&!v[1]));
 // 急停、暂停
 go(id('batch'));press('START');travel(.1);assert(s.path.length);press('HOLD');const pos=copy(s.p);travel(1);assert.deepEqual(s.p,pos);press('START');drain();assert(s.ran);assert(!s.rpm&&!s.cool);
 press('START');travel(.1);press('E-STOP');const frozen=copy(s.p);press('START');travel(.2);assert(s.emergency);assert.deepEqual(s.p,frozen);seq('E-STOP','RESET');assert(!s.alarm);
