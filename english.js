@@ -306,6 +306,9 @@ const WRONG={
 };
 const toolEn=z=>({'麻花钻 Ø6':'6 mm drill','立铣刀 Ø10':'10 mm end mill','分中棒 Ø10':'10 mm edge finder'})[z]||'empty';
 const WRONG_RE=[
+[/^算错了。再减一遍：3.00 减 (.*)。$/,m=>'Check your math. Subtract again: 3.00 minus '+m[1]+'.'],
+[/^先答第 (\d+) 步的题/,m=>'Answer the question in step '+m[1]+' first. Pick an answer and tap Confirm. Then go on.'],
+[/^前面做对了。先点「确定」，再答第 (\d+) 步/,m=>'Good so far. Tap Confirm, then answer the question in step '+m[1]+' before you go on.'],
 [/^还没到工件(左|前)边。/,m=>{const e=m[1]==='左'?'left':'front';return 'It is not at the '+e+' edge yet. Tap "Quick move to the '+e+' edge" first.'}],
 [/^有数值写到别的行了。只能写在 (G\d+)/,m=>'A value was written in another row. Use only the '+m[1]+' row. Tap "Redo step" and try again.'],
 [/^(G\d+) 的 Z 栏也被写了数/,m=>'A value was also written into Z of '+m[1]+'. Z must stay 0. Move to Z, type 0, and press F1.'],

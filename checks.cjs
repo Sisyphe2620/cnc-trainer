@@ -94,7 +94,7 @@ usb();toUSB();seq('↓','↓','F2','ENTER','SELECT','OK','OK');assert(s.verdict[
 usb();toUSB();seq('↓','↓','F2','ENTER','↑','↑','↑','←','←','↓','SELECT');assert(s.program===54&&s.usb.src==='Memory',JSON.stringify([s.usb,s.program]));
 seq('@q1','@usb');assert(s.program===54);seq('START');assert(!s.path.length);
 // 刀长不对、刀不对，启动时拦住
-go(id('prog'));seq('DIR','SELECT','MEM','PROG','START');assert(notice.includes('刀长'));assert(!s.line);
+go(id('prog'));seq('DIR','SELECT','OK');seq(COURSE.step().tip()[0],'OK','MEM','PROG','START');assert(notice.includes('刀长'),notice);assert(!s.line);
 // 改刀长：F1 覆盖和 ORIGIN 清零再累加，两种都要通过；提示会跟着走
 const N='-174.62',fix=solo=>{go(id('prog'),solo);while(s.step<2){const [k]=COURSE.advice();press(k)}seq('OFFSET');if(s.tabFocus)seq('↓');assert(s.page==='TOOL'&&s.tools[0][0]===-147620)};
 for(const solo of [true,false]){
@@ -105,8 +105,27 @@ for(const solo of [true,false]){
 fix();seq('ORIGIN','ENTER','N');assert(!s.clr&&s.tools[0][0]===-147620);seq('ORIGIN','CAN');assert(!s.clr);
 seq(...N,'ENTER','OK');assert(s.verdict[1].startsWith('没有清零'));seq('ORIGIN','ENTER','Y','OK');assert(s.verdict[1].startsWith('已经清零'));
 fix();s.tools[0][1]=-20;s.tools[1]=[5,6];seq('ORIGIN','↓','ENTER','Y');assert.deepEqual(copy(s.tools.slice(0,2)),[[0,-20],[0,6]]);seq('ORIGIN','↓','↓','↓','ENTER','Y');assert(s.tools.every(v=>!v[0]&&!v[1]));
+// 量首件自己练：每次换一个数，每个数都能做完；补错、不答题就往下做都要当场指出来
+{const seen=new Set(),rand=Math.random;let prev=50;
+ for(let n=0;n<13;n++)for(const r of [0,.4,.9]){
+  Math.random=()=>{const v=n/13+.001;Math.random=()=>{Math.random=rand;return r};return v};
+  go(id('wear'));Math.random=rand;const d=s.diff;seen.add(d);assert(d>=30&&d<=150&&d!==prev);prev=d;
+  assert.equal(s.depth,3000-d);
+  const q=COURSE.LESSONS[id('wear')].steps[1],W='-'+(d/1000).toFixed(2);
+  assert.equal(q.opts.filter(o=>!o[1]).length,1);assert.equal(q.opts.find(o=>!o[1])[0],W);assert(q.opts.every(o=>!o[1]||wrongEn(o[1])));
+  assert(!/point|minus/.test(written(q.say)),written(q.say));
+  seq('@meas','OFFSET');assert(notice.includes('先点「确定」')&&s.page==='PROG',notice);
+  seq('OK','OFFSET');assert(notice.includes('先答第 2 步')&&s.page==='PROG',notice);
+  seq('@q'+q.opts.findIndex(o=>o[1]),'START');assert(notice.includes('先答第 2 步')&&!s.line);
+  seq('@q'+q.opts.findIndex(o=>!o[1]),'OK');assert.equal(s.step,2);
+  for(let i=0;i<9&&(s.page!=='TOOL'||s.tabFocus||s.w!==1);i++)seq(s.page!=='TOOL'?'OFFSET':s.tabFocus?'↓':'→');
+  seq(...W,'ENTER');assert.equal(s.tools[0][1],-d);seq('MEM','PROG');if(s.sbk)seq('SBK');seq('START','@meas');
+  assert.equal(s.meas,3000);seq('OK');assert(s.done,JSON.stringify([s.step,s.hit,s.verdict,notice]))
+ }
+ assert(seen.size>=12);go(id('wear'),false);assert.equal(s.diff,50)
+}
 // 急停、暂停
-go(id('batch'));press('START');travel(.1);assert(s.path.length);press('HOLD');const pos=copy(s.p);travel(1);assert.deepEqual(s.p,pos);press('START');drain();assert(s.ran);assert(!s.rpm&&!s.cool);
+go(id('batch'));press('START');assert(notice.includes('先答第 1 步')&&!s.path.length);while(s.step<1)press(COURSE.advice()[0]);press('START');travel(.1);assert(s.path.length);press('HOLD');const pos=copy(s.p);travel(1);assert.deepEqual(s.p,pos);press('START');drain();assert(s.ran);assert(!s.rpm&&!s.cool);
 press('START');travel(.1);press('E-STOP');const frozen=copy(s.p);press('START');travel(.2);assert(s.emergency);assert.deepEqual(s.p,frozen);seq('E-STOP','RESET');assert(!s.alarm);
 // 报警原因没解决，RESET 清不掉
 go(id('alarm'));seq('RESET');assert(s.alarm);seq('@air','RESET');assert(!s.alarm);

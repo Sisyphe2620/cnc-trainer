@@ -198,7 +198,9 @@ const go=sbk=>s.path.length?['','正在走，手放在 FEED HOLD 旁边看着']:
 // ---------- 可复用的步骤 ----------
 // 选择题。opts：[文字, 错在哪]，正确的那项第二个值为空。
 const quiz=(zh,en,why,say,ask,opts,goal)=>({zh,en,why,say,ask,opts,quiz:true,goal:goal||ask,
- check:()=>s.q===null?'先选一个答案。':opts[s.q][1],tip:()=>['@q'+opts.findIndex(o=>!o[1]),'选「'+opts.find(o=>!o[1])[0]+'」']});
+ check(){return s.q===null?'先选一个答案。':this.opts[s.q][1]},tip(){const i=this.opts.findIndex(o=>!o[1]);return ['@q'+i,'选「'+this.opts[i][0]+'」']}});
+// 内容跟着这次的数值变：每次显示时重新算，不能再用 ... 展开。
+const live=(st,g)=>{for(const k in g)Object.defineProperty(st,k,{get:g[k],enumerable:true});return st};
 // 排顺序。items 按正确顺序写，show 是显示顺序。
 const sort=(zh,en,why,say,items,show,goal)=>({zh,en,why,say,items,show,goal,
  check:()=>{const bad=s.seq.findIndex((v,i)=>v!==i);return bad>=0?'第 '+(bad+1)+' 个不对。「'+items[s.seq[bad]]+'」之前，应该先「'+items[bad]+'」。点「重新排」再来。':s.seq.length<items.length?'还没排完。':''},
@@ -241,6 +243,14 @@ const inMem=()=>{s.program=54;s.mode='MEM';s.mem=true;s.main='POS';s.page='PROG'
 // ---------- 课程 ----------
 const slotRun={why:'第一刀最危险，所以用单段：按一次 CYCLE START 只走一段。每段走完看一眼：刀离工件还有多远，下一段要去哪，心里有数了再按。',
  say:'The first cut is the riskiest. In single block, each press of CYCLE START runs only one line. After each line, check where the tool is and where it goes next.'};
+// 量首件：跟我学固定浅 0.05；自己练每次开始换一个数（0.03 到 0.15），和上一次不同。
+const D=()=>s?.diff||50,mm=v=>(v/1000).toFixed(2),spoken=v=>mm(v).replace('.',' point ').replace(/\d/g,d=>['zero','one','two','three','four','five','six','seven','eight','nine'][d]+' ').replace(/ +/g,' ').trim();
+let lastDiff=50;
+const setDiff=d=>{s.diff=d;s.tools[0]=[-174620+d,0];s.depth=3000-d};
+const wearOpts=()=>{
+ const d=D(),o=[['+'+mm(d),'正数会让刀抬高，槽会更浅。'],['-'+mm(d),''],s.rot===undefined?['-3.00','差的只有 0.05，加 -3.00 刀会多扎 3 毫米。']:['-'+mm(d+100),'算错了。再减一遍：3.00 减 '+mm(3000-d)+'。']],r=s.rot||0;
+ return [...o.slice(r),...o.slice(0,r)]
+};
 const LESSONS=[
 {id:'start',name:'开机、回零、热机',en:'Start Up',brief:'上班第一件事：检查机器、开机、回零、热机。',
  zh:'机床停了一晚上，不能一开机就干活。要先看一圈有没有问题，再通电、回零，然后空转热机。这一套每天都要做，顺序不能乱。',
@@ -399,13 +409,20 @@ const LESSONS=[
  zh:'首件切完，要量一量。尺寸差一点点很正常，因为刀长是隔着纸碰出来的。这时不改程序，也不改刀长，而是在旁边的 Wear 磨损栏里补上差的那一点。',
  say:'After the first part, measure it. A small error is normal, because the tool length was set with paper. Do not change the program. Add the small correction in the Wear column.',
  sum:['槽浅了，磨损加负数，刀往下走。','ENTER 是累加，F1 是覆盖。','改完要再切一次，再量一次。'],
- init(){zeroed();setTool('mill');s.tools[0]=[-174570,0];s.rapid=25;s.depth=2950;s.length=40000;inMem()},
+ init(){zeroed();setTool('mill');setDiff(50);s.rapid=25;s.length=40000;inMem()},
+ vary(){let d;do d=30+10*Math.floor(Math.random()*13);while(d===lastDiff);lastDiff=d;setDiff(d);s.rot=Math.floor(Math.random()*3)},
  steps:[
  gauge({job:1,why:'图纸要求槽深 3.00，公差正负 0.02。用深度尺量，尺身贴平工件顶面，再把测杆推到槽底。量之前先擦掉毛刺和铁屑，不然量不准。',say:'The drawing says the slot is three millimeters deep, plus or minus zero point zero two. Use a depth gauge. Hold the base flat on the top of the part and push the rod to the bottom. Clean off burrs and chips first.'}),
- quiz('差多少，往哪边改','How much, and which way?','量出来 2.95，要的是 3.00，还差 0.05，槽浅了。要让刀再往下走一点。Z 往下是负方向。','It measures two point nine five. We need three. The slot is zero point zero five too shallow, so the tool must go lower. Down is the negative direction in Z.','T1 的磨损应该加多少？',
-  [['+0.05','正数会让刀抬高，槽会更浅。'],['-0.05',''],['-3.00','差的只有 0.05，加 -3.00 刀会多扎 3 毫米。']],'算出要补多少、什么方向'),
- wearStep(()=>-50,{why:'打开刀具表，光标移到 T1 的 Wear 栏，不是 Length 栏。输入 -0.05，按 ENTER 累加。',say:'Open the tool offset page. Move to the Wear column of tool one, not the Length column. Type minus zero point zero five, and press ENTER to add it.'}),
- runStep({why:'再切一遍，刀会多往下走 0.05。已经验证过的程序，可以关掉单段连续跑，不过手还是要放在暂停键旁边。',say:'Run it again. The tool will go zero point zero five deeper. The program is already proven, so you can run it without single block. Keep your hand near FEED HOLD.',tip:()=>go(false)}),
+ live(quiz('差多少，往哪边改','How much, and which way?','量出来 2.95，要的是 3.00，还差 0.05，槽浅了。要让刀再往下走一点。Z 往下是负方向。','It measures two point nine five. We need three. The slot is zero point zero five too shallow, so the tool must go lower. Down is the negative direction in Z.','T1 的磨损应该加多少？',
+  [['+0.05','正数会让刀抬高，槽会更浅。'],['-0.05',''],['-3.00','差的只有 0.05，加 -3.00 刀会多扎 3 毫米。']],'算出要补多少、什么方向'),{opts:wearOpts,
+  why:()=>'量出来 '+mm(3000-D())+'，要的是 3.00，还差 '+mm(D())+'，槽浅了。要让刀再往下走一点。Z 往下是负方向。',
+  say:()=>'It measures '+spoken(3000-D())+'. We need three. The slot is '+spoken(D())+' too shallow, so the tool must go lower. Down is the negative direction in Z.'}),
+ live(wearStep(()=>-D(),{why:'打开刀具表，光标移到 T1 的 Wear 栏，不是 Length 栏。输入 -0.05，按 ENTER 累加。',say:'Open the tool offset page. Move to the Wear column of tool one, not the Length column. Type minus zero point zero five, and press ENTER to add it.'}),{
+  why:()=>'打开刀具表，光标移到 T1 的 Wear 栏，不是 Length 栏。输入 -'+mm(D())+'，按 ENTER 累加。',
+  say:()=>'Open the tool offset page. Move to the Wear column of tool one, not the Length column. Type minus '+spoken(D())+', and press ENTER to add it.'}),
+ live(runStep({why:'再切一遍，刀会多往下走 0.05。已经验证过的程序，可以关掉单段连续跑，不过手还是要放在暂停键旁边。',say:'Run it again. The tool will go zero point zero five deeper. The program is already proven, so you can run it without single block. Keep your hand near FEED HOLD.',tip:()=>go(false)}),{
+  why:()=>'再切一遍，刀会多往下走 '+mm(D())+'。已经验证过的程序，可以关掉单段连续跑，不过手还是要放在暂停键旁边。',
+  say:()=>'Run it again. The tool will go '+spoken(D())+' deeper. The program is already proven, so you can run it without single block. Keep your hand near FEED HOLD.'}),
  gauge({zh:'再量一次',en:'Measure again',goal:'槽深在 2.98 到 3.02 之间',why:'改完一定要再量，确认真的对了，才能接着做下一件。',say:'Always measure again after a change. Only then can you go on to the next part.',check:()=>s.meas===null?'还没有量。点「用深度尺量」。':near(s.meas,3000)?'':'还是不合格，回去检查磨损值。'})
  ]},
 {id:'alarm',name:'报警、断刀、重新开始',en:'Alarms and Recovery',brief:'出问题时怎么停、怎么查、怎么安全地重新开始。',
@@ -521,6 +538,7 @@ function widget(k){
 // 返回 true 表示这个键已经处理完。pre 在急停、报警、断电检查之前。
 function pre(k){
  if(k==='OK'){confirmStep();return true}
+ const ask=unanswered(k);if(ask){fail(ask);return true}
  if(k[0]==='@'&&k.length>1){widget(k);return true}
  if(k.length>1||!/[A-Z0-9.\-]/.test(k))s.lk=k;
  if(step()?.after&&!step().keys.includes(k)&&!['DIR','OFFSET','MEM','MESSAGE','POS','PROG','CURRENT','CAN','E-STOP','RESET','ON','OFF'].includes(k)){notice='按了 '+(names[k]||k);return true}
@@ -641,6 +659,14 @@ function commit(k){
  const bad=st.check();
  if(bad){if(mine||s.slip?.i!==i)s.slip={i,bad,mine}}
  else if(mine)hit()
+}
+// 自己练：前面的题还没答对就去操作后面的步骤，当场提醒，免得做完了又要重做。
+// 急停、暂停、停主轴和手动移动不拦。
+function unanswered(k){
+ if(!following()||s.path.length)return '';
+ const i=Math.max(s.hit||0,s.step),st=cur.steps[i];
+ if(!(st?.quiz||st?.items)||/^@(q|s|clr|meas|ff|i)/.test(k)||/^([XYZ][+−-]|INC\d+|M[PM]|HANDLE|HOLD|E-STOP|RESET|STOP|ON|OFF|CAN|POS|LIGHT)$/.test(k)||!st.check())return '';
+ return i>s.step?'前面做对了。先点「确定」，再答第 '+(i+1)+' 步的题，答对了才能往下做':'先答第 '+(i+1)+' 步的题：选好答案，点「确定」，答对了再往下做'
 }
 function confirmAhead(){
  const from=s.step,to=s.hit,slip=s.slip?.i===to?s.slip:null,names=cur.steps.slice(from,to);
@@ -800,7 +826,7 @@ function render(){
  $('edgeHint').hidden=guided;$('edgeUndo').disabled=!historyLog.length;
  zoom()
 }
-function begin(){s.started=true;enter();checkpoint=copy(s);globalThis.render();if(guided)speak('en')}
+function begin(){if(!guided)cur.vary?.();s.started=true;enter();checkpoint=copy(s);globalThis.render();if(guided)speak('en')}
 
 // 测头相对主轴中心的偏移（微米）。
 function offset(phase){
@@ -854,7 +880,7 @@ function draw(cyl,phase,tool=s.tool){
 const graph=()=>'<div class="nxGraph"><svg viewBox="-8 -5 76 50"><rect width="60" height="40" fill="#f3ecd9" stroke="#777" stroke-width=".4"/><path d="M0 40h7M0 40v-7" stroke="#c22" stroke-width=".6"/><text x="1" y="38.6" font-size="2.6">X0 Y0</text>'+(s.simmed?'<path d="M60 -3L10 20" stroke="#0a9a3c" stroke-width=".7"/><path d="M10 20H50" stroke="#000" stroke-width=".9"/><text x="7" y="17" font-size="3">X10</text><text x="47" y="17" font-size="3">X50</text>':'')+'</svg><div class="nxDir">1 = G17 (XY)　2 = G18　3 = G19　'+(s.simmed?'Program Complete':'Press CYCLE START')+'</div></div>';
 function init(i){
  cur=LESSONS[i];misses=0;shown=lastKey='';
- Object.assign(s,{step:0,started:false,pick:'',speed0:0,verdict:null,q:null,seq:[],seen:[],meas:null,tn:1,rack:null,rackMax:0,swap:0,newLen:0,ran:false,held:false,simmed:false,warm:false,fixed:false,tilt:0,dz:0,span:null,dir:1,wear0:0,lk:'',h:false});
+ Object.assign(s,{step:0,started:false,pick:'',speed0:0,verdict:null,q:null,seq:[],seen:[],meas:null,tn:1,rack:null,rackMax:0,swap:0,newLen:0,ran:false,held:false,simmed:false,warm:false,fixed:false,tilt:0,dz:0,span:null,dir:1,wear0:0,diff:50,rot:undefined,lk:'',h:false});
  setTool('');cur.init()
 }
 // 装夹这一课，毛坯放上去之前虎钳是空的。

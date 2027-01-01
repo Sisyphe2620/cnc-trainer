@@ -90,6 +90,8 @@ A:改 `index.html` → `git commit` → `git push origin main`,GitHub Pages 一�
 - 刀长用 Haas 手册的做法:隔纸碰顶面,按 TOOL OFFSET MEASURE 记进 H,G54 的 Z 保持 0。纸厚按 0.1 mm,所以首件会浅 0.04~0.09,用磨损补。
 - 进度存 `localStorage.haasCourse`:`{课程id:{guide:1,free:1}}`。
 - 改完运行 `node checks.cjs`:会把每一课两种模式都走一遍。
+- 第 10 课(`wear`)自己练每次开始由 `vary()` 随机换一个槽深(浅 0.03~0.15),跟我学固定 0.05。随数值变的文字用 `live()` 写成 getter。
+- 自己练时选择题、排序题还没答对就去操作后面的步骤,由 `unanswered()` 当场拦住并提示;急停、暂停、停主轴、手动移动不拦。
 - 菜单课在 `haas-intro.html` 的 `tasks`。
 
 ## 液晶屏(Haas NGC)
